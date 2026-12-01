@@ -7,6 +7,53 @@ FundsFlow 2.0 is the biggest update so far. It brings together everything added 
 **1.13** update that put an AI assistant in the Telegram bot. Self-hosting and technical changes are listed in the
 [GitHub releases](https://github.com/Loafer19/FundsFlow/releases).
 
+## 2.6.0 — 1 December 2026
+
+### Web app
+
+- **Types modal.** Manage Types is easier on a phone: fields sit in a flat list, you can start a type from a
+  template (Fuel, Restaurant, Subscription, Workout and others), and a preview shows how it will look. Closing
+  with unsaved edits asks you to discard them.
+- **Goals.** Each goal card has a menu and a **Contribute** button that opens **Add Transaction** with the goal's
+  tags already picked. The goal form is tighter, and on a phone Recurring, Tags and Types stay in **More** so the
+  header fits on one row.
+- **Tags.** **Manage Tags** is a collapsible tree with a search box and a transaction count on each tag. Branches
+  you open stay open for the session. Add and Edit share one form, with an unsaved-changes warning if you close
+  mid-edit. The row menu has Edit, Add child tag and Archive. An empty account can start from a ready-made set
+  (Daily life, Business or Travel).
+- **Tag distribution.** Colors stay the same from one period to the next. Click a slice or a row to drill down;
+  a breakdown list sits under the chart. The view no longer overflows sideways on a phone.
+- **Trend.** The previous period is drawn muted; if there is nothing to compare, the chart stays clean. A year is
+  plotted by month, today is marked, and a legend names the series. On a phone the summary cards are more compact.
+  Click a point to open the List for that day or period.
+- **Add and Edit Transaction** are one form. Save, Update and Delete stay visible in a sticky footer. Selected
+  tags show as chips; a **Tags** button opens the tree instead of taking half the form, and long tag names are no
+  longer clipped. Closing with unsaved edits asks you to discard them, and reopening Edit starts clean. Delete
+  asks for confirmation (no hold-to-delete). **Ctrl+S** / **⌘S** saves while the modal is open. Save stays
+  disabled until there is an amount.
+- **Clearing type fields.** Emptying a custom type field in Edit — including a date — actually clears the stored
+  value, instead of leaving the old one in place.
+- **UX polish.** **Clear all** resets the List filters (tags, Untagged, search and a picked day), including from
+  an empty filtered state; import has the same for "No rows in this filter". Period, tag filter, search, Compare
+  and List grouping/sort are remembered. Amounts on Analytics and the calendar are not clipped (the tooltip shows
+  the amount). Logged-out empty states go to **Log in**. Confirmations for Undo, Disconnect, and similar actions
+  use in-app dialogs with a named button. Loading states use a short label, not a bare spinner, and failed
+  requests show a clear message (with Retry where it helps, such as import).
+- **/privacy.** A public privacy page is linked from the footer.
+
+### Telegram bot and assistants
+
+- MCP tools can fetch **Balances Per Tag** and a **period summary** (the same figures as Analytics), filter
+  `list_transactions` by period, type and tags, and **restore** an archived transaction type.
+
+### Self-hosting
+
+- No new migrations.
+- **MCP 1.6.0:** `get_tag_balances`, `get_period_summary`, optional period/type/tag filters on
+  `list_transactions`, and `restore_transaction_type`. The MCP image includes the analytics tools, and a deploy
+  is checked against the public MCP health endpoint as well as the web app.
+- Bot command list is unchanged; `php artisan telegram:webhook-set` is not required for this release.
+
 ## 2.5.0 — 22 November 2026
 
 ### Web app

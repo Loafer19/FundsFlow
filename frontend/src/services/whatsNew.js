@@ -10,6 +10,21 @@ import { useAuthStore } from './auth.js'
  */
 export const RELEASES = [
     {
+        version: '2.6.0',
+        items: [
+            'Manage Types is easier on a phone: a flat field list, templates to start from, a preview, and a warning if you close with unsaved edits.',
+            'Goal cards have a menu and a Contribute button that opens Add Transaction with the goal’s tags already picked. On a phone, Recurring, Tags and Types live in More so the header stays on one row.',
+            'Manage Tags is a collapsible tree with search and a count on each tag. Add and Edit share one form, with an unsaved-changes warning. An empty account can start from a ready-made set.',
+            'Tag distribution keeps the same colors across periods, lets you drill down, and no longer overflows on a phone.',
+            'The Trend chart mutes the previous period, plots a year by month, marks today, and opens the List when you click a point.',
+            'Add and Edit Transaction are one form, with a sticky footer, compact tag chips, an unsaved-changes warning, a delete confirmation, and Ctrl+S / ⌘S to save. Save stays off until there is an amount.',
+            'Clearing a custom type field in Edit, including a date, now actually removes the stored value.',
+            'Filters, the period, Compare and List sort are remembered. Clear all resets the List filters. Amounts are not clipped, empty states ask you to log in when you are signed out, and confirms, loading and errors are clearer.',
+            'A public /privacy page is linked from the footer.',
+            'The assistant and MCP can read Balances Per Tag and a period summary, filter the transaction list by period, type and tags, and restore an archived type.',
+        ],
+    },
+    {
         version: '2.5.0',
         items: [
             'Recurring rules can have a type and its fields, the same as a regular transaction. Period and Next charge follow the schedule and stay read-only.',
