@@ -80,7 +80,7 @@ watch(compare, (value) => {
     patchUiState({ compare: value })
 })
 
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 
 const hasPeriodData = computed(() => {
     const { currentStart, currentEnd } = props.dateRange

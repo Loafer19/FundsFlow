@@ -78,7 +78,13 @@ export const installTelegramChrome = () => {
         () => {
             const config = primaries.get(topDialog())
 
-            return config ? { text: config.text, busy: config.busy(), enabled: config.enabled() } : null
+            return config
+                ? {
+                      text: typeof config.text === 'function' ? config.text() : config.text,
+                      busy: config.busy(),
+                      enabled: config.enabled(),
+                  }
+                : null
         },
         (state) => {
             const button = app.MainButton

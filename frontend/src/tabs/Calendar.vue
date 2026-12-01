@@ -202,15 +202,14 @@ const selectedDate = ref(nowDateStr())
 
 const hasAnyData = computed(() => transactionsStore.transactions.length > 0 || recurringStore.rules.length > 0)
 
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 
 const previewAttachments = (transaction) => {
     transactionsStore.openAttachmentPreview(transaction)
 }
 
 const addForSelectedDate = () => {
-    transactionsStore.transactionDraftAt = selectedDate.value
-    transactions_add_modal.showModal()
+    transactionsStore.openForm(null, { at: selectedDate.value })
 }
 
 const itemsInRange = (start, end) => {
@@ -434,8 +433,7 @@ const badgeClass = (item) => [
 
 const openItem = (item) => {
     if (item.transaction) {
-        transactionsStore.transactionForEdit = item.transaction
-        transactions_edit_modal.showModal()
+        transactionsStore.openForm(item.transaction)
     } else if (item.rule) {
         recurringStore.ruleForEdit = item.rule
         recurring_edit_modal.showModal()

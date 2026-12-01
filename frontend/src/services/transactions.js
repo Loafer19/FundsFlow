@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import api from './api.js'
 import { persistCache } from './cache.js'
 import { apiErrorMessage, toLocalDateStr } from './formatters.js'
+import { showModal } from './modal.js'
 import { isOnboardingDone, markOnboardingDone } from './onboarding.js'
 import { useTagsStore } from './tags.js'
 import toasts from './toasts.js'
@@ -11,10 +12,8 @@ const CACHE = 'transactions'
 export const useTransactionsStore = defineStore('transactions', {
     state: () => ({
         transactions: [],
-        transactionForEdit: null,
-        transactionDraftAt: null,
-        // A savings goal asking for a contribution: { title, tagIds } (Add Transaction opens prefilled).
-        transactionDraftGoal: null,
+        // { transaction, at, goal } — one form modal for add and edit.
+        transactionForm: null,
         tagFilterDraft: null,
         selectedTagIds: [],
         filterUntagged: false,
@@ -65,6 +64,17 @@ export const useTransactionsStore = defineStore('transactions', {
     },
 
     actions: {
+        // transaction = null creates a new one; extras.at / extras.goal prefill the add form.
+        openForm(transaction = null, extras = {}) {
+            this.transactionForm = {
+                transaction: transaction ?? null,
+                at: extras.at ?? null,
+                goal: extras.goal ?? null,
+                openedAt: Date.now(),
+            }
+            showModal('transaction_form_modal')
+        },
+
         clearTagFilter() {
             this.selectedTagIds = []
             this.filterUntagged = false

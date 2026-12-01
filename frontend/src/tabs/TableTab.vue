@@ -440,7 +440,7 @@ const averages = computed(() => {
     }
 })
 
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 
 // ReportDocument renders this tab for print: tag pills stay plain text there.
 const inReport = inject('inReport', false)
@@ -449,10 +449,7 @@ const detailModal = ref(null)
 const openTagDetail = (tag, transaction) =>
     detailModal.value?.open(tag.id, transaction.amount >= 0 ? 'income' : 'expenses')
 
-const editTransaction = (transaction) => {
-    transactionsStore.transactionForEdit = transaction
-    transactions_edit_modal.showModal()
-}
+const editTransaction = (transaction) => transactionsStore.openForm(transaction)
 
 const previewAttachments = (transaction) => {
     transactionsStore.openAttachmentPreview(transaction)

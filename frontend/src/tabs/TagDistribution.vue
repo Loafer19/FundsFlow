@@ -98,7 +98,7 @@ const transactionsStore = useTransactionsStore()
 const formatMoney = inject('formatMoney')
 const formatPercentage = inject('formatPercentage')
 const viewMode = ref(props.forcedViewMode || 'donuts')
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 // ReportDocument renders this tab for print: no detail modal, tag rows are plain text.
 const inReport = inject('inReport', false)
 const detailModal = ref(null)

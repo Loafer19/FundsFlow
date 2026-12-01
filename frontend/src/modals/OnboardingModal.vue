@@ -76,8 +76,10 @@ import { showModal } from '../services/modal'
 import { isOnboardingDone, markOnboardingDone, reportOnboarding } from '../services/onboarding.js'
 import { useTagsStore } from '../services/tags'
 import toasts from '../services/toasts'
+import { useTransactionsStore } from '../services/transactions.js'
 
 const tagsStore = useTagsStore()
+const transactionsStore = useTransactionsStore()
 
 const step = ref('welcome')
 const pendingAction = ref(null)
@@ -98,7 +100,7 @@ const goToTelegram = (action) => {
 
 const runPendingAction = () => {
     if (pendingAction.value === 'add') {
-        showModal('transactions_add_modal')
+        transactionsStore.openForm()
     } else if (pendingAction.value === 'tags') {
         showModal('tags_modal')
     }

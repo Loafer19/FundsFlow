@@ -88,7 +88,7 @@ watch(groupBy, (value) => {
     patchUiState({ flowGroupBy: value })
 })
 
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 const hasPeriodData = computed(
     () =>
         transactionsStore.filteredByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd).length >

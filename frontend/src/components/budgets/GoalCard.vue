@@ -171,11 +171,12 @@ const barTip = computed(() =>
 
 // Opens Add Transaction with the goal's tags picked and a hint about the sign.
 const contribute = () => {
-    transactionsStore.transactionDraftGoal = {
-        title: name.value,
-        tagIds: props.progress.tags.map((tag) => tag.id),
-    }
-    transactions_add_modal.showModal()
+    transactionsStore.openForm(null, {
+        goal: {
+            title: name.value,
+            tagIds: props.progress.tags.map((tag) => tag.id),
+        },
+    })
 }
 </script>
 

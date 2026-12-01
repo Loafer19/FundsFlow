@@ -266,7 +266,7 @@ const formatDate = inject('formatDate')
 // Provided by ReportDocument: controls are hidden (.report-hide), Balances Per Tag is always expanded and
 // lists only the filtered tags with a non-zero balance (the app tab is unchanged).
 const inReport = inject('inReport', false)
-const openAdd = () => transactions_add_modal.showModal()
+const openAdd = () => transactionsStore.openForm()
 
 const recurring = computed(() => recurringSummary(recurringStore.rules, typesStore.types))
 

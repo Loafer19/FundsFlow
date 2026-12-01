@@ -6,8 +6,7 @@
     <TagFormModal />
     <TypesModal />
     <TypeAnalyticsModal />
-    <TransactionsAddModal />
-    <TransactionsEditModal />
+    <TransactionFormModal />
     <AttachmentPreviewModal />
 
     <BudgetAddModal />
@@ -43,7 +42,7 @@
             </button>
 
             <template v-if="authStore.isAuthenticated">
-                <button type="button" @click="showModal('transactions_add_modal')"
+                <button type="button" @click="transactionsStore.openForm()"
                     class="btn btn-primary hidden md:inline-flex" aria-label="Add Transaction">
                     <Plus :size="20" />
                     <span>Add Transaction</span>
@@ -187,7 +186,7 @@
         <AppFooter />
 
         <GroupDock v-if="authStore.isAuthenticated" :groups="viewGroups" :active-group="activeGroup"
-            v-model:more-open="moreOpen" @select-group="selectGroup" @add="showModal('transactions_add_modal')"
+            v-model:more-open="moreOpen" @select-group="selectGroup" @add="transactionsStore.openForm()"
             @import="goImport(); moreOpen = false" @recurring="showModal('recurring_modal'); moreOpen = false"
             @settings="openSettings(); moreOpen = false" @assistant="agentStore.toggle(); moreOpen = false"
             @tags="showModal('tags_modal'); moreOpen = false" @types="showModal('types_modal'); moreOpen = false" @feedback="showModal('support_modal'); moreOpen = false"
@@ -249,8 +248,7 @@ import RecurringModal from './modals/RecurringModal.vue'
 import SupportModal from './modals/SupportModal.vue'
 import TagFormModal from './modals/TagFormModal.vue'
 import TagsModal from './modals/TagsModal.vue'
-import TransactionsAddModal from './modals/TransactionsAddModal.vue'
-import TransactionsEditModal from './modals/TransactionsEditModal.vue'
+import TransactionFormModal from './modals/TransactionFormModal.vue'
 import TypeAnalyticsModal from './modals/TypeAnalyticsModal.vue'
 import TypesModal from './modals/TypesModal.vue'
 import { useAgentStore } from './services/agent.js'
