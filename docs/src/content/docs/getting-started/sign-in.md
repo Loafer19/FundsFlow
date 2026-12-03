@@ -7,8 +7,14 @@ Open [fundsflow.fun](https://fundsflow.fun/) and click **Login**. The sign-in wi
 
 ## Email and password
 
-Use the **Login** / **Register** tabs. Registration asks for a name, an email, and a password of at least
-8 characters.
+Use the **Log in** / **Register** tabs. Registration asks for a name, an email, and a password of at least
+8 characters. The eye button shows or hides the password as you type.
+
+### Forgot password
+
+On the **Log in** tab click **Forgot password?**, enter your email, and click **Send reset link**. If an
+account exists for that email, you get a link that opens FundsFlow with a **Set a new password** form. The link
+works once and expires after 60 minutes. Setting a new password signs out your other web sessions.
 
 ## Google or GitHub
 
@@ -19,7 +25,7 @@ FundsFlow, already signed in.
 
 If you use the [Telegram bot](https://t.me/funds_flow_bot), you can sign in to the website without a password:
 
-1. In the sign-in window click the **Telegram** icon (*Log in with Telegram code*).
+1. In the sign-in window click **Telegram**.
 2. Open the bot and send `/website`.
 3. The bot replies with a one-time code such as `K7QM-2XPA` and two buttons:
    - **Open FundsFlow** opens the website and signs you in automatically.

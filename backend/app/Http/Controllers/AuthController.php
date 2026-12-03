@@ -14,7 +14,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -62,6 +65,51 @@ class AuthController extends Controller
             'user' => $user->load('identities'),
             'token' => $this->issueAuthToken($user),
         ], 201);
+    }
+
+    /**
+     * Email a password reset link. Same answer whether or not the email has an account (and
+     * when the broker throttles or the mailer fails), so the endpoint can't be used to probe emails.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => 'required|string|max:255|email:rfc',
+        ]);
+
+        try {
+            Password::broker()->sendResetLink(['email' => $data['email']]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'message' => 'If an account exists for this email, a reset link is on its way.',
+        ]);
+    }
+
+    /**
+     * Set a new password from an emailed token (expires per auth.passwords.users.expire).
+     * Signs out existing web sessions; the user logs in again with the new password.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => 'required|string|max:255',
+            'email' => 'required|string|max:255|email:rfc',
+            'password' => 'required|string|min:8|max:255',
+        ]);
+
+        $status = Password::broker()->reset($data, function (User $user, string $password): void {
+            $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
+            $user->save();
+            $user->tokens()->where('name', 'auth_token')->delete();
+        });
+
+        // Unknown email and bad/expired token read the same.
+        abort_unless($status === Password::PASSWORD_RESET, 422, 'This reset link is invalid or has expired.');
+
+        return response()->json(['message' => 'Password updated.']);
     }
 
     public function loginWithTelegramCode(Request $request): JsonResponse

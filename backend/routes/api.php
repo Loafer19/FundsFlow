@@ -27,6 +27,8 @@ Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/telegram-code', [AuthController::class, 'loginWithTelegramCode']);
         Route::post('/telegram-webapp', [AuthController::class, 'loginWithTelegramWebApp']);
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     });
 
     // Register before /{provider} so "me" is not captured as a provider slug.

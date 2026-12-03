@@ -1,63 +1,50 @@
 <template>
     <dialog id="onboarding_modal" class="modal" aria-labelledby="onboarding_modal_title" @close="onDialogClose">
         <div class="modal-box max-w-md">
-            <template v-if="step === 'welcome'">
-                <ModalHeader title-id="onboarding_modal_title" dense>
-                    <template #leading>
-                        <img src="/logo.png" alt="FundsFlow" class="w-14 h-14 rounded-2xl" />
-                    </template>
-                    Welcome to FundsFlow
-                </ModalHeader>
+            <ModalHeader title-id="onboarding_modal_title" dense>
+                <template #leading>
+                    <img src="/logo.png" alt="FundsFlow" class="w-14 h-14 rounded-2xl" />
+                </template>
+                Welcome to FundsFlow
+            </ModalHeader>
 
-                <p class="text-sm text-base-content/60 mb-4">
-                    Starter tags are ready. Add a first transaction to get going.
-                </p>
+            <p class="text-sm text-base-content/60 mb-4">
+                Starter tags are ready. Add a first transaction to get going.
+            </p>
 
-                <div v-if="previewTags.length" class="flex flex-wrap gap-2 mb-4">
-                    <div v-for="tag in previewTags" :key="tag.id" class="badge badge-soft badge-info gap-1 px-2">
-                        <span>{{ tag.emoji }}</span>
-                        <span>{{ tag.title }}</span>
-                    </div>
+            <div v-if="previewTags.length" class="flex flex-wrap gap-2 mb-4">
+                <div v-for="tag in previewTags" :key="tag.id" class="badge badge-soft badge-info gap-1 px-2">
+                    <span>{{ tag.emoji }}</span>
+                    <span>{{ tag.title }}</span>
                 </div>
+            </div>
 
-                <div class="flex flex-col gap-2">
-                    <button type="button" class="btn btn-primary" @click="goToTelegram('add')">
-                        <Plus :size="20" />
-                        Add first transaction
-                    </button>
+            <div class="flex flex-col gap-2">
+                <button type="button" class="btn btn-primary" @click="go('add')">
+                    <Plus :size="20" />
+                    Add first transaction
+                </button>
 
-                    <button type="button" class="btn btn-outline btn-info" @click="goToTelegram('tags')">
-                        <Tag :size="20" />
-                        Manage tags
-                    </button>
+                <button type="button" class="btn btn-outline btn-info" @click="go('tags')">
+                    <Tag :size="20" />
+                    Manage tags
+                </button>
 
-                    <button type="button" class="btn btn-ghost btn-sm" @click="goToTelegram(null)">
-                        Skip
-                    </button>
-                </div>
-            </template>
+                <button type="button" class="btn btn-ghost btn-sm" @click="finish('dismissed')">
+                    Skip
+                </button>
+            </div>
 
-            <template v-else>
-                <ModalHeader title-id="onboarding_modal_title" :icon="Send" dense>
-                    Add from Telegram
-                </ModalHeader>
-
-                <p class="text-sm text-base-content/60 mb-4">
-                    Log expenses from chat. Optional, link later in Settings.
-                </p>
-
-                <div class="flex flex-col gap-2">
-                    <button type="button" class="btn btn-primary" :disabled="linkingTelegram" @click="linkTelegram">
-                        <span v-if="linkingTelegram" class="loading loading-spinner loading-sm"></span>
-                        <Send v-else :size="20" />
-                        Open Telegram to link
-                    </button>
-
-                    <button type="button" class="btn btn-ghost btn-sm" @click="finish('dismissed')">
-                        Skip
-                    </button>
-                </div>
-            </template>
+            <!-- Optional: Telegram is a side door, never a step in front of the action above. -->
+            <div class="mt-4 pt-3 border-t border-base-300 flex items-center gap-2 text-sm text-base-content/60">
+                <Send :size="16" class="shrink-0" />
+                <span class="flex-1 min-w-0">Prefer chat? Log expenses from Telegram.</span>
+                <button type="button" class="btn btn-ghost btn-xs shrink-0" :disabled="linkingTelegram"
+                    @click="linkTelegram">
+                    <span v-if="linkingTelegram" class="loading loading-spinner loading-xs"></span>
+                    Link Telegram
+                </button>
+            </div>
         </div>
 
         <form method="dialog" class="modal-backdrop">
@@ -81,7 +68,6 @@ import { useTransactionsStore } from '../services/transactions.js'
 const tagsStore = useTagsStore()
 const transactionsStore = useTransactionsStore()
 
-const step = ref('welcome')
 const pendingAction = ref(null)
 const linkingTelegram = ref(false)
 
@@ -92,10 +78,10 @@ const previewTags = computed(() =>
         .slice(0, 6),
 )
 
-const goToTelegram = (action) => {
+// The promised action runs right after the dialog closes (see onDialogClose).
+const go = (action) => {
     pendingAction.value = action
-    step.value = 'telegram'
-    reportOnboarding('telegram')
+    finish('completed')
 }
 
 const runPendingAction = () => {
@@ -116,6 +102,7 @@ const finish = (result = 'completed') => {
 
 const linkTelegram = async () => {
     linkingTelegram.value = true
+    reportOnboarding('telegram')
 
     try {
         await openTelegramLinkBot()
@@ -134,6 +121,5 @@ const onDialogClose = () => {
     }
 
     runPendingAction()
-    step.value = 'welcome'
 }
 </script>

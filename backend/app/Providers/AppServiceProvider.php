@@ -14,7 +14,9 @@ use App\Policies\TransactionPolicy;
 use App\Support\Monitoring\QueueFailureAlert;
 use App\Support\ReportPrintToken;
 use App\Support\TagTreeCache;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -39,6 +41,23 @@ class AppServiceProvider extends ServiceProvider
         }
 
         JsonResource::withoutWrapping();
+
+        // Password reset mail links to the SPA; the token rides in the URL hash so it never
+        // reaches server access logs or a Referer header.
+        ResetPassword::toMailUsing(function (User $user, string $token): MailMessage {
+            $url = rtrim((string) config('app.frontend_url'), '/') . '/#' . http_build_query([
+                'reset_token' => $token,
+                'email' => $user->getEmailForPasswordReset(),
+            ]);
+            $minutes = (int) config('auth.passwords.users.expire');
+
+            return (new MailMessage)
+                ->subject('Reset your FundsFlow password')
+                ->line('We got a request to reset the password for your FundsFlow account.')
+                ->action('Reset password', $url)
+                ->line("This link expires in {$minutes} minutes.")
+                ->line("If you didn't ask for this, you can ignore this email.");
+        });
 
         Gate::policy(Tag::class, TagPolicy::class);
         Gate::policy(Transaction::class, TransactionPolicy::class);

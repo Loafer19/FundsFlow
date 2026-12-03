@@ -12,11 +12,14 @@ export const useAuthStore = defineStore('auth', {
         token: null,
         isAuthenticated: false,
         isLoading: false,
+        // Last failed credential attempt, shown inline in the auth form (no toast).
+        lastError: '',
     }),
 
     actions: {
         async login(credentials) {
             this.isLoading = true
+            this.lastError = ''
 
             try {
                 const response = await api.post('/auth/login', credentials)
@@ -29,7 +32,7 @@ export const useAuthStore = defineStore('auth', {
 
                 return true
             } catch (error) {
-                toasts.error(apiErrorMessage(error, 'Could not log in: '))
+                this.lastError = apiErrorMessage(error, '')
 
                 return false
             } finally {
@@ -39,6 +42,7 @@ export const useAuthStore = defineStore('auth', {
 
         async register(credentials) {
             this.isLoading = true
+            this.lastError = ''
 
             try {
                 const response = await api.post('/auth/register', { ...credentials, source: signupSource() })
@@ -51,7 +55,7 @@ export const useAuthStore = defineStore('auth', {
 
                 return true
             } catch (error) {
-                toasts.error(apiErrorMessage(error, 'Could not register: '))
+                this.lastError = apiErrorMessage(error, '')
 
                 return false
             } finally {
@@ -61,6 +65,7 @@ export const useAuthStore = defineStore('auth', {
 
         async loginWithTelegramCode(code) {
             this.isLoading = true
+            this.lastError = ''
 
             try {
                 const response = await api.post('/auth/telegram-code', { code })
@@ -73,7 +78,44 @@ export const useAuthStore = defineStore('auth', {
 
                 return true
             } catch (error) {
-                toasts.error(apiErrorMessage(error, 'Could not log in: '))
+                this.lastError = apiErrorMessage(error, '')
+
+                return false
+            } finally {
+                this.isLoading = false
+            }
+        },
+
+        // Same answer whether or not the email has an account.
+        async forgotPassword(email) {
+            this.isLoading = true
+            this.lastError = ''
+
+            try {
+                await api.post('/auth/forgot-password', { email })
+
+                return true
+            } catch (error) {
+                this.lastError = apiErrorMessage(error, '')
+
+                return false
+            } finally {
+                this.isLoading = false
+            }
+        },
+
+        async resetPassword(payload) {
+            this.isLoading = true
+            this.lastError = ''
+
+            try {
+                await api.post('/auth/reset-password', payload)
+
+                toasts.success('Password updated!')
+
+                return true
+            } catch (error) {
+                this.lastError = apiErrorMessage(error, '')
 
                 return false
             } finally {

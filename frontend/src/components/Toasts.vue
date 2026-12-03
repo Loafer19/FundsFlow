@@ -2,14 +2,14 @@
     <!--
       DaisyUI: toast cannot sit above <dialog showModal()> via z-index (top layer).
       Official workaround: render toast inside the open dialog, outside modal-box.
-      When a dialog is open the toast is anchored to the bottom, then shifted up so it
-      sits above the modal's sticky footer and the mobile dock — not over the title,
-      the footer actions, or Overview/Plan/Charts/Add/More.
+      With a sticky .modal-action footer the toast is anchored to the bottom, shifted up above
+      the footer and the mobile dock. Without a footer (auth modal) it sits just below (else above)
+      the modal box so it never covers the form or social buttons.
       pointer-events-none so it never blocks a button underneath.
     -->
     <Teleport :disabled="!openDialog" :to="openDialog || 'body'">
         <div class="toast toast-center pointer-events-none"
-            :class="openDialog ? 'toast-bottom' : 'toast-top'" :style="toastStyle"
+            :class="anchorBottom ? 'toast-bottom' : 'toast-top'" :style="toastStyle"
             role="status" aria-live="polite">
             <div v-for="toast in toasts" :key="toast.id" class="alert flex items-center gap-2" :class="{
                 'alert-success': toast.type === 'success',
@@ -33,6 +33,7 @@ import toasts from '../services/toasts'
 
 const openDialog = shallowRef(null)
 const toastStyle = ref({})
+const anchorBottom = ref(false)
 let observer
 
 const dockClearance = () => {
@@ -46,23 +47,48 @@ const dockClearance = () => {
     return Math.max(0, window.innerHeight - rect.top) + 8
 }
 
+// Room needed for one toast plus breathing space (alert ~48px + gaps).
+const TOAST_ROOM = 64
+
 const place = () => {
     const dialog = openDialog.value
     if (!dialog) {
+        anchorBottom.value = false
         toastStyle.value = {}
         return
     }
 
     const gap = 8
-    let clear = dockClearance()
+    const dock = dockClearance()
     const box = dialog.querySelector('.modal-box')
+    const footer = box?.querySelector('.modal-action')
+
+    if (box && !footer) {
+        // No sticky footer (e.g. the auth modal): the box bottom holds real content, so never
+        // overlay it. Park the toast just below the box, else just above it.
+        const rect = box.getBoundingClientRect()
+        const below = window.innerHeight - dock - rect.bottom
+        if (below >= TOAST_ROOM) {
+            anchorBottom.value = false
+            toastStyle.value = { top: `${rect.bottom + gap}px`, bottom: 'auto' }
+            return
+        }
+        if (rect.top >= TOAST_ROOM) {
+            anchorBottom.value = false
+            toastStyle.value = { top: `${Math.max(rect.top - TOAST_ROOM + gap, gap)}px`, bottom: 'auto' }
+            return
+        }
+    }
+
+    // Sticky footer (FUN-30), or a box that fills the screen: stay above the footer and the dock.
+    let clear = dock
     if (box) {
-        const footer = box.querySelector('.modal-action')
         const edge = (footer ?? box).getBoundingClientRect()
         const top = footer ? edge.top : edge.bottom
         clear = Math.max(clear, window.innerHeight - top + gap)
     }
 
+    anchorBottom.value = true
     toastStyle.value = { bottom: `${Math.max(clear, 16)}px` }
 }
 
