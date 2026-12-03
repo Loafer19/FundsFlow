@@ -20,15 +20,17 @@
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-            <StatCard v-for="item in comparison" :key="item.key" :icon="item.icon" :label="item.label"
-                :current="item.current" :previous="item.previous" :compare="compare"
+            <StatCard v-for="item in comparison" :key="item.key" compact :icon="item.icon" :label="item.label"
+                :current="item.current" :previous="item.previous" :compare="compare && hasPrevious"
                 :lower-is-better="item.lowerIsBetter" />
         </div>
 
-        <div class="card card-border border-base-300 bg-base-100">
-            <div class="card-body gap-3 p-3 sm:p-6">
-                <div class="h-64 sm:h-96">
-                    <BarChart :balances="moneyFlow" :previous="compare ? previousFlow : null" fill clickable
+        <div class="card card-border border-base-300 bg-base-100 min-w-0 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+            <div class="card-body gap-3 p-3 sm:p-6 max-md:pb-6">
+                <div class="h-56 sm:h-96 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+                    <BarChart :balances="moneyFlow" :previous="compare && hasPrevious ? previousFlow : null"
+                        :label-format="groupBy === 'month' ? monthTick : undefined"
+                        :tooltip-format="groupBy === 'month' ? monthTitle : undefined" legend fill clickable
                         @bar-click="openBar" />
                 </div>
             </div>
@@ -44,7 +46,8 @@ import EmptyState from '../components/EmptyState.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import StatCard from '../components/StatCard.vue'
 import { useAuthStore } from '../services/auth.js'
-import { nowDateStr, parseLocalDate, toLocalDateStr } from '../services/formatters.js'
+import { dateFormatMap, formatMonthYear, nowDateStr, parseLocalDate, toLocalDateStr } from '../services/formatters.js'
+import settings from '../services/settings.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { patchUiState, readUiState } from '../services/uiState.js'
 
@@ -65,15 +68,33 @@ const props = defineProps({
 const emit = defineEmits(['jump-to-list', 'jump-to-month'])
 
 const authStore = useAuthStore()
-const groupBy = ref(['day', 'week', 'month'].includes(readUiState().flowGroupBy) ? readUiState().flowGroupBy : 'day')
+
+// Year defaults to Month; week/month periods default to Day. A pick is remembered per period type.
+const GROUP_DEFAULT = { week: 'day', month: 'day', year: 'month' }
+
+const allowedGroupBy = (type, value) => {
+    if (value === 'day') return true
+    if (value === 'week') return type !== 'week'
+    if (value === 'month') return type === 'year'
+    return false
+}
+
+const groupFor = (type, preferred) => (allowedGroupBy(type, preferred) ? preferred : (GROUP_DEFAULT[type] ?? 'day'))
+
+const readGroupBy = (type) => {
+    const saved = readUiState().flowGroupByByType
+    const byType = saved && typeof saved === 'object' ? saved : {}
+    return groupFor(type, byType[type])
+}
+
+const groupBy = ref(readGroupBy(props.dateSelectionType))
 const compare = ref(readUiState().compare !== false)
 
 watch(
     () => authStore.user?.id,
     () => {
         const saved = readUiState()
-        const grouping = saved.flowGroupBy
-        groupBy.value = ['day', 'week', 'month'].includes(grouping) ? grouping : 'day'
+        groupBy.value = readGroupBy(props.dateSelectionType)
         compare.value = saved.compare !== false
     },
 )
@@ -85,7 +106,8 @@ watch(compare, (value) => {
 
 watch(groupBy, (value) => {
     if (!authStore.isAuthenticated) return
-    patchUiState({ flowGroupBy: value })
+    const byType = { ...(readUiState().flowGroupByByType || {}), [props.dateSelectionType]: value }
+    patchUiState({ flowGroupBy: value, flowGroupByByType: byType })
 })
 
 const openAdd = () => transactionsStore.openForm()
@@ -107,8 +129,8 @@ const groupByOptions = computed(() => [
 
 watch(
     () => props.dateSelectionType,
-    () => {
-        groupBy.value = 'day'
+    (type) => {
+        groupBy.value = readGroupBy(type)
     },
 )
 
@@ -231,7 +253,20 @@ const elapsedBuckets = (start, end) => {
     return Math.min(ends.length, ends.filter((periodEnd) => periodEnd < today).length + 1) || 1
 }
 
-const BUCKET_LABELS = { day: 'Avg daily expenses', week: 'Avg weekly expenses', month: 'Avg monthly expenses' }
+const BUCKET_LABELS = { day: 'Daily avg', week: 'Weekly avg', month: 'Monthly avg' }
+
+const hasPrevious = computed(
+    () =>
+        transactionsStore.filteredByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd)
+            .length > 0,
+)
+
+const monthTick = (key) => {
+    const config = dateFormatMap[settings.dateFormat] ?? dateFormatMap['DD.MM.YYYY']
+    return new Intl.DateTimeFormat(config.locale ?? 'en-US', { month: 'short' }).format(parseLocalDate(key))
+}
+
+const monthTitle = (key) => formatMonthYear(key)
 
 const comparison = computed(() => {
     const { currentStart, currentEnd, previousStart, previousEnd } = props.dateRange

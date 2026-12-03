@@ -14,6 +14,8 @@ export const defaultUiState = {
     listSortKey: 'at',
     listSortDirection: 'desc',
     flowGroupBy: 'day',
+    // { week|month|year: 'day'|'week'|'month' } — last grouping pick per period type.
+    flowGroupByByType: {},
 }
 
 export const readUiState = () => {
