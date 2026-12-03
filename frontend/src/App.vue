@@ -425,8 +425,11 @@ function setDateSelectionType(type) {
 
     haptic.select()
     const { currentStart, currentEnd } = getDateRange.value
+    const inRange = (date) => date >= currentStart && date <= currentEnd
+    // The Calendar's selected day wins over today, so Month -> Week stays on the day being looked at.
+    const focus = calendarDay.value ? parseLocalDate(calendarDay.value) : null
     const today = new Date()
-    selectRange(type, today >= currentStart && today <= currentEnd ? today : currentStart)
+    selectRange(type, focus && inRange(focus) ? focus : inRange(today) ? today : currentStart)
 }
 
 function selectRange(type, date) {
@@ -434,6 +437,10 @@ function selectRange(type, date) {
     selectedRange.value = rangeFor(type, date)
     nextTick(() => datePicker.value?.parseModel())
 }
+
+// Set by the Calendar tab while it is open.
+const calendarDay = ref(null)
+provide('calendarDay', calendarDay)
 
 const uiReady = ref(false)
 

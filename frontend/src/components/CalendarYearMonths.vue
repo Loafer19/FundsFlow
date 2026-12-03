@@ -21,7 +21,6 @@
                         <span v-if="m.upcomingIncome" class="tabular-nums">+{{ formatMoney(m.upcomingIncome) }}</span>
                         <span v-if="m.upcomingExpense" class="tabular-nums"> −{{ formatMoney(m.upcomingExpense) }}</span>
                     </div>
-                    <div class="opacity-70 mt-0.5">Click to open the month</div>
                 </div>
 
                 <div class="h-12 sm:h-14 w-full flex items-end justify-center gap-1" aria-hidden="true">

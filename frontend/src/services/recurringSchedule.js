@@ -62,17 +62,20 @@ export const projectOccurrences = (rule, rangeStart, rangeEnd) => {
 
     const startStr = toLocalDateStr(rangeStart)
     const endStr = toLocalDateStr(rangeEnd)
-    const anchor = rule.starts_at || rule.next_run_at
+    // The API sends dates as ISO datetimes (2026-12-05T00:00:00.000000Z); everything below works on Y-m-d.
+    const anchor = toLocalDateStr(rule.starts_at || rule.next_run_at)
+    const nextRun = toLocalDateStr(rule.next_run_at)
+    const endsAt = toLocalDateStr(rule.ends_at)
     // Y-m-d strings compare lexicographically; Math.max would coerce them to NaN.
     // biome-ignore lint/complexity/useMathMinMax: date strings, not numbers
-    const from = rule.next_run_at > startStr ? rule.next_run_at : startStr
+    const from = nextRun > startStr ? nextRun : startStr
 
     const dates = []
     let n = firstIndexOnOrAfter(anchor, rule.frequency, from)
     let cursor = advanceDateStr(anchor, rule.frequency, n)
 
     while (cursor <= endStr && dates.length < MAX_OCCURRENCES) {
-        if (rule.ends_at && cursor > rule.ends_at) break
+        if (endsAt && cursor > endsAt) break
         dates.push(cursor)
 
         n++

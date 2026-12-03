@@ -4,13 +4,14 @@
         @action="openAdd" />
 
     <template v-else>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-            <StatCard v-for="item in comparison" :key="item.key" :icon="item.key" :label="item.label" :current="item.current"
-                :previous="item.previous" :note="item.note" :lower-is-better="item.lowerIsBetter" />
+        <div class="max-sm:-mx-4 max-sm:px-4 flex gap-2 overflow-x-auto mb-3 pb-1 max-sm:snap-x max-sm:snap-mandatory sm:grid sm:grid-cols-3 sm:gap-3 sm:mx-0 sm:px-0 sm:overflow-visible">
+            <StatCard v-for="item in comparison" :key="item.key" compact class="min-w-[10.5rem] shrink-0 max-sm:snap-start"
+                :icon="item.key" :label="item.label" :current="item.current" :previous="item.previous"
+                :note="item.note" :compare="item.compare" :lower-is-better="item.lowerIsBetter" />
         </div>
 
         <div class="grid grid-cols-1 gap-3 items-start" data-cal-layout :class="{ 'lg:grid-cols-[1fr_300px]': dateSelectionType !== 'year' }">
-            <div class="card card-border border-base-300 bg-base-100">
+            <div class="card card-border border-base-300 bg-base-100 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
                 <div class="card-body p-3 sm:p-6">
                     <CalendarYearMonths v-if="dateSelectionType === 'year'" :months="yearMonths"
                         @pick="jumpToMonth" />
@@ -31,7 +32,7 @@
                                     'text-primary font-bold': cell.date === todayStr,
                                 }"
                                 :aria-label="`${formatDate(cell.date)}, ${cell.items.length} transaction${cell.items.length === 1 ? '' : 's'}`"
-                                @click="selectedDate = cell.date">
+                                @click="pickDay(cell)">
                                 <span class="text-[11px] sm:text-xs leading-none">{{ cell.day }}</span>
 
                                 <!-- Mobile: colored dots (amounts don't fit ~42px cells) -->
@@ -60,69 +61,62 @@
             </div>
 
             <div v-if="dateSelectionType !== 'year'" class="flex flex-col gap-3">
-                <div>
+                <div ref="dayPanel">
                     <h3 class="font-semibold text-base mb-2">{{ formatDate(selectedDate) }}</h3>
 
                     <EmptyState v-if="!selectedItems.length" :icon="Inbox" size="sm" title="Nothing this day"
                         description="No transactions or upcoming payments on this date" action-label="Add Transaction"
                         @action="addForSelectedDate" />
 
-                    <div v-else class="grid grid-cols-2 gap-2" data-cal-day-list>
+                    <div v-else class="flex flex-col gap-2" data-cal-day-list>
                         <div v-for="item in selectedItems" :key="item.key" role="button" tabindex="0"
-                            class="card card-border border-base-300 bg-base-100 p-2 justify-between text-center cursor-pointer hover:border-primary hover:bg-base-200 relative overflow-hidden transition-colors duration-200"
+                            class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 pl-3 text-left cursor-pointer hover:border-primary hover:bg-base-200 relative overflow-hidden transition-colors duration-200"
                             :aria-label="itemAriaLabel(item)" @click="openItem(item)"
                             @keydown.enter.prevent="openItem(item)" @keydown.space.prevent="openItem(item)">
                             <span v-if="itemTypeColor(item)"
                                 class="absolute inset-y-0 left-0 w-1 rounded-r-full"
                                 :style="{ backgroundColor: itemTypeColor(item) }" aria-hidden="true" />
-                            <div class="flex flex-wrap justify-center items-center gap-1 mb-1">
-                                <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="sm" />
-                                <span v-for="tag in item.tags" :key="tag.id" class="text-lg tooltip"
+                            <div class="flex-1 min-w-0 flex items-center gap-1.5 text-sm">
+                                <Repeat v-if="!item.actual" :size="12" class="shrink-0 text-base-content/50"
+                                    aria-hidden="true" />
+                                <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
+                                    class="shrink min-w-0" />
+                                <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
                                     :data-tip="tag.title">{{ tag.emoji }}</span>
+                                <span v-if="item.note" class="truncate text-base-content/70">{{ item.note }}</span>
                             </div>
-                            <div class="flex items-center gap-1.5 min-w-0 mb-1"
-                                v-if="item.note || item.attachments?.length">
-                                <button v-if="item.attachments?.length && item.actual" type="button"
-                                    class="btn btn-ghost btn-xs gap-0.5 px-0.5 shrink-0 h-5 min-h-0 items-center"
-                                    :aria-label="'Preview ' + item.attachments.length + ' attachments'"
-                                    @click.stop="previewAttachments(item.transaction)">
-                                    <template v-for="file in item.attachments.slice(0, 2)" :key="file.id">
-                                        <FileText v-if="file.mime === 'application/pdf'" :size="12"
-                                            aria-hidden="true" />
-                                        <ImageIcon v-else :size="12" aria-hidden="true" />
-                                    </template>
-                                    <span v-if="item.attachments.length > 2"
-                                        class="inline-flex items-center text-[10px] leading-none translate-y-px opacity-70">
-                                        +{{ item.attachments.length - 2 }}
-                                    </span>
-                                </button>
-                                <div class="min-w-0 text-left">
-                                    <div v-if="item.note" class="text-xs text-base-content/60 truncate">{{ item.note }}</div>
-                                </div>
-                            </div>
-                            <div class="badge w-full justify-center" :class="badgeClass(item)">
+                            <button v-if="item.attachments?.length && item.actual" type="button"
+                                class="btn btn-ghost btn-xs gap-0.5 px-0.5 shrink-0 h-5 min-h-0 items-center"
+                                :aria-label="'Preview ' + item.attachments.length + ' attachments'"
+                                @click.stop="previewAttachments(item.transaction)">
+                                <template v-for="file in item.attachments.slice(0, 2)" :key="file.id">
+                                    <FileText v-if="file.mime === 'application/pdf'" :size="12"
+                                        aria-hidden="true" />
+                                    <ImageIcon v-else :size="12" aria-hidden="true" />
+                                </template>
+                                <span v-if="item.attachments.length > 2"
+                                    class="inline-flex items-center text-[10px] leading-none translate-y-px opacity-70">
+                                    +{{ item.attachments.length - 2 }}
+                                </span>
+                            </button>
+                            <div class="badge shrink-0" :class="badgeClass(item)">
                                 {{ item.amount > 0 ? '+' : '' }}{{ formatMoney(item.amount) }}
                             </div>
                         </div>
 
-
                         <button type="button"
-                            class="card border-2 border-dashed border-base-300 p-2 items-center report-hide justify-center text-base-content/60 cursor-pointer hover:border-primary hover:text-primary"
+                            class="card border-2 border-dashed border-base-300 flex-row items-center justify-center gap-1 p-2 report-hide text-base-content/60 cursor-pointer hover:border-primary hover:text-primary"
                             @click="addForSelectedDate">
-                            <Plus :size="20" />
-                            <span class="text-xs mt-1">Add</span>
+                            <Plus :size="16" />
+                            <span class="text-xs">Add</span>
                         </button>
                     </div>
                 </div>
 
-                <div :class="{ 'report-hide': !upcoming.length }">
+                <div v-if="upcomingAll.length">
                     <h3 class="font-semibold text-base mb-2">Upcoming</h3>
 
-                    <EmptyState v-if="!upcoming.length" :icon="Repeat" size="sm" title="Nothing upcoming"
-                        description="No recurring payments due in the next 30 days" action-label="Add Recurring"
-                        @action="showModal('recurring_add_modal')" />
-
-                    <div v-else class="flex flex-col gap-2">
+                    <div class="flex flex-col gap-2">
                         <button v-for="item in upcoming" :key="item.key" type="button"
                             class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 text-left cursor-pointer hover:border-primary hover:bg-base-200"
                             :aria-label="itemAriaLabel(item)" @click="openItem(item)">
@@ -147,6 +141,11 @@
                                 {{ item.amount > 0 ? '+' : '' }}{{ formatMoney(item.amount) }}
                             </div>
                         </button>
+
+                        <button v-if="upcomingAll.length > UPCOMING_LIMIT" type="button"
+                            class="btn btn-ghost btn-sm w-full report-hide" @click="showAllUpcoming = !showAllUpcoming">
+                            {{ showAllUpcoming ? 'Show less' : `Show all ${upcomingAll.length}` }}
+                        </button>
                     </div>
                 </div>
             </div>
@@ -156,7 +155,7 @@
 
 <script setup>
 import { CalendarDays, FileText, Image as ImageIcon, Inbox, Plus, Repeat } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CalendarYearMonths from '../components/CalendarYearMonths.vue'
 import EmptyState from '../components/EmptyState.vue'
 import StatCard from '../components/StatCard.vue'
@@ -199,6 +198,12 @@ const weekdayLabels = [
 ]
 const todayStr = computed(() => nowDateStr())
 const selectedDate = ref(nowDateStr())
+const dayPanel = ref(null)
+
+// The selected day is shared with App so Month <-> Week keeps it (see setDateSelectionType).
+const calendarDay = inject('calendarDay', ref(null))
+watch(selectedDate, (date) => (calendarDay.value = date), { immediate: true })
+onBeforeUnmount(() => (calendarDay.value = null))
 
 const hasAnyData = computed(() => transactionsStore.transactions.length > 0 || recurringStore.rules.length > 0)
 
@@ -206,6 +211,27 @@ const openAdd = () => transactionsStore.openForm()
 
 const previewAttachments = (transaction) => {
     transactionsStore.openAttachmentPreview(transaction)
+}
+
+// Below lg the day list sits under the whole grid: after a tap, scroll just enough to show its first rows above the dock.
+const revealDay = async () => {
+    if (!window.matchMedia('(max-width: 1023px)').matches) return
+
+    await nextTick()
+    const panel = dayPanel.value
+    if (!panel) return
+
+    const dockTop = document.querySelector('nav.dock')?.getBoundingClientRect().top ?? window.innerHeight
+    const rect = panel.getBoundingClientRect()
+    const overflow = rect.top + Math.min(rect.height, 150) - (dockTop - 8)
+    if (overflow > 0) window.scrollBy({ top: overflow, behavior: 'smooth' })
+}
+
+const pickDay = (cell) => {
+    selectedDate.value = cell.date
+    // A dimmed day of the neighbouring month opens that month (the selected day carries over).
+    if (!cell.inRange && props.dateSelectionType === 'month') emit('jump-to-month', parseLocalDate(cell.date))
+    revealDay()
 }
 
 const addForSelectedDate = () => {
@@ -324,18 +350,34 @@ const previousTotals = computed(() =>
 
 const forecastNote = (value) => (value ? `Forecast ${formatMoney(value)}` : '')
 
+// "vs previous" only when the previous period has data, and not for a metric that is 0 in both.
+const hasPrevious = computed(
+    () =>
+        transactionsStore.filteredByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd)
+            .length > 0,
+)
+const comparable = (current, previous) => hasPrevious.value && !(current === 0 && previous === 0)
+
 const comparison = computed(() => {
     const cur = factTotals.value
     const prev = previousTotals.value
     const fc = forecastTotals.value
 
     return [
-        { key: 'income', label: 'Income', current: cur.income, previous: prev.income, note: forecastNote(fc.income) },
+        {
+            key: 'income',
+            label: 'Income',
+            current: cur.income,
+            previous: prev.income,
+            compare: comparable(cur.income, prev.income),
+            note: forecastNote(fc.income),
+        },
         {
             key: 'expenses',
             label: 'Expenses',
             current: cur.expense,
             previous: prev.expense,
+            compare: comparable(cur.expense, prev.expense),
             note: forecastNote(fc.expense),
             lowerIsBetter: true,
         },
@@ -344,6 +386,7 @@ const comparison = computed(() => {
             label: 'Net',
             current: cur.total,
             previous: prev.total,
+            compare: comparable(cur.total, prev.total),
             note: hasForecast.value ? forecastNote(fc.total) : '',
         },
     ]
@@ -355,7 +398,10 @@ const selectedItems = computed(() => {
     return itemsInRange(date, date)
 })
 
-const upcoming = computed(() => {
+const UPCOMING_LIMIT = 8
+const showAllUpcoming = ref(false)
+
+const upcomingAll = computed(() => {
     const start = new Date()
     const end = new Date()
     end.setDate(end.getDate() + 30)
@@ -373,9 +419,13 @@ const upcoming = computed(() => {
                 rule,
             })),
         )
+        .filter((item) => transactionsStore.matchesTagFilter(item))
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-        .slice(0, 8)
 })
+
+const upcoming = computed(() =>
+    showAllUpcoming.value ? upcomingAll.value : upcomingAll.value.slice(0, UPCOMING_LIMIT),
+)
 
 const ringValue = (item) => Math.max(0, 100 - (item.daysAway / 30) * 100)
 const ringClass = (item) => (item.amount > 0 ? 'text-success' : 'text-error')
@@ -440,14 +490,29 @@ const openItem = (item) => {
     }
 }
 
+// New period: keep the selected day when it is inside (Month <-> Week, a tapped neighbouring-month day),
+// else today, else the first day that has something, else the first day.
 watch(
     () => [props.dateRange.currentStart, props.dateSelectionType],
     () => {
-        const start = new Date(props.dateRange.currentStart)
-        const end = new Date(props.dateRange.currentEnd)
-        const today = parseLocalDate(todayStr.value)
+        const startDate = new Date(props.dateRange.currentStart)
+        const endDate = new Date(props.dateRange.currentEnd)
+        const start = toLocalDateStr(startDate)
+        const inPeriod = (date) => date >= start && date <= toLocalDateStr(endDate)
 
-        selectedDate.value = today >= start && today <= end ? todayStr.value : toLocalDateStr(start)
+        if (inPeriod(selectedDate.value)) return
+        if (inPeriod(todayStr.value)) {
+            selectedDate.value = todayStr.value
+            return
+        }
+
+        const first =
+            props.dateSelectionType === 'year'
+                ? null
+                : itemsInRange(startDate, endDate)
+                      .map((i) => i.date)
+                      .sort()[0]
+        selectedDate.value = first ?? start
     },
     { immediate: true },
 )
