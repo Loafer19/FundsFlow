@@ -485,8 +485,7 @@ const openItem = (item) => {
     if (item.transaction) {
         transactionsStore.openForm(item.transaction)
     } else if (item.rule) {
-        recurringStore.ruleForEdit = item.rule
-        recurring_edit_modal.showModal()
+        recurringStore.openForm(item.rule)
     }
 }
 

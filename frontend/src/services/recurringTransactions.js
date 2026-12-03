@@ -10,16 +10,25 @@ const CACHE = 'recurring'
 export const useRecurringTransactionsStore = defineStore('recurringTransactions', {
     state: () => ({
         rules: [],
-        ruleForEdit: null,
+        // { rule, openedAt } for RecurringFormModal; rule is null for a new one.
+        ruleForm: null,
         isLoading: false,
         filterTypeId: null,
     }),
 
     getters: {
         visibleRules: (state) => {
-            if (state.filterTypeId == null) return state.rules
-            if (state.filterTypeId === 'none') return state.rules.filter((rule) => rule.transaction_type_id == null)
-            return state.rules.filter((rule) => Number(rule.transaction_type_id) === Number(state.filterTypeId))
+            let rules = state.rules
+            if (state.filterTypeId === 'none') rules = rules.filter((rule) => rule.transaction_type_id == null)
+            else if (state.filterTypeId != null)
+                rules = rules.filter((rule) => Number(rule.transaction_type_id) === Number(state.filterTypeId))
+
+            // Soonest charge first; paused rules (no upcoming charge) go last.
+            return [...rules].sort(
+                (a, b) =>
+                    Number(a.active === false) - Number(b.active === false) ||
+                    String(a.next_run_at ?? '').localeCompare(String(b.next_run_at ?? '')),
+            )
         },
     },
 
@@ -32,6 +41,12 @@ export const useRecurringTransactionsStore = defineStore('recurringTransactions'
         openFiltered(typeId) {
             this.filterTypeId = typeId == null ? 'none' : typeId
             showModal('recurring_modal')
+        },
+
+        // Add (no rule) or edit (rule) in the one form modal.
+        openForm(rule = null) {
+            this.ruleForm = { rule, openedAt: Date.now() }
+            showModal('recurring_form_modal')
         },
 
         clearFilter() {

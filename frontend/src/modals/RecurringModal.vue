@@ -4,7 +4,7 @@
             <ModalHeader title-id="recurring_modal_title" :icon="Repeat">
                 Recurring
                 <template #actions>
-                    <button type="button" @click="showModal('recurring_add_modal')" class="btn btn-primary btn-sm">
+                    <button type="button" @click="recurringStore.openForm()" class="btn btn-primary btn-sm">
                         <Plus :size="20" />
                         Add Recurring
                     </button>
@@ -21,59 +21,41 @@
             </div>
 
             <EmptyState v-if="!recurringStore.rules.length" :icon="Repeat" title="No recurring transactions yet"
-                description="Add rent, salary, or a subscription" action-label="Add Recurring"
-                @action="showModal('recurring_add_modal')" />
+                description="Add rent, salary, or a subscription with Add Recurring above" />
 
             <EmptyState v-else-if="!recurringStore.visibleRules.length" :icon="Repeat"
                 title="No matching recurring" :description="filterType ? `No ${filterType.name} rules` : 'Nothing to show'" />
 
-            <div v-else class="recurring-list">
-                <table class="table">
-                    <tbody>
-                        <tr v-for="rule in recurringStore.visibleRules" :key="rule.id">
-                            <td>
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <div class="badge badge-outline badge-neutral text-xs">{{ rule.frequency }}</div>
-                                    <div class="badge badge-outline" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
-                                        {{ rule.amount > 0 ? '+' : '' }}{{ formatMoney(rule.amount) }}
-                                    </div>
-                                    <span v-for="tag in rule.tags" :key="tag.id" class="tooltip"
-                                        :data-tip="tag.title">{{ tag.emoji }}</span>
-                                </div>
-                                <div class="text-sm mt-1 flex flex-wrap items-center gap-1.5 min-w-0">
-                                    <span class="shrink-0">{{ formatDate(rule.next_run_at) }}<template v-if="rule.note"> · {{ rule.note }}</template></span>
-                                    <TypeSegments :transaction="rule" size="xs" />
-                                </div>
-                            </td>
-                            <td class="text-right">
-                                <button v-if="recurringStore.isLoading == rule.id"
-                                    class="btn btn-outline btn-error btn-square btn-sm" disabled>
-                                    <span class="loading loading-spinner text-error"></span>
-                                </button>
-                                <div v-else class="flex justify-end gap-1">
-                                    <button type="button" class="btn btn-outline btn-square btn-sm tooltip"
-                                        :class="rule.active ? 'btn-warning' : 'btn-success'"
-                                        :data-tip="rule.active ? 'Pause' : 'Resume'"
-                                        :aria-label="rule.active ? 'Pause' : 'Resume'"
-                                        @click="recurringStore.toggleActive(rule)">
-                                        <Pause v-if="rule.active" :size="20" />
-                                        <Play v-else :size="20" />
-                                    </button>
-
-                                    <button type="button" class="btn btn-outline btn-secondary btn-square btn-sm tooltip"
-                                        data-tip="Edit" aria-label="Edit" @click="openEdit(rule)">
-                                        <Pencil :size="20" />
-                                    </button>
-
-                                    <DeleteHold :id="rule.id" :disabled="recurringStore.isLoading"
-                                        :isLoading="recurringStore.isLoading === rule.id"
-                                        @delete="(id) => recurringStore.delete(id)" />
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <ul v-else class="flex flex-col divide-y divide-base-300">
+                <li v-for="rule in recurringStore.visibleRules" :key="rule.id"
+                    class="flex cursor-pointer items-center gap-2 py-2.5 transition-opacity duration-200"
+                    :class="{ 'opacity-60': !rule.active }" @click="recurringStore.openForm(rule)">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="truncate text-left font-medium">{{ serviceName(rule) }}</button>
+                            <span v-if="!rule.active" class="badge badge-warning badge-soft badge-sm shrink-0">Paused</span>
+                        </div>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-base-content/60">
+                            <span>{{ frequencyLabel(rule.frequency) }}</span>
+                            <template v-if="rule.active && rule.next_run_at">
+                                <span aria-hidden="true">·</span>
+                                <span>Next {{ dateLabel(rule.next_run_at) }}</span>
+                            </template>
+                            <span v-for="tag in rule.tags" :key="tag.id" class="tooltip" :data-tip="tag.title"
+                                @click.stop>{{ tag.emoji }}</span>
+                            <span class="inline-flex" @click.stop>
+                                <TypeSegments :transaction="rule" size="xs" />
+                            </span>
+                        </div>
+                    </div>
+                    <div class="badge badge-outline shrink-0" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
+                        {{ rule.amount > 0 ? '+' : '' }}{{ formatMoney(rule.amount) }}
+                    </div>
+                    <span class="inline-flex" @click.stop>
+                        <RecurringMenu :rule="rule" :name="serviceName(rule)" @edit="recurringStore.openForm(rule)" />
+                    </span>
+                </li>
+            </ul>
         </div>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
@@ -82,15 +64,17 @@
 </template>
 
 <script setup>
-import { Pause, Pencil, Play, Plus, Repeat } from '@lucide/vue'
+import { Plus, Repeat } from '@lucide/vue'
 import { computed } from 'vue'
-import DeleteHold from './../components/buttons/DeleteHold.vue'
 import EmptyState from './../components/EmptyState.vue'
 import ModalHeader from '../components/ModalHeader.vue'
+import RecurringMenu from '../components/RecurringMenu.vue'
 import TypeSegments from '../components/TypeSegments.vue'
-import { formatDate, formatMoney } from './../services/formatters.js'
-import { showModal } from './../services/modal.js'
+import { today } from '../services/clock.js'
+import { dateFormatMap, formatDate, formatMoney, parseLocalDate, toLocalDateStr } from './../services/formatters.js'
+import { serviceName } from './../services/recurringTotals.js'
 import { useRecurringTransactionsStore } from './../services/recurringTransactions.js'
+import settings from './../services/settings.js'
 import { useTransactionTypesStore } from './../services/transactionTypes.js'
 
 const recurringStore = useRecurringTransactionsStore()
@@ -100,14 +84,15 @@ const filterType = computed(() => {
     return typesStore.byId(recurringStore.filterTypeId)
 })
 
-const openEdit = (rule) => {
-    recurringStore.ruleForEdit = rule
-    recurring_edit_modal.showModal()
+const frequencyLabel = (frequency) => frequency.charAt(0).toUpperCase() + frequency.slice(1)
+
+// "05 Dec", plus the year when it is not this year ("05 Dec, 2027") unless the format already has one.
+const dateLabel = (date) => {
+    const text = formatDate(date)
+    if (!text || dateFormatMap[settings.dateFormat]?.year) return text
+
+    const year = parseLocalDate(toLocalDateStr(date)).getFullYear()
+
+    return year === Number(today.value.slice(0, 4)) ? text : `${text}, ${year}`
 }
 </script>
-
-<style scoped>
-.recurring-list {
-    max-height: 65vh;
-}
-</style>

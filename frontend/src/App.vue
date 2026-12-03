@@ -12,8 +12,7 @@
     <BudgetAddModal />
     <BudgetEditModal />
     <RecurringModal />
-    <RecurringAddModal />
-    <RecurringEditModal />
+    <RecurringFormModal />
     <SettingsDrawer />
     <OnboardingModal />
     <WhatsNewModal />
@@ -242,8 +241,7 @@ import AuthModal from './modals/AuthModal.vue'
 import BudgetAddModal from './modals/BudgetAddModal.vue'
 import BudgetEditModal from './modals/BudgetEditModal.vue'
 import OnboardingModal from './modals/OnboardingModal.vue'
-import RecurringAddModal from './modals/RecurringAddModal.vue'
-import RecurringEditModal from './modals/RecurringEditModal.vue'
+import RecurringFormModal from './modals/RecurringFormModal.vue'
 import RecurringModal from './modals/RecurringModal.vue'
 import SupportModal from './modals/SupportModal.vue'
 import TagFormModal from './modals/TagFormModal.vue'

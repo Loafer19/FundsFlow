@@ -1,0 +1,419 @@
+<template>
+    <dialog id="recurring_form_modal" ref="dialogRef" class="modal" aria-labelledby="recurring_form_modal_title"
+        @cancel.prevent="requestClose" @click.capture="onClickCapture" @close="onClosed">
+        <div class="modal-box max-w-sm flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
+            <ModalHeader title-id="recurring_form_modal_title" :icon="Repeat" dense>
+                {{ isEdit ? 'Edit Recurring' : 'Add Recurring' }}
+                <span v-if="dirty && isEdit" class="ml-1 inline-flex items-center gap-1.5 text-xs font-normal text-warning"
+                    role="status">
+                    <span class="size-2 rounded-full bg-warning" aria-hidden="true"></span>
+                    Unsaved
+                </span>
+            </ModalHeader>
+
+            <form ref="formRef" class="flex min-h-0 flex-1 flex-col" @submit.prevent="handleSubmit">
+                <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3">
+                    <AmountField ref="amountField" v-model="form.amount" :max="99_999_999.99" />
+
+                    <input type="text" v-model="form.note" placeholder="Note (optional)" aria-label="Note"
+                        class="input w-full mb-4" maxlength="255" />
+
+                    <div class="mb-4">
+                        <div class="text-sm text-base-content/60 mb-1">Frequency</div>
+                        <SegmentedControl v-model="form.frequency" block size="sm" label="Recurring frequency"
+                            :options="frequencyOptions" />
+                    </div>
+
+                    <div class="text-sm text-base-content/60 mb-1">Starts</div>
+                    <DateChips v-model="form.starts_at" :presets="startPresets" label="Starts" />
+                    <p v-if="isEdit && nextCharge" class="text-xs text-base-content/60 -mt-3 mb-4">
+                        Next charge {{ formatDate(nextCharge) }}
+                    </p>
+
+                    <div class="text-sm text-base-content/60 mb-1">Ends</div>
+                    <SegmentedControl v-model="endMode" block size="sm" label="End condition"
+                        :class="endMode === 'none' ? 'mb-4' : 'mb-2'" :options="endModeOptions" />
+
+                    <template v-if="endMode === 'count'">
+                        <input type="number" min="1" v-model="occurrences" placeholder="Number of times"
+                            aria-label="Number of times" class="input w-full" />
+                        <div class="text-xs text-base-content/60 mb-4 mt-1">
+                            <template v-if="computedEndsAt">Ends around {{ formatDate(computedEndsAt) }}</template>
+                        </div>
+                    </template>
+
+                    <template v-else-if="endMode === 'date'">
+                        <DateField v-model="form.ends_at" :min="form.starts_at" aria-label="End date"
+                            placeholder="End date" />
+                        <div class="text-xs text-base-content/60 mb-4 mt-1">
+                            <template v-if="form.ends_at">~{{ estimatedOccurrences }} occurrence{{ estimatedOccurrences === 1 ? '' : 's' }}</template>
+                        </div>
+                    </template>
+
+                    <TypeChips :model-value="form.transaction_type_id" @pick="typed.pickType" />
+                    <TypeFieldsCard v-if="typedType" v-model:data="form.data" :type="typedType" :auto-fields="autoFields" />
+
+                    <TagPicker :key="formKey" v-model="form.tags" compact />
+                    <p v-if="defaultTagNote" class="text-xs text-base-content/60 -mt-3 mb-4">{{ defaultTagNote }}</p>
+                </div>
+
+                <div class="modal-action mt-3 shrink-0 items-center border-t border-base-300 pt-3">
+                    <button v-if="isEdit" type="button" class="btn btn-outline btn-error btn-square btn-sm mr-auto"
+                        :disabled="Boolean(recurringStore.isLoading)" aria-label="Delete recurring payment"
+                        @click="handleDelete">
+                        <span v-if="action === 'delete'" class="loading loading-spinner text-error"></span>
+                        <Trash2 v-else :size="20" />
+                    </button>
+                    <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
+                        Enter an amount to save.
+                    </p>
+                    <div class="tooltip tooltip-top" :data-tip="saveTip">
+                        <button type="submit" class="btn btn-primary tg-primary" :disabled="!canSave">
+                            <span v-if="action === 'save'" class="loading loading-spinner"></span>
+                            <Save v-else :size="20" />
+                            {{ isEdit ? 'Update' : 'Save' }}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button>close</button>
+        </form>
+    </dialog>
+</template>
+
+<script setup>
+import { Repeat, Save, Trash2 } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AmountField from '../components/AmountField.vue'
+import DateChips from '../components/DateChips.vue'
+import DateField from '../components/DateField.vue'
+import ModalHeader from '../components/ModalHeader.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
+import TagPicker from '../components/TagPicker.vue'
+import TypeChips from '../components/TypeChips.vue'
+import TypeFieldsCard from '../components/TypeFieldsCard.vue'
+import { today } from '../services/clock.js'
+import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
+import { formatDate, parseLocalDate, toLocalDateStr } from '../services/formatters.js'
+import { advanceDateStr, projectOccurrences } from '../services/recurringSchedule.js'
+import { applyScheduleData, scheduleAutoFields, serviceName } from '../services/recurringTotals.js'
+import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
+import { useTelegramPrimary } from '../services/telegramChrome.js'
+import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { useTypedTransaction } from '../services/typedTransaction.js'
+
+const frequencyOptions = [
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
+]
+const endModeOptions = [
+    { value: 'none', label: 'No end' },
+    { value: 'count', label: 'Times' },
+    { value: 'date', label: 'Date' },
+]
+
+const recurringStore = useRecurringTransactionsStore()
+const typesStore = useTransactionTypesStore()
+
+const dialogRef = ref(null)
+const formRef = ref(null)
+const amountField = ref(null)
+
+const blank = () => ({
+    amount: '',
+    note: '',
+    frequency: 'monthly',
+    starts_at: today.value,
+    ends_at: '',
+    tags: [],
+    transaction_type_id: null,
+    data: {},
+})
+
+const form = ref(blank())
+const endMode = ref('none')
+const occurrences = ref('')
+const formKey = ref(0)
+const action = ref(null)
+// The rule as stored (Y-m-d), to preview its next charge while Starts / Frequency change.
+const original = ref(null)
+const typed = useTypedTransaction(form, amountField)
+const typedType = computed(() => typed.type.value)
+
+const isEdit = computed(() => Boolean(form.value.id))
+
+useTelegramPrimary('recurring_form_modal', {
+    text: () => (form.value.id ? 'Update' : 'Save'),
+    form: formRef,
+    busy: () => Boolean(recurringStore.isLoading),
+    enabled: () => canSave.value,
+})
+
+const hasAmount = computed(() => {
+    const value = Number(form.value.amount)
+    return form.value.amount !== '' && form.value.amount != null && Number.isFinite(value) && value !== 0
+})
+
+// Quick starts: today, or the 1st of next month (a past 1st would make the next run
+// back-fill an occurrence that may already have been logged by hand).
+const startPresets = computed(() => {
+    const first = parseLocalDate(today.value)
+
+    first.setDate(1)
+    first.setMonth(first.getMonth() + 1)
+
+    return [
+        { label: 'Today', value: today.value },
+        { label: first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), value: toLocalDateStr(first) },
+    ]
+})
+
+// The next charge: the stored one, or what the server will pick after Starts / Frequency change
+// (a rule that never ran restarts at the new start; otherwise the first occurrence from today).
+const nextCharge = computed(() => {
+    if (!isEdit.value) return form.value.starts_at
+
+    const rule = original.value
+    if (!rule) return ''
+
+    const changed = form.value.starts_at !== rule.starts_at || form.value.frequency !== rule.frequency
+    if (!changed) return rule.next
+    if (rule.next === rule.starts_at) return form.value.starts_at
+
+    const from = parseLocalDate(today.value)
+    const to = new Date(from)
+    to.setFullYear(to.getFullYear() + 2)
+
+    return (
+        projectOccurrences(
+            {
+                active: true,
+                frequency: form.value.frequency,
+                starts_at: form.value.starts_at,
+                next_run_at: form.value.starts_at,
+            },
+            from,
+            to,
+        )[0] ?? ''
+    )
+})
+
+const autoFields = computed(() => scheduleAutoFields(typedType.value, form.value.frequency, nextCharge.value))
+
+const defaultTagNote = computed(() => {
+    const type = typedType.value
+    const ids = (type?.default_tag_ids ?? []).filter((id) => form.value.tags.includes(id))
+    if (!ids.length) return ''
+    return `Default tag${ids.length > 1 ? 's' : ''} from ${type.name}`
+})
+
+watch(
+    () => [form.value.frequency, nextCharge.value, form.value.transaction_type_id],
+    () => {
+        if (!typedType.value) return
+        form.value.data = applyScheduleData(typedType.value, form.value.data, form.value.frequency, nextCharge.value)
+    },
+)
+
+// "N times" is UI sugar over ends_at: the Nth occurrence's own date, so
+// it still fires (backend deactivates once next_run_at exceeds ends_at).
+const computedEndsAt = computed(() => {
+    const count = Number(occurrences.value)
+
+    if (!count || count < 1) return null
+
+    return advanceDateStr(form.value.starts_at, form.value.frequency, count - 1)
+})
+
+const estimatedOccurrences = computed(() => {
+    if (!form.value.ends_at) return 0
+
+    // Count from starts_at (not step by step) so month-end dates don't drift.
+    let count = 1
+
+    while (count < 1000 && advanceDateStr(form.value.starts_at, form.value.frequency, count) <= form.value.ends_at) {
+        count++
+    }
+
+    return count
+})
+
+const endsAt = computed(() =>
+    endMode.value === 'count' ? computedEndsAt.value : endMode.value === 'date' ? form.value.ends_at || null : null,
+)
+const endsReady = computed(() => endMode.value === 'none' || Boolean(endsAt.value))
+
+const signature = () =>
+    JSON.stringify({
+        amount: form.value.amount === '' || form.value.amount == null ? '' : Number(form.value.amount),
+        note: form.value.note ?? '',
+        frequency: form.value.frequency,
+        starts_at: form.value.starts_at,
+        ends_at: endsAt.value,
+        tags: [...(form.value.tags ?? [])].sort((a, b) => a - b),
+        type: form.value.transaction_type_id ?? null,
+        data: form.value.data ?? {},
+    })
+
+const snapshot = ref('')
+const dirty = computed(() => snapshot.value !== '' && signature() !== snapshot.value)
+
+const canSave = computed(() => hasAmount.value && endsReady.value && dirty.value && !recurringStore.isLoading)
+
+const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
+const saveTip = computed(() => {
+    if (!hasAmount.value) return 'Enter an amount to save'
+    if (!endsReady.value) return endMode.value === 'count' ? 'Enter how many times' : 'Pick an end date'
+    if (!dirty.value) return 'No changes to save'
+    return `${isEdit.value ? 'Update' : 'Save'} (${saveKeys})`
+})
+
+const resetForm = () => {
+    form.value = blank()
+    endMode.value = 'none'
+    occurrences.value = ''
+    original.value = null
+    typed.load()
+    snapshot.value = ''
+}
+
+const load = (request) => {
+    formKey.value += 1
+    occurrences.value = ''
+
+    const rule = request?.rule
+    if (rule) {
+        const startsAt = toLocalDateStr(rule.starts_at)
+        const endsAtValue = toLocalDateStr(rule.ends_at)
+
+        original.value = { starts_at: startsAt, next: toLocalDateStr(rule.next_run_at), frequency: rule.frequency }
+        form.value = {
+            id: rule.id,
+            amount: rule.amount,
+            note: rule.note ?? '',
+            frequency: rule.frequency,
+            starts_at: startsAt,
+            ends_at: endsAtValue,
+            tags: rule.tags.map((tag) => tag.id),
+            transaction_type_id: rule.transaction_type_id ?? null,
+            data: { ...(rule.data || {}) },
+        }
+        endMode.value = endsAtValue ? 'date' : 'none'
+        typed.load({ amount: rule.amount })
+        form.value.data = applyScheduleData(typedType.value, form.value.data, form.value.frequency, nextCharge.value)
+    } else {
+        original.value = null
+        form.value = blank()
+        endMode.value = 'none'
+        typed.load()
+    }
+
+    snapshot.value = signature()
+}
+
+watch(
+    () => recurringStore.ruleForm,
+    (request) => {
+        if (request) load(request)
+    },
+)
+
+// An untouched "Today" start follows the calendar; a picked date stays put.
+watch(today, (now, before) => {
+    if (isEdit.value) return
+    if (form.value.starts_at === before) form.value.starts_at = now
+})
+
+const confirmDiscard = async () => {
+    if (!dirty.value) return true
+
+    return askConfirm({
+        title: 'Discard changes?',
+        message: "Your edits haven't been saved.",
+        actionLabel: 'Discard',
+        danger: true,
+    })
+}
+
+const requestClose = async () => {
+    if (await confirmDiscard()) dialogRef.value?.close()
+}
+
+const onClickCapture = (event) => {
+    if (!dirty.value) return
+    if (!event.target.closest?.('[aria-label="Close"], .modal-backdrop button')) return
+    event.preventDefault()
+    event.stopPropagation()
+    requestClose()
+}
+
+const onClosed = () => {
+    resetForm()
+    recurringStore.ruleForm = null
+}
+
+const onKeydown = (event) => {
+    if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey)) return
+    if (!dialogRef.value?.open || confirmDialog.open) return
+    event.preventDefault()
+    if (canSave.value) formRef.value?.requestSubmit()
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+
+const handleSubmit = async () => {
+    if (!canSave.value) return
+
+    const payload = typed.payload({
+        amount: form.value.amount,
+        note: form.value.note,
+        frequency: form.value.frequency,
+        starts_at: form.value.starts_at,
+        ends_at: endsAt.value,
+        tags: form.value.tags,
+    })
+    if (payload.transaction_type_id) payload.default_tags = false
+
+    action.value = 'save'
+    let ok
+    try {
+        ok = isEdit.value ? await recurringStore.update(form.value.id, payload) : await recurringStore.create(payload)
+    } finally {
+        action.value = null
+    }
+
+    if (!ok) return
+    if (payload.add_options) typesStore.fetch()
+
+    snapshot.value = signature()
+    dialogRef.value?.close()
+}
+
+const handleDelete = async () => {
+    const name = serviceName(form.value)
+    const okConfirm = await askConfirm({
+        title: 'Delete recurring payment?',
+        message: `“${name}” will be deleted. Payments already logged stay. This cannot be undone.`,
+        actionLabel: 'Delete',
+        danger: true,
+    })
+    if (!okConfirm) return
+
+    action.value = 'delete'
+    let ok
+    try {
+        ok = await recurringStore.delete(form.value.id)
+    } finally {
+        action.value = null
+    }
+    if (!ok) return
+
+    snapshot.value = signature()
+    dialogRef.value?.close()
+}
+</script>
