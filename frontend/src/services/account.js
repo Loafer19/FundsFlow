@@ -3,6 +3,10 @@ import { nowDateStr } from './formatters.js'
 
 export const updateCredentials = (data) => api.put('/account/credentials', data)
 
+export const updateProfile = (data) => api.patch('/account/profile', data)
+
+export const deleteAccount = (email) => api.delete('/account', { data: { email } })
+
 export const updatePreferences = (data) => api.patch('/account/preferences', data)
 
 export const getAiQuota = () => api.get('/account/ai-quota')

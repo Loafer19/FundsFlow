@@ -112,6 +112,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
         ->parameters(['recurring-transactions' => 'recurringTransaction']);
     Route::post('/identities/telegram/link-code', [IdentityController::class, 'telegramLinkCode'])
         ->middleware('throttle:10,1,tg-link-code:');
+    Route::delete('/identities/{provider}', [IdentityController::class, 'destroy'])
+        ->whereIn('provider', ['google', 'github', 'telegram'])
+        ->middleware('throttle:20,1,identity-unlink:');
+    Route::patch('/account/profile', [AccountController::class, 'updateProfile']);
+    Route::delete('/account', [AccountController::class, 'destroy'])
+        ->middleware('throttle:5,1,account-delete:');
     Route::put('/account/credentials', [AccountController::class, 'updateCredentials']);
     Route::patch('/account/preferences', [AccountController::class, 'updatePreferences']);
     Route::patch('/account/onboarding', [AccountController::class, 'updateOnboarding']);

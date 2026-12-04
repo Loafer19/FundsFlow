@@ -47,6 +47,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     /**
      * @var list<string>
      */
+    protected $appends = ['has_password'];
+
+    /**
+     * @var list<string>
+     */
     protected $hidden = [
         'password',
         'remember_token',
@@ -67,6 +72,25 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_admin && !$this->isBlocked();
+    }
+
+    /**
+     * A password the user chose (see the password_set_at migration), not the random one OAuth sign-ups get.
+     */
+    public function hasPassword(): bool
+    {
+        return $this->password_set_at !== null;
+    }
+
+    /**
+     * Login methods the user could still sign in with if $without were unlinked: a chosen password,
+     * Google, GitHub, Telegram.
+     */
+    public function loginMethodsWithout(?string $without = null): int
+    {
+        $others = $this->identities()->when($without, fn ($query) => $query->where('provider', '!=', $without))->count();
+
+        return $others + ($this->hasPassword() ? 1 : 0);
     }
 
     public function isBlocked(): bool
@@ -234,6 +258,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(UserEvent::class);
     }
 
+    /**
+     * Serialized as has_password so the web app knows whether unlinking a login method is safe.
+     */
+    public function getHasPasswordAttribute(): bool
+    {
+        return $this->hasPassword();
+    }
+
     protected static function booted(): void
     {
         static::created(function (User $user) {
@@ -262,6 +294,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'is_admin' => 'boolean',
             'ai_daily_limit' => 'integer',
             'blocked_at' => 'datetime',
+            'password_set_at' => 'datetime',
             'last_active_at' => 'datetime',
             'onboarding_completed_at' => 'datetime',
             'first_transaction_at' => 'datetime',

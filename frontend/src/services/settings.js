@@ -9,11 +9,28 @@ const TZ_ALIASES = {
 
 export const normalizeTimezone = (timezone) => TZ_ALIASES[timezone] ?? timezone
 
+const browserTimezone = () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+    return normalizeTimezone(zone || 'Europe/Kyiv')
+}
+
+// A saved zone this browser can't resolve would break every date; fall back to the browser's own.
+const validTimezone = (timezone) => {
+    try {
+        new Intl.DateTimeFormat(undefined, { timeZone: timezone })
+
+        return normalizeTimezone(timezone)
+    } catch {
+        return browserTimezone()
+    }
+}
+
 const defaults = {
-    dateFormat: 'short Month with Day',
+    dateFormat: 'DD.MM.YYYY',
     moneyFormat: 'uk-UA',
     decimals: true,
-    timezone: normalizeTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Kyiv'),
+    timezone: browserTimezone(),
     theme: 'bumblebee',
 }
 
@@ -30,7 +47,7 @@ function loadSaved() {
     if (decimals !== null) settings.decimals = JSON.parse(decimals)
 
     const timezone = localStorage.getItem('format:timezone')
-    if (timezone) settings.timezone = normalizeTimezone(timezone)
+    if (timezone) settings.timezone = validTimezone(timezone)
 
     const theme = localStorage.getItem('theme')
     if (theme) settings.theme = theme
@@ -60,7 +77,7 @@ export function updateDecimals(decimals) {
 }
 
 export function updateTimezone(timezone) {
-    const normalized = normalizeTimezone(timezone)
+    const normalized = validTimezone(timezone)
     settings.timezone = normalized
     save('format:timezone', normalized)
 }

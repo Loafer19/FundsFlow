@@ -3,6 +3,7 @@
 namespace App\Actions\Admin;
 
 use App\Actions\Agent\Web\WebAgentUploads;
+use App\Models\AdminAuditLog;
 use App\Models\User;
 use App\Support\Admin\AdminAudit;
 use Illuminate\Support\Facades\Cache;
@@ -46,6 +47,30 @@ final class DeleteUserAction
     }
 
     /**
+     * Why $user may not delete their own account, or null when allowed.
+     */
+    public static function selfDenialReason(User $user): ?string
+    {
+        return $user->is_admin ? 'Admin accounts cannot be deleted here. Ask another admin to remove the admin role first.' : null;
+    }
+
+    /**
+     * The account owner deletes their own account (Settings → Account → Danger zone).
+     *
+     * @throws \DomainException when the deletion is not allowed
+     *
+     * @return array<string, int>
+     */
+    public function executeForSelf(User $user): array
+    {
+        if ($reason = self::selfDenialReason($user)) {
+            throw new \DomainException($reason);
+        }
+
+        return $this->run($user, null, self: true);
+    }
+
+    /**
      * @throws \DomainException when the deletion is not allowed
      *
      * @return array<string, int> counts of deleted rows/files
@@ -58,6 +83,14 @@ final class DeleteUserAction
             throw new \DomainException($reason);
         }
 
+        return $this->run($user, $admin, self: false);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function run(User $user, ?User $admin, bool $self): array
+    {
         $userId = $user->id;
         $email = $user->email;
         $files = DB::table('transaction_attachments')
@@ -72,7 +105,7 @@ final class DeleteUserAction
             ->all();
         $quotaKeys = $this->quotaKeys($user);
 
-        $counts = DB::transaction(function () use ($user, $userId, $email, $admin): array {
+        $counts = DB::transaction(function () use ($user, $userId, $email, $admin, $self): array {
             $transactionIds = DB::table('transactions')->where('user_id', $userId)->select('id');
             $tagIds = DB::table('tags')->where('user_id', $userId)->select('id');
             $budgetIds = DB::table('budgets')->where('user_id', $userId)->select('id');
@@ -90,13 +123,23 @@ final class DeleteUserAction
                 'events' => Schema::hasTable('user_events') ? DB::table('user_events')->where('user_id', $userId)->count() : 0,
             ];
 
-            AdminAudit::log('user_deleted', $user, [
-                'deleted_user_id' => $userId,
-                'email' => $email,
-                'name' => $user->name,
-                'joined' => $user->created_at?->toDateString(),
-                'counts' => $counts,
-            ], $admin);
+            if ($self) {
+                // Own deletion: no admin acts, and the email/name go with the account.
+                AdminAuditLog::create([
+                    'user_id' => $userId,
+                    'action' => 'user_self_deleted',
+                    'meta' => ['deleted_user_id' => $userId, 'joined' => $user->created_at?->toDateString(), 'counts' => $counts],
+                    'ip' => app()->runningInConsole() ? null : request()->ip(),
+                ]);
+            } else {
+                AdminAudit::log('user_deleted', $user, [
+                    'deleted_user_id' => $userId,
+                    'email' => $email,
+                    'name' => $user->name,
+                    'joined' => $user->created_at?->toDateString(),
+                    'counts' => $counts,
+                ], $admin);
+            }
 
             // Revoke every Sanctum token (web, Mini App, MCP); tokens are polymorphic, no FK.
             $user->tokens()->delete();
@@ -136,7 +179,7 @@ final class DeleteUserAction
         $counts['files'] = $this->deleteFiles($userId, $files);
         $this->forgetCache($userId, $telegramChats, $quotaKeys);
 
-        Log::info('admin.user_deleted.done', ['deleted_user_id' => $userId, 'counts' => $counts]);
+        Log::info($self ? 'account.self_deleted.done' : 'admin.user_deleted.done', ['deleted_user_id' => $userId, 'counts' => $counts]);
 
         return $counts;
     }

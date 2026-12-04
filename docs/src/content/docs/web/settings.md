@@ -7,27 +7,34 @@ Open **Settings** (⚙️) in the header. It opens as a side panel with five sec
 
 ## Appearance
 
-- **Date** format, e.g. `YYYY/MM/DD`, `MM/DD/YYYY`, `DD/MM/YYYY`, `DD.MM.YYYY`, `DD.MM`, or long/short month names.
+- **Date** format. Each choice shows today's date in that format (`05.12.2026`, `12/05/2026`, `2026/12/05`, `05 Dec 2026`, …);
+  the default is `DD.MM.YYYY`.
 - **Money** format: `1.234,56`, `1 234,56`, `1,234.56`, `1'234.56`, or `12,34,567.89`, and **Show decimals**.
-- **Timezone** — used for “today”, dates of transactions you log in Telegram, and the daily AI limit reset.
+- **Timezone** — starts as your browser's timezone; used for “today”, dates of transactions you log in Telegram, and the daily AI limit reset.
 - **Theme** — pick one of the built-in color themes (the default is *Bumblebee*). Star themes to keep them in
   **Favorites** at the top.
 
-Click **Save** to apply.
+Changes apply right away and sync to your account a moment after you stop clicking (you'll see **Settings saved!**).
 
 ## Account
 
-- **AI assists today** — used / limit and the reset time for the [daily AI limit](/docs/telegram/ai-assistant/#daily-ai-limit), shared
-  by the Telegram bot and the web [AI assistant](/docs/web/assistant/).
+- **Name** — how the account is named. Save it with its own button.
 - **Login credentials** — set an email and password, so you can log in without Telegram, Google, or GitHub. This is also
   what MCP OAuth sign-in uses.
-- **Google**, **GitHub** — linked status.
+- **Google**, **GitHub** — linked status, **Link** and **Unlink**. Unlinking is only possible while another way to sign in
+  remains: a password you set here or by the reset link, or another linked login (Google, GitHub, Telegram).
+- **Danger zone → Delete account** — permanently deletes the account and all its data: transactions and attachments,
+  tags, budgets, recurring rules, types, linked logins, tokens and the Monobank connection. You confirm by typing your
+  email. Download a [backup](#data--reports) first if you may need your data. Admin accounts cannot be deleted here.
 
 ## Connections
 
 - **Telegram** — linked status. **Open Bot** links your chat
-  ([details](/docs/telegram/overview/#link-telegram-to-an-existing-account)).
-- **MCP** — generate a personal token for AI clients. See [MCP](/docs/ai/connect-clients/#personal-token).
+  ([details](/docs/telegram/overview/#link-telegram-to-an-existing-account)); **Unlink** disconnects it (same rule as
+  Google and GitHub: another way to sign in must remain).
+- **MCP** — generate a personal token for AI clients. The date it was created is shown next to it. See [MCP](/docs/ai/connect-clients/#personal-token).
+- **AI assists today** — used / limit and the reset time for the [daily AI limit](/docs/telegram/ai-assistant/#daily-ai-limit), shared
+  by the Telegram bot and the web [AI assistant](/docs/web/assistant/).
 - **Monobank** — connect a personal token so new transactions are imported automatically. Only UAH cards
   are synced; transfers between your own cards and jars are not counted; pending purchases appear right
   away and update when they settle; jars can be tracked as savings goals. See

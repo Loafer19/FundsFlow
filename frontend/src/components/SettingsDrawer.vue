@@ -67,14 +67,11 @@
                     </div>
 
                     <div class="p-3 rounded-box bg-base-200 mb-3">
-                        <div class="flex items-center justify-between gap-2 mb-2">
-                            <label for="formatDate" class="font-medium text-sm">Date</label>
-                            <span class="text-xs text-base-content/60 font-mono shrink-0">{{ formatDatePreview }}</span>
-                        </div>
+                        <label for="formatDate" class="font-medium text-sm block mb-2">Date</label>
                         <select v-model="formatDate" class="select select-sm w-full" id="formatDate">
-                            <optgroup v-for="(options, key) in formatDateOptions" :label="key">
-                                <option v-for="option in options" :value="option">
-                                    {{ option }}
+                            <optgroup v-for="(options, group) in formatDateOptions" :key="group" :label="group">
+                                <option v-for="option in options" :key="option" :value="option">
+                                    {{ dateFormatChoice(option) }}
                                 </option>
                             </optgroup>
                         </select>
@@ -102,7 +99,7 @@
                             <span class="text-xs text-base-content/60 font-mono shrink-0">{{ timezoneNowPreview }}</span>
                         </div>
                         <select v-model="timezone" class="select select-sm w-full" id="timezone">
-                            <option v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }}</option>
+                            <option v-for="tz in timezoneChoices" :key="tz" :value="tz">{{ tz }}</option>
                         </select>
                     </div>
 
@@ -155,19 +152,19 @@
                         </template>
 
                         <template v-else-if="activeSection === 'account'">
-                    <div class="p-3 rounded-box bg-base-200 mb-4">
-                        <div class="flex items-center justify-between gap-2 mb-1">
-                            <span class="font-medium text-sm">AI assists today</span>
-                            <span v-if="aiQuotaLoading" class="loading loading-spinner loading-xs"></span>
-                            <span v-else class="text-sm font-mono tabular-nums">
-                                {{ aiQuotaUsed }} / {{ aiQuotaLimit }}
-                            </span>
+                    <form @submit.prevent="saveProfile" class="mb-4">
+                        <label for="profile_name" class="font-medium text-sm block mb-2">Name</label>
+                        <div class="flex gap-2">
+                            <input id="profile_name" v-model="profileName" type="text" placeholder="Your name"
+                                autocomplete="name" class="input w-full" :class="{ 'input-error': profileError }"
+                                maxlength="255" required />
+                            <button type="submit" class="btn btn-primary" :disabled="savingProfile || !profileDirty">
+                                <span v-if="savingProfile" class="loading loading-spinner loading-xs"></span>
+                                Save
+                            </button>
                         </div>
-                        <p class="text-xs text-base-content/60">
-                            Receipts, voice and text help<template v-if="aiQuotaResetLabel"> · resets
-                                {{ aiQuotaResetLabel }}</template>
-                        </p>
-                    </div>
+                        <p v-if="profileError" class="text-error text-sm mt-1">{{ profileError }}</p>
+                    </form>
 
                     <form @submit.prevent="saveCredentials" class="mb-4">
                         <div class="font-medium text-sm mb-2">Login credentials</div>
@@ -189,24 +186,43 @@
                         </div>
                     </form>
 
-                    <div class="flex flex-col gap-2">
-                        <div class="flex items-center gap-2 p-3 rounded-box bg-base-200">
-                            <span class="font-medium w-24 shrink-0">Google</span>
-                            <span v-if="googleIdentity" class="badge badge-success badge-sm">Linked</span>
+                    <div class="flex flex-col gap-2 mb-6">
+                        <div v-for="provider in oauthProviders" :key="provider.id"
+                            class="flex items-center gap-2 p-3 rounded-box bg-base-200">
+                            <span class="font-medium w-24 shrink-0">{{ provider.title }}</span>
+                            <span v-if="provider.identity" class="badge badge-success badge-sm">Linked</span>
                             <span v-else class="badge badge-ghost badge-sm">Not linked</span>
-                            <span v-if="googleLabel"
+                            <span v-if="provider.label"
                                 class="ml-auto text-xs text-base-content/50 truncate max-w-[40%] tooltip tooltip-left"
-                                :data-tip="googleLabel">{{ googleLabel }}</span>
-                            <a v-if="!googleIdentity" :href="googleAuthUrl" class="btn btn-primary btn-xs ml-auto">Link</a>
+                                :data-tip="provider.label">{{ provider.label }}</span>
+                            <a v-if="!provider.identity" :href="provider.url" class="btn btn-primary btn-xs ml-auto">Link</a>
+                            <span v-else class="tooltip tooltip-left before:max-w-52 before:text-left shrink-0" :class="{ 'ml-auto': !provider.label }"
+                                :data-tip="canUnlink ? null : unlinkBlockedTip" :tabindex="canUnlink ? null : 0">
+                                <button type="button" class="btn btn-outline btn-xs" :disabled="!canUnlink || unlinking !== ''"
+                                    :aria-label="'Unlink ' + provider.title" @click="unlinkIdentity(provider.id, provider.title)">
+                                    <span v-if="unlinking === provider.id" class="loading loading-spinner loading-xs"></span>
+                                    Unlink
+                                </button>
+                            </span>
                         </div>
-                        <div class="flex items-center gap-2 p-3 rounded-box bg-base-200">
-                            <span class="font-medium w-24 shrink-0">GitHub</span>
-                            <span v-if="githubIdentity" class="badge badge-success badge-sm">Linked</span>
-                            <span v-else class="badge badge-ghost badge-sm">Not linked</span>
-                            <span v-if="githubLabel"
-                                class="ml-auto text-xs text-base-content/50 truncate max-w-[40%] tooltip tooltip-left"
-                                :data-tip="githubLabel">{{ githubLabel }}</span>
-                            <a v-if="!githubIdentity" :href="githubAuthUrl" class="btn btn-primary btn-xs ml-auto">Link</a>
+                    </div>
+
+                    <div class="rounded-box border border-error/40 p-3">
+                        <div class="font-medium text-sm text-error mb-1 flex items-center gap-1.5">
+                            <TriangleAlert :size="16" aria-hidden="true" />
+                            Danger zone
+                        </div>
+                        <p class="text-xs text-base-content/60 mb-3">
+                            Permanently delete your account with all transactions, tags, budgets and connections.
+                            Download a backup first if you may need it.
+                        </p>
+                        <div class="flex justify-end">
+                            <button type="button" class="btn btn-error btn-outline btn-sm" :disabled="deletingAccount"
+                                @click="deleteAccount">
+                                <span v-if="deletingAccount" class="loading loading-spinner loading-xs"></span>
+                                <Trash2 v-else :size="16" />
+                                Delete account
+                            </button>
                         </div>
                     </div>
                         </template>
@@ -219,6 +235,14 @@
                             <span v-if="telegramLinkLabel"
                                 class="ml-auto text-xs text-base-content/50 truncate max-w-[40%] tooltip tooltip-left"
                                 :data-tip="telegramLinkLabel">{{ telegramLinkLabel }}</span>
+                            <span class="tooltip tooltip-left before:max-w-52 before:text-left shrink-0" :class="{ 'ml-auto': !telegramLinkLabel }"
+                                :data-tip="canUnlink ? null : unlinkBlockedTip" :tabindex="canUnlink ? null : 0">
+                                <button type="button" class="btn btn-outline btn-xs" :disabled="!canUnlink || unlinking !== ''"
+                                    aria-label="Unlink Telegram" @click="unlinkIdentity('telegram', 'Telegram')">
+                                    <span v-if="unlinking === 'telegram'" class="loading loading-spinner loading-xs"></span>
+                                    Unlink
+                                </button>
+                            </span>
                         </template>
                         <template v-else>
                             <span class="badge badge-ghost badge-sm">Not linked</span>
@@ -244,7 +268,8 @@
                             <span v-else class="badge badge-ghost badge-sm">No token</span>
                         </div>
                         <div class="flex items-center gap-1 text-xs text-base-content/60">
-                            <span>Personal token for MCP clients</span>
+                            <span>Personal token for MCP clients<template v-if="mcpTokenActive && mcpCreatedLabel"> · created
+                                {{ mcpCreatedLabel }}</template></span>
                             <span class="tooltip before:max-w-56 before:text-left"
                                 :data-tip="mcpHint" tabindex="0" role="img" :aria-label="mcpHint">
                                 <Info :size="14" />
@@ -274,6 +299,20 @@
                                 Revoke
                             </button>
                         </div>
+                    </div>
+
+                    <div class="p-3 rounded-box bg-base-200 mb-3">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="font-medium text-sm">AI assists today</span>
+                            <span v-if="aiQuotaLoading" class="loading loading-spinner loading-xs"></span>
+                            <span v-else class="text-sm font-mono tabular-nums">
+                                {{ aiQuotaUsed }} / {{ aiQuotaLimit }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-base-content/60">
+                            Receipts, voice and text help<template v-if="aiQuotaResetLabel"> · resets
+                                {{ aiQuotaResetLabel }}</template>
+                        </p>
                     </div>
 
                     <div class="mb-4">
@@ -346,16 +385,7 @@
                     </div>
 
                     <div class="font-medium text-sm mb-2">Backup</div>
-                    <p class="text-sm text-base-content/60 mb-3">All your data as one JSON file</p>
-                    <pre
-                        class="p-3 rounded-box bg-base-200 text-xs text-base-content/60 mb-4 font-mono leading-relaxed whitespace-pre-wrap">version,
-exported_at,
-account,
-tags,
-transactions (incl. attachment metadata),
-budgets,
-recurring_transactions,
-transaction_types</pre>
+                    <p class="text-sm text-base-content/60 mb-3">Tags, transactions with attachment details, budgets, recurring rules and transaction types, as one JSON file</p>
                     <div v-if="!inTelegram" class="flex justify-end">
                         <button type="button" class="btn btn-primary btn-sm" :disabled="exporting" @click="exportData">
                             <span v-if="exporting" class="loading loading-spinner loading-xs"></span>
@@ -369,13 +399,6 @@ transaction_types</pre>
                     </div>
             </div>
 
-            <div v-if="activeSection === 'appearance'" class="border-t border-base-300 px-4 py-3 flex justify-end shrink-0 bg-base-100">
-                <button type="button" class="btn btn-primary" @click="saveSettings" :disabled="saving">
-                    <span v-if="saving" class="loading loading-spinner"></span>
-                    <Save v-else :size="20" />
-                    Save
-                </button>
-            </div>
             </template>
         </aside>
         </div>
@@ -395,12 +418,13 @@ import {
     KeyRound,
     LifeBuoy,
     Palette,
-    Save,
     Send,
     Settings as SettingsIcon,
     Shapes,
     Smartphone,
     Tags,
+    Trash2,
+    TriangleAlert,
     UserRound,
     X,
 } from '@lucide/vue'
@@ -411,22 +435,25 @@ import {
     getAiQuota,
     getMcpTokenStatus,
     revokeMcpToken,
+    deleteAccount as deleteAccountRequest,
     updateCredentials,
     updatePreferences,
+    updateProfile,
 } from '../services/account'
 import { useAuthStore } from '../services/auth'
 import { askConfirm } from '../services/confirmDialog.js'
 import {
     apiErrorMessage,
     apiFieldErrors,
-    dateFormatMap,
+    dateFormatExample,
+    dateFormatLabels,
     formatDateOptions,
+    formatDateTime,
     formatMoneyOptions,
-    nowDateStr,
     timezoneOptions,
     toLocalDateStr,
 } from '../services/formatters'
-import { openTelegramLinkBot } from '../services/identities'
+import { openTelegramLinkBot, unlinkIdentity as unlinkIdentityRequest } from '../services/identities'
 import { goToImport } from '../services/imports.js'
 import { closeSettings, settingsOpen, settingsTabRequest, showModal } from '../services/modal'
 import { reportErrorMessage, requestReport, saveBlob } from '../services/report.js'
@@ -457,10 +484,10 @@ const sections = [
     {
         id: 'account',
         title: 'Account',
-        hint: 'Login, email, password, social logins and AI quota',
+        hint: 'Name, login, password, linked accounts and account deletion',
         icon: markRaw(UserRound),
     },
-    { id: 'connections', title: 'Connections', hint: 'Telegram, MCP and Monobank', icon: markRaw(Cable) },
+    { id: 'connections', title: 'Connections', hint: 'Telegram, MCP, Monobank and AI quota', icon: markRaw(Cable) },
     {
         id: 'data',
         title: 'Data & reports',
@@ -489,20 +516,10 @@ const aiQuotaLoading = ref(false)
 const aiQuotaUsed = ref(0)
 const aiQuotaLimit = ref(0)
 const aiQuotaResetAt = ref(null)
-const aiQuotaTimezone = ref('')
 
 const aiQuotaResetLabel = computed(() => {
     if (!aiQuotaResetAt.value) return ''
-    try {
-        const dt = new Date(aiQuotaResetAt.value)
-        return new Intl.DateTimeFormat(undefined, {
-            timeZone: aiQuotaTimezone.value || settings.timezone,
-            dateStyle: 'medium',
-            timeStyle: 'short',
-        }).format(dt)
-    } catch {
-        return aiQuotaResetAt.value
-    }
+    return formatDateTime(aiQuotaResetAt.value)
 })
 
 const refreshAiQuota = async () => {
@@ -512,7 +529,6 @@ const refreshAiQuota = async () => {
         aiQuotaUsed.value = Number(data?.used ?? 0)
         aiQuotaLimit.value = Number(data?.limit ?? 0)
         aiQuotaResetAt.value = data?.reset_at ?? null
-        aiQuotaTimezone.value = data?.timezone ?? settings.timezone
     } catch {
         // Non-fatal: keep last known / zeros
     } finally {
@@ -677,10 +693,6 @@ const toggleFavorite = (theme) => {
     localStorage.setItem('theme:favorites', JSON.stringify(next))
 }
 
-watch(themeSelected, (newTheme) => {
-    document.documentElement.setAttribute('data-theme', newTheme)
-})
-
 const syncFromSettings = () => {
     formatDate.value = settings.dateFormat
     formatMoney.value = settings.moneyFormat
@@ -688,6 +700,8 @@ const syncFromSettings = () => {
     timezone.value = settings.timezone
     themeSelected.value = settings.theme
     credentialsForm.value.email = authStore.user?.email ?? ''
+    profileName.value = authStore.user?.name ?? ''
+    profileError.value = ''
 }
 
 const onModalClose = () => {
@@ -714,7 +728,7 @@ const openDrawer = () => {
     if (activeSection.value === 'connections') {
         refreshMcpTokenStatus()
     }
-    if (activeSection.value === 'connections' || activeSection.value === 'account') {
+    if (activeSection.value === 'connections') {
         refreshAiQuota()
     }
 }
@@ -772,12 +786,28 @@ const openImportPreview = () => {
     window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-const formatDatePreview = computed(() => {
-    const config = dateFormatMap[formatDate.value]
-    return new Intl.DateTimeFormat(config.locale, config).format(new Date())
+// "05.12.2026 · DD.MM.YYYY": today in that format, then what the format is.
+const dateFormatChoice = (key) => `${dateFormatExample(key)} · ${dateFormatLabels[key] ?? key}`
+
+// The picker's list lacks UTC (and a saved zone this browser doesn't list): keep the chosen one selectable.
+const timezoneChoices = computed(() => {
+    const all = timezoneOptions.includes(timezone.value) ? timezoneOptions : [timezone.value, ...timezoneOptions]
+
+    return all.includes('UTC') ? all : ['UTC', ...all]
 })
 
-const timezoneNowPreview = computed(() => nowDateStr())
+const timezoneNowPreview = computed(() => {
+    try {
+        return new Intl.DateTimeFormat('en-GB', {
+            timeZone: timezone.value,
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZoneName: 'short',
+        }).format(new Date())
+    } catch {
+        return ''
+    }
+})
 
 const generatingTelegramLink = ref(false)
 
@@ -822,6 +852,8 @@ const mcpCopied = ref('')
 const mcpPlainToken = ref('')
 const mcpTokenActive = ref(false)
 const mcpTokenBusy = ref(false)
+const mcpCreatedAt = ref('')
+const mcpCreatedLabel = computed(() => (mcpCreatedAt.value ? formatDateFn(mcpCreatedAt.value) : ''))
 
 const mcpConnectionUrl = computed(() =>
     mcpPlainToken.value ? `${mcpUrl}?token=${encodeURIComponent(mcpPlainToken.value)}` : mcpUrl,
@@ -850,6 +882,7 @@ const refreshMcpTokenStatus = async () => {
     try {
         const response = await getMcpTokenStatus()
         mcpTokenActive.value = !!response.data.active
+        mcpCreatedAt.value = response.data.created_at ?? ''
     } catch {
         mcpTokenActive.value = false
     }
@@ -872,6 +905,7 @@ const generateMcpToken = async () => {
         const response = await createMcpToken()
         mcpPlainToken.value = response.data.token
         mcpTokenActive.value = true
+        mcpCreatedAt.value = response.data.created_at ?? new Date().toISOString()
         toasts.success(response.data.message || 'MCP token created!')
     } catch (error) {
         toasts.error(apiErrorMessage(error, 'Could not create MCP token: '))
@@ -895,6 +929,7 @@ const revokeMcpTokenAction = async () => {
         await revokeMcpToken()
         mcpPlainToken.value = ''
         mcpTokenActive.value = false
+        mcpCreatedAt.value = ''
         toasts.success('MCP token revoked!')
     } catch (error) {
         toasts.error(apiErrorMessage(error, 'Could not revoke MCP token: '))
@@ -907,7 +942,7 @@ watch(tab, (next) => {
     if (next === 'connections') {
         refreshMcpTokenStatus()
     }
-    if (next === 'connections' || next === 'account') {
+    if (next === 'connections') {
         refreshAiQuota()
     }
 })
@@ -937,7 +972,7 @@ const saveCredentials = async () => {
     try {
         const response = await updateCredentials(credentialsForm.value)
 
-        authStore.user.email = response.data.user.email
+        authStore.user = response.data.user
 
         toasts.success('Credentials saved!')
         credentialsForm.value = { email: response.data.user.email, password: '' }
@@ -950,6 +985,97 @@ const saveCredentials = async () => {
         }
     } finally {
         savingCredentials.value = false
+    }
+}
+
+const profileName = ref(authStore.user?.name ?? '')
+const profileError = ref('')
+const savingProfile = ref(false)
+const profileDirty = computed(
+    () => profileName.value.trim() !== '' && profileName.value.trim() !== (authStore.user?.name ?? ''),
+)
+
+const saveProfile = async () => {
+    savingProfile.value = true
+    profileError.value = ''
+
+    try {
+        const response = await updateProfile({ name: profileName.value.trim() })
+
+        authStore.user = response.data.user
+        profileName.value = response.data.user.name
+        toasts.success('Name saved!')
+    } catch (error) {
+        profileError.value = apiFieldErrors(error).name || ''
+
+        if (!profileError.value) {
+            toasts.error(apiErrorMessage(error, 'Could not save: '))
+        }
+    } finally {
+        savingProfile.value = false
+    }
+}
+
+// Another way to sign in must remain: a password the user chose, or another linked login.
+const canUnlink = computed(() => !!authStore.user?.has_password || (authStore.user?.identities?.length ?? 0) > 1)
+const unlinkBlockedTip = 'Set a password above or link another login first, so you can still sign in'
+const unlinking = ref('')
+
+const oauthProviders = computed(() => [
+    { id: 'google', title: 'Google', identity: googleIdentity.value, label: googleLabel.value, url: googleAuthUrl },
+    { id: 'github', title: 'GitHub', identity: githubIdentity.value, label: githubLabel.value, url: githubAuthUrl },
+])
+
+const unlinkIdentity = async (provider, title) => {
+    const ok = await askConfirm({
+        title: `Unlink ${title}`,
+        message:
+            provider === 'telegram'
+                ? 'The bot will stop recording transactions to this account, and you will not be able to log in with Telegram.'
+                : `You will not be able to log in with ${title} anymore. You can link it again later.`,
+        actionLabel: 'Unlink',
+        danger: true,
+    })
+    if (!ok) return
+
+    unlinking.value = provider
+
+    try {
+        const response = await unlinkIdentityRequest(provider)
+        authStore.user = response.data.user
+        toasts.success(`${title} unlinked!`)
+    } catch (error) {
+        toasts.error(apiErrorMessage(error, `Could not unlink ${title}: `))
+    } finally {
+        unlinking.value = ''
+    }
+}
+
+const deletingAccount = ref(false)
+
+const deleteAccount = async () => {
+    const email = authStore.user?.email ?? ''
+    const ok = await askConfirm({
+        title: 'Delete account',
+        message: 'This permanently deletes your account and all its data. It cannot be undone.',
+        actionLabel: 'Delete account',
+        danger: true,
+        confirmText: email,
+        confirmHint: 'Type your email to confirm',
+    })
+    if (!ok) return
+
+    deletingAccount.value = true
+
+    try {
+        await deleteAccountRequest(email)
+        closeSettings()
+        authStore.clearSession()
+        toasts.success('Account deleted!')
+    } catch (error) {
+        toasts.error(apiErrorMessage(error, 'Could not delete account: '))
+    } finally {
+        deletingAccount.value = false
     }
 }
 
@@ -966,25 +1092,21 @@ const exportData = async () => {
     }
 }
 
-const saving = ref(false)
+// Appearance applies the moment you change it; the server sync waits for the changes to settle,
+// so a run of clicks is one request and one toast.
+let syncTimer = null
 
-const saveSettings = async () => {
-    saving.value = true
-
-    updateDateFormat(formatDate.value)
-    updateMoneyFormat(formatMoney.value)
-    updateDecimals(decimals.value)
-    updateTimezone(timezone.value)
-    updateTheme(themeSelected.value)
+const syncPreferences = async () => {
+    syncTimer = null
 
     if (authStore.isAuthenticated) {
         try {
             const response = await updatePreferences({
-                moneyFormat: formatMoney.value,
-                dateFormat: formatDate.value,
-                decimals: decimals.value,
-                timezone: timezone.value,
-                theme: themeSelected.value,
+                moneyFormat: settings.moneyFormat,
+                dateFormat: settings.dateFormat,
+                decimals: settings.decimals,
+                timezone: settings.timezone,
+                theme: settings.theme,
             })
 
             if (response.data?.user) {
@@ -992,14 +1114,33 @@ const saveSettings = async () => {
             }
         } catch {
             toasts.info('Saved locally, but could not sync formatting preferences')
+            return
         }
     }
 
-    saving.value = false
     toasts.success('Settings saved!')
-    refreshAiQuota()
-    closeSettings()
 }
+
+const applyPreference = (apply, value, current) => {
+    if (value === current) return
+
+    apply(value)
+    clearTimeout(syncTimer)
+    syncTimer = setTimeout(syncPreferences, 800)
+}
+
+watch(formatDate, (value) => applyPreference(updateDateFormat, value, settings.dateFormat))
+watch(formatMoney, (value) => applyPreference(updateMoneyFormat, value, settings.moneyFormat))
+watch(decimals, (value) => applyPreference(updateDecimals, value, settings.decimals))
+watch(timezone, (value) => applyPreference(updateTimezone, value, settings.timezone))
+watch(themeSelected, (value) => applyPreference(updateTheme, value, settings.theme))
+
+onBeforeUnmount(() => {
+    if (syncTimer) {
+        clearTimeout(syncTimer)
+        syncPreferences()
+    }
+})
 </script>
 
 <style scoped>

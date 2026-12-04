@@ -2,6 +2,8 @@ import api from './api.js'
 
 export const getTelegramLinkCode = () => api.post('/identities/telegram/link-code')
 
+export const unlinkIdentity = (provider) => api.delete(`/identities/${provider}`)
+
 export const openTelegramLinkBot = async () => {
     const telegram = window.Telegram?.WebApp
     const inMiniApp = Boolean(telegram?.initData) && typeof telegram.openTelegramLink === 'function'

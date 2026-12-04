@@ -58,7 +58,9 @@ class AuthController extends Controller
         $source = $data['source'] ?? null;
         unset($data['source']);
 
-        $user = User::create($data);
+        $user = new User($data);
+        $user->password_set_at = now();
+        $user->save();
         UserAnalytics::signedUp($user, 'email', is_string($source) ? $source : null);
 
         return response()->json([
@@ -101,7 +103,7 @@ class AuthController extends Controller
         ]);
 
         $status = Password::broker()->reset($data, function (User $user, string $password): void {
-            $user->forceFill(['password' => $password])->setRememberToken(Str::random(60));
+            $user->forceFill(['password' => $password, 'password_set_at' => now()])->setRememberToken(Str::random(60));
             $user->save();
             $user->tokens()->where('name', 'auth_token')->delete();
         });

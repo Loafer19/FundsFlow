@@ -3,14 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Account\ExportAccountDataAction;
+use App\Actions\Admin\DeleteUserAction;
+use App\Actions\Monobank\DisconnectMonobankAction;
 use App\Support\TelegramAiQuota;
 use App\Support\UserAnalytics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
 {
+    /** Old names PHP still accepts (and keeps as given) → the current id, matching the web app's list. */
+    private const TIMEZONE_ALIASES = [
+        'Europe/Kiev' => 'Europe/Kyiv',
+        'Asia/Calcutta' => 'Asia/Kolkata',
+        'Asia/Saigon' => 'Asia/Ho_Chi_Minh',
+    ];
+
     public function __construct(
         private readonly ExportAccountDataAction $exportAccountData,
         private readonly TelegramAiQuota $aiQuota,
@@ -28,12 +38,57 @@ class AccountController extends Controller
             'password' => 'required|string|min:8',
         ]);
 
-        $user->update($data);
+        $user->fill($data);
+        $user->password_set_at = now();
+        $user->save();
 
         return response()->json([
             'user' => $user->load('identities'),
             'message' => 'Email and password saved successfully!',
         ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'regex:/\S/'],
+        ]);
+
+        $user = $request->user();
+        $user->update(['name' => trim($data['name'])]);
+
+        return response()->json([
+            'user' => $user->load('identities'),
+        ]);
+    }
+
+    /**
+     * Permanently delete the signed-in account and all its data. The email must be typed to confirm.
+     */
+    public function destroy(
+        Request $request,
+        DeleteUserAction $deleteUser,
+        DisconnectMonobankAction $disconnectMonobank,
+    ): JsonResponse {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'email' => 'required|string|max:255',
+        ]);
+
+        if (mb_strtolower(trim($data['email'])) !== mb_strtolower($user->email)) {
+            throw ValidationException::withMessages(['email' => 'Type your account email to confirm.']);
+        }
+
+        try {
+            // Stop the Monobank webhook first; the rows are removed with the account.
+            $disconnectMonobank->execute($user);
+            $deleteUser->executeForSelf($user);
+        } catch (\DomainException $e) {
+            abort(403, $e->getMessage());
+        }
+
+        return response()->json(['message' => 'Account deleted.']);
     }
 
     public function updateOnboarding(Request $request): JsonResponse
@@ -59,7 +114,8 @@ class AccountController extends Controller
 
         if (is_string($timezone) && $timezone !== '') {
             try {
-                $request->merge(['timezone' => (new \DateTimeZone($timezone))->getName()]);
+                $name = (new \DateTimeZone($timezone))->getName();
+                $request->merge(['timezone' => self::TIMEZONE_ALIASES[$name] ?? $name]);
             } catch (\Exception) {
                 // validate() below rejects a name PHP does not know.
             }
@@ -110,10 +166,11 @@ class AccountController extends Controller
 
     public function mcpTokenStatus(Request $request): JsonResponse
     {
-        $active = $request->user()->tokens()->where('name', 'mcp')->exists();
+        $token = $request->user()->tokens()->where('name', 'mcp')->latest('id')->first();
 
         return response()->json([
-            'active' => $active,
+            'active' => $token !== null,
+            'created_at' => $token?->created_at?->toIso8601String(),
         ]);
     }
 
@@ -127,6 +184,7 @@ class AccountController extends Controller
 
         return response()->json([
             'token' => $plainTextToken,
+            'created_at' => now()->toIso8601String(),
             'message' => 'MCP token created. Copy it now — it will not be shown again.',
         ]);
     }

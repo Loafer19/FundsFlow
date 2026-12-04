@@ -6,14 +6,17 @@ export const confirmDialog = reactive({
     message: '',
     actionLabel: 'Confirm',
     danger: false,
+    // When set, the action stays disabled until this text is typed (case-insensitive).
+    confirmText: '',
+    confirmHint: '',
 })
 
 let resolver = null
 
-export const askConfirm = ({ title, message, actionLabel = 'Confirm', danger = false }) => {
+export const askConfirm = ({ title, message, actionLabel = 'Confirm', danger = false, confirmText = '', confirmHint = '' }) => {
     if (resolver) resolver(false)
 
-    Object.assign(confirmDialog, { open: true, title, message, actionLabel, danger: !!danger })
+    Object.assign(confirmDialog, { open: true, title, message, actionLabel, danger: !!danger, confirmText, confirmHint })
 
     return new Promise((resolve) => {
         resolver = resolve

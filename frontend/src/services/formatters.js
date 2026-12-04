@@ -1,11 +1,32 @@
 import settings, { normalizeTimezone } from './settings'
 
 export const formatDateOptions = {
-    'Year First': ['YYYY/MM/DD'],
-    'Month First': ['MM/DD/YYYY', 'MM/DD'],
-    Month: ['long Month with Day & Year', 'short Month with Day & Year', 'long Month with Day', 'short Month with Day'],
-    'Day First': ['DD-MM-YYYY', 'DD/MM/YYYY', 'DD.MM.YYYY'],
-    'Day First (Short)': ['DD-MM', 'DD/MM', 'DD.MM'],
+    'Day first': ['DD.MM.YYYY', 'DD/MM/YYYY', 'DD-MM-YYYY', 'DD.MM', 'DD/MM', 'DD-MM'],
+    'Month first': ['MM/DD/YYYY', 'MM/DD'],
+    'Year first': ['YYYY/MM/DD'],
+    'With month name': [
+        'long Month with Day & Year',
+        'short Month with Day & Year',
+        'long Month with Day',
+        'short Month with Day',
+    ],
+}
+
+// What each stored format key looks like, in plain words (the keys are saved in preferences).
+export const dateFormatLabels = {
+    'DD.MM.YYYY': 'day.month.year',
+    'DD/MM/YYYY': 'day/month/year',
+    'DD-MM-YYYY': 'day-month-year',
+    'DD.MM': 'day.month',
+    'DD/MM': 'day/month',
+    'DD-MM': 'day-month',
+    'MM/DD/YYYY': 'month/day/year',
+    'MM/DD': 'month/day',
+    'YYYY/MM/DD': 'year/month/day',
+    'long Month with Day & Year': 'long month with year',
+    'short Month with Day & Year': 'short month with year',
+    'long Month with Day': 'long month',
+    'short Month with Day': 'short month',
 }
 
 export const dateFormatMap = {
@@ -38,8 +59,15 @@ const asCalendarOrInstant = (date) => {
     return date instanceof Date ? date : new Date(date)
 }
 
+// Today (or any date) in one specific format, for the settings picker's live examples.
+export const dateFormatExample = (key, date = new Date()) => {
+    const config = dateFormatMap[key]
+
+    return config ? new Intl.DateTimeFormat(config.locale, config).format(date) : ''
+}
+
 export const formatDate = (date) => {
-    const config = dateFormatMap[settings.dateFormat]
+    const config = dateFormatMap[settings.dateFormat] ?? dateFormatMap['DD.MM.YYYY']
     const value = asCalendarOrInstant(date)
 
     if (!(value instanceof Date) || Number.isNaN(value.getTime())) return ''
@@ -128,7 +156,7 @@ const rawTimezoneOptions =
         ? Intl.supportedValuesOf('timeZone')
         : ['UTC', 'Europe/Kyiv', 'Europe/London', 'Europe/Warsaw', 'America/New_York']
 
-export const timezoneOptions = [...new Set(rawTimezoneOptions.map(normalizeTimezone))]
+export const timezoneOptions = [...new Set(['UTC', ...rawTimezoneOptions.map(normalizeTimezone)])]
 
 // "2026-01-16" as a wall-clock Date — new Date(dateOnlyString) parses as UTC
 // midnight and can land on the wrong local day. Pair for toLocalDateStr().
