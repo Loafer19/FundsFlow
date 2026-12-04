@@ -13,10 +13,25 @@ export const confirmDialog = reactive({
 
 let resolver = null
 
-export const askConfirm = ({ title, message, actionLabel = 'Confirm', danger = false, confirmText = '', confirmHint = '' }) => {
+export const askConfirm = ({
+    title,
+    message,
+    actionLabel = 'Confirm',
+    danger = false,
+    confirmText = '',
+    confirmHint = '',
+}) => {
     if (resolver) resolver(false)
 
-    Object.assign(confirmDialog, { open: true, title, message, actionLabel, danger: !!danger, confirmText, confirmHint })
+    Object.assign(confirmDialog, {
+        open: true,
+        title,
+        message,
+        actionLabel,
+        danger: !!danger,
+        confirmText,
+        confirmHint,
+    })
 
     return new Promise((resolve) => {
         resolver = resolve

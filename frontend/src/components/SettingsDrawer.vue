@@ -431,11 +431,11 @@ import {
 import { computed, inject, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
     createMcpToken,
+    deleteAccount as deleteAccountRequest,
     downloadAccountExport,
     getAiQuota,
     getMcpTokenStatus,
     revokeMcpToken,
-    deleteAccount as deleteAccountRequest,
     updateCredentials,
     updatePreferences,
     updateProfile,
