@@ -27,7 +27,8 @@ class TransactionBulkUpdateRequest extends FormRequest
                 'integer',
                 Rule::exists('transactions', 'id')->where('user_id', $this->user()->id),
             ],
-            'transactions.*.at' => 'required|string|date',
+            // Like a single PATCH, an item may leave out `at` (and any other field) to keep it.
+            'transactions.*.at' => 'sometimes|string|date',
             'transactions.*.amount' => 'sometimes|numeric|not_in:0',
             'transactions.*.transaction_type_id' => 'nullable|integer',
             'transactions.*.data' => 'nullable|array',

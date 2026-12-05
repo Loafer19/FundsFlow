@@ -10,6 +10,13 @@ use NumberFormatter;
 class UserFormatter
 {
     /**
+     * Number formats the settings picker offers (frontend formatMoneyOptions), by locale.
+     *
+     * @var list<string>
+     */
+    public const MONEY_FORMATS = ['de-DE', 'uk-UA', 'en-US', 'de-CH', 'en-IN'];
+
+    /**
      * Mirrors frontend/src/services/formatters.js dateFormatMap.
      *
      * @var array<string, array{locale: ?string, pattern: string}>
@@ -29,6 +36,14 @@ class UserFormatter
         'DD/MM' => ['locale' => 'en-GB', 'pattern' => 'dd/MM'],
         'DD.MM' => ['locale' => 'uk-UA', 'pattern' => 'dd.MM'],
     ];
+
+    /**
+     * @return list<string>
+     */
+    public static function dateFormatKeys(): array
+    {
+        return array_keys(self::DATE_FORMATS);
+    }
 
     public static function formatMoney(User $user, float|string $amount): string
     {

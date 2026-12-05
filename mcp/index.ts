@@ -15,7 +15,7 @@ import {
     type TagRecord,
     type TransactionRecord,
 } from './analytics.ts'
-import { formatApiError, nameFromContentDisposition, unwrapList } from './util.ts'
+import { createRateLimiter, formatApiError, nameFromContentDisposition, unwrapList } from './util.ts'
 import { oauthClientId, oauthClientSecret, oauthPublicBase, registerOAuthRoutes, unauthorizedMcp } from './oauth.ts'
 
 /** 8 MB file → ~10.7 MB base64; leave headroom for JSON-RPC envelope. */
@@ -23,6 +23,8 @@ const JSON_BODY_LIMIT = '12mb'
 const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 4096
 const BULK_MAX_ITEMS = 50
+const LIST_DEFAULT_LIMIT = 50
+const LIST_MAX_LIMIT = 500
 // Mirrors backend TransactionAttachmentRules (the API re-checks every file; HEIC/HEIF become JPEG there).
 const ATTACHMENT_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'] as const
 const ATTACHMENT_LABEL = 'JPEG, PNG, WebP, HEIC and PDF'
@@ -30,7 +32,7 @@ const ATTACHMENT_LABEL = 'JPEG, PNG, WebP, HEIC and PDF'
 const TYPE_FIELD_KINDS = ['number', 'rating', 'duration', 'boolean', 'select', 'multiselect', 'text', 'date', 'computed'] as const
 type AttachmentMime = (typeof ATTACHMENT_MIMES)[number]
 
-const MCP_VERSION = '1.6.0'
+const MCP_VERSION = '1.7.0'
 const MCP_WEBSITE_URL = 'https://fundsflow.fun'
 const MCP_ICONS = [
     {
@@ -77,6 +79,30 @@ const PERIOD_PRESETS = [
     'last_year',
 ] as const
 
+// Copy of the keys in frontend/src/services/formatters.js (formatDateOptions / formatMoneyOptions)
+// and backend/app/Support/UserFormatter.php; the backend validates the same lists.
+const DATE_FORMAT_KEYS = [
+    'DD.MM.YYYY',
+    'DD/MM/YYYY',
+    'DD-MM-YYYY',
+    'DD.MM',
+    'DD/MM',
+    'DD-MM',
+    'MM/DD/YYYY',
+    'MM/DD',
+    'YYYY/MM/DD',
+    'long Month with Day & Year',
+    'short Month with Day & Year',
+    'long Month with Day',
+    'short Month with Day',
+] as const
+// Number format by locale: de-DE 1.234,56 · uk-UA 1 234,56 · en-US 1,234.56 · de-CH 1'234.56 · en-IN 12,34,567.89
+const MONEY_FORMAT_LOCALES = ['de-DE', 'uk-UA', 'en-US', 'de-CH', 'en-IN'] as const
+
+// POST /mcp budget per token (client IP when there is none). Generous: a normal client sends a handful per minute.
+const RATE_LIMIT_PER_MIN = Math.max(1, Number(process.env.MCP_RATE_LIMIT_PER_MIN) || 120)
+const rateLimiter = createRateLimiter(RATE_LIMIT_PER_MIN, 60_000)
+
 const ALLOWED_HOSTS = (process.env.ALLOWED_HOSTS || '127.0.0.1,localhost,mcp.fundsflow.fun')
     .split(',')
     .map((h) => h.trim())
@@ -86,7 +112,7 @@ const ALLOWED_HOSTS = (process.env.ALLOWED_HOSTS || '127.0.0.1,localhost,mcp.fun
 async function api<T = unknown>(token: string | null, path: string, init: RequestInit = {}): Promise<T> {
     if (!token) {
         throw new Error(
-            'Authentication required. In Settings → Accounts → MCP generate a token, then use Authorization: Bearer <token> (or ?token= for clients that cannot set headers).',
+            'Authentication required. In Settings → Connections → MCP generate a token, then use Authorization: Bearer <token> (or ?token= for clients that cannot set headers).',
         )
     }
 
@@ -132,6 +158,34 @@ function textResult(data: unknown) {
 }
 
 type NamedType = { id: number; name: string }
+
+type SlimUserSource = {
+    id: number
+    name?: string | null
+    email?: string | null
+    preferences?: { moneyFormat?: string; dateFormat?: string; decimals?: boolean; timezone?: string } | null
+    identities?: { provider: string }[] | null
+}
+
+/** What a model needs from /auth/me: no identity meta (Telegram chat ids, avatars) and no app internals. */
+function slimUser(user: SlimUserSource) {
+    const prefs = user.preferences ?? {}
+    const timezone = userTimezone(user)
+
+    return {
+        id: user.id,
+        name: user.name ?? null,
+        email: user.email ?? null,
+        today: todayInTimeZone(timezone),
+        preferences: {
+            moneyFormat: prefs.moneyFormat ?? 'uk-UA',
+            dateFormat: prefs.dateFormat ?? 'DD.MM.YYYY',
+            decimals: prefs.decimals ?? true,
+            timezone,
+        },
+        linked_providers: (user.identities ?? []).map((identity) => identity.provider),
+    }
+}
 
 function userTimezone(user: unknown): string {
     const prefs =
@@ -217,15 +271,30 @@ const isoDate = () => z.iso.date()
 const uniqueIds = (schema: z.ZodArray<z.ZodNumber>) =>
     schema.refine((ids) => new Set(ids).size === ids.length, { message: 'ids must be unique' })
 
+const SERVER_INSTRUCTIONS = [
+    'FundsFlow is the user\'s personal finance tracker.',
+    '- Call get_me first: it returns today (in the user\'s timezone) and their date/number format preferences. Show dates and amounts to the user in that format.',
+    '- Dates you send are always YYYY-MM-DD, whatever the user\'s display format is.',
+    '- Amounts are plain numbers without a currency, signed: negative = expense, positive = income, never 0. Budget limits and goals use positive amounts.',
+    '- For totals, trends or "how much did I spend" use get_period_summary, get_tag_balances or analyze_transaction_type. list_transactions is newest first and paged with limit/offset; do not page through it to add things up.',
+    '- Tags are ids from list_tags (a parent tag includes its children). Archived tags stay on old records but must not be added to new ones.',
+    '- update_* tools are partial: only the fields you pass change. For tags (tags on transactions and recurring rules, tag_ids on budgets) omitting keeps the current ones, an explicit [] clears them.',
+    '- Bulk tools take up to 50 items and are all-or-nothing. Prefer them for many rows.',
+    '- delete_tag and delete_transaction_type archive (restore_* undoes it); delete_transaction, delete_budget, delete_recurring and attachment deletes are permanent: confirm with the user first.',
+].join('\n')
+
 function createServer(token: string | null, onTool?: (name: string) => void) {
-    const server = new McpServer({
-        name: 'fundsflow',
-        version: MCP_VERSION,
-        title: 'FundsFlow',
-        description: 'Personal finance via FundsFlow: transactions, transaction types with custom fields, tags, budgets, recurring, attachments, and account export.',
-        websiteUrl: MCP_WEBSITE_URL,
-        icons: MCP_ICONS,
-    })
+    const server = new McpServer(
+        {
+            name: 'fundsflow',
+            version: MCP_VERSION,
+            title: 'FundsFlow',
+            description: 'Personal finance via FundsFlow: transactions, transaction types with custom fields, tags, budgets, recurring, attachments, and account export.',
+            websiteUrl: MCP_WEBSITE_URL,
+            icons: MCP_ICONS,
+        },
+        { instructions: SERVER_INSTRUCTIONS },
+    )
 
     if (onTool) {
         // Lets the discovery endpoint list tools from registration instead of a copied list.
@@ -240,10 +309,15 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'get_me',
         {
             title: 'Get account',
-            description: 'Return the authenticated FundsFlow user and linked identities.',
+            description: 'The signed-in user: id, name, email, today (YYYY-MM-DD in their timezone), preferences (moneyFormat, dateFormat, decimals, timezone) and the linked sign-in providers.',
             inputSchema: {},
         },
-        async () => textResult(await api(token, '/auth/me')),
+        async () => {
+            const { user } = await api<{ user?: SlimUserSource }>(token, '/auth/me')
+            if (!user) throw new Error('FundsFlow API returned an unexpected payload (expected a user).')
+
+            return textResult(slimUser(user))
+        },
     )
 
     server.registerTool(
@@ -296,21 +370,20 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'update_tag',
         {
             title: 'Update tag',
-            description: 'Update an existing tag by id.',
+            description: 'Update a tag by id. Only the fields you pass change; parent_id: omit to keep, null makes it a top-level tag.',
             inputSchema: {
                 id: z.number().int(),
-                title: z.string().max(255),
-                emoji: z.string().max(255),
-                calc_balance: z.boolean(),
+                title: z.string().max(255).optional(),
+                emoji: z.string().max(255).optional(),
+                calc_balance: z.boolean().optional(),
                 parent_id: z.number().int().nullable().optional(),
             },
         },
         async ({ id, ...body }) =>
             textResult(
                 await api(token, `/tags/${id}`, {
-                    method: 'PUT',
-                    // Omitted parent_id must not reset the tag to top level.
-                    body: JSON.stringify(compactPayload(body)),
+                    method: 'PATCH',
+                    body: JSON.stringify(withChanges(body)),
                 }),
             ),
     )
@@ -340,16 +413,18 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'List transactions',
             description:
-                'List transactions, newest first (by date). Optional period (or from/to YYYY-MM-DD), type (name or id) and tag_ids (a parent includes its children) filter the list. With no filters this is every transaction.',
+                `List transactions, newest first (by date). Optional period (or from/to YYYY-MM-DD), type (name or id) and tag_ids (a parent includes its children) filter the list. Returns {total, returned, offset, transactions}: total is the number matching the filters; limit (default ${LIST_DEFAULT_LIMIT}, max ${LIST_MAX_LIMIT}) and offset page through them. For sums and trends use get_period_summary / get_tag_balances instead.`,
             inputSchema: {
                 period: z.enum(PERIOD_PRESETS).optional().describe('Ignored when from/to are set.'),
                 from: isoDate().optional(),
                 to: isoDate().optional(),
                 type: z.union([z.string(), z.number()]).optional().describe('Type name or id from list_transaction_types.'),
                 tag_ids: z.array(z.number().int()).optional().describe('A parent tag includes its child tags.'),
+                limit: z.number().int().min(1).max(LIST_MAX_LIMIT).default(LIST_DEFAULT_LIMIT).describe(`How many to return (default ${LIST_DEFAULT_LIMIT}).`),
+                offset: z.number().int().min(0).default(0).describe('Skip this many of the newest matches (for the next page).'),
             },
         },
-        async ({ period, from, to, type, tag_ids }) => {
+        async ({ period, from, to, type, tag_ids, limit, offset }) => {
             const [transactions, types, tags] = await Promise.all([
                 loadTransactions(token),
                 type != null ? loadTypes(token) : Promise.resolve([] as NamedType[]),
@@ -364,20 +439,13 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                 tags,
             })
 
-            return textResult(rows)
+            return textResult({
+                total: rows.length,
+                returned: Math.max(0, Math.min(limit, rows.length - offset)),
+                offset,
+                transactions: rows.slice(offset, offset + limit),
+            })
         },
-    )
-
-    server.registerTool(
-        'list_recent_transactions',
-        {
-            title: 'List recent transactions',
-            description: 'Return the newest N transactions.',
-            inputSchema: {
-                limit: z.number().int().min(1).max(100).default(10),
-            },
-        },
-        async ({ limit }) => textResult(unwrapList(await api(token, '/transactions')).slice(0, limit)),
     )
 
     // Transaction types (custom fields such as Fuel: liters, price per liter, a computed total).
@@ -644,7 +712,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
     )
 
     const transactionTypeInput = {
-        transaction_type_id: z.number().int().nullable().optional().describe('Transaction type id (list_transaction_types); null clears it on update'),
+        transaction_type_id: z.number().int().nullable().optional().describe('Transaction type id (list_transaction_types)'),
         data: z
             .record(z.string(), z.unknown())
             .optional()
@@ -654,10 +722,20 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
 
     const transactionInputSchema = {
         amount: signedAmount(TX_AMOUNT_MAX).optional().describe('Signed; may be omitted when the type has a computed field that fills the amount (then an expense)'),
-        at: isoDate(),
+        at: isoDate().describe('Date, YYYY-MM-DD'),
         note: z.string().max(255).optional(),
-        tags: z.array(z.number().int()).optional(),
+        tags: z.array(z.number().int()).optional().describe('Tag ids (list_tags). Omit for none'),
         ...transactionTypeInput,
+    }
+    // Update variant: every field optional (the API treats PATCH as partial); null clears the type.
+    const transactionUpdateFields = {
+        amount: signedAmount(TX_AMOUNT_MAX).optional().describe('Signed. Omit to keep it (or let a fill-amount field recompute it when data changes)'),
+        at: isoDate().optional().describe('Date, YYYY-MM-DD. Omit to keep it'),
+        note: z.string().max(255).optional().describe('Omit to keep it'),
+        tags: z.array(z.number().int()).optional().describe('Tag ids. Omit to keep the current tags; [] clears them'),
+        transaction_type_id: transactionTypeInput.transaction_type_id.describe('Transaction type id (list_transaction_types); null clears it'),
+        data: transactionTypeInput.data,
+        add_options: transactionTypeInput.add_options,
     }
 
     server.registerTool(
@@ -734,32 +812,18 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'update_transaction',
         {
             title: 'Update transaction',
-            description: 'Update a transaction by id. For many rows prefer update_transactions.',
+            description: 'Update a transaction by id. Only the fields you pass change; tags: omit to keep, [] to clear. For many rows prefer update_transactions.',
             inputSchema: {
                 id: z.number().int(),
-                amount: signedAmount(TX_AMOUNT_MAX).optional().describe('Omit to keep it (or let a fill-amount field recompute it when data changes)'),
-                at: isoDate(),
-                note: z.string().max(255).optional(),
-                tags: z.array(z.number().int()).optional(),
-                ...transactionTypeInput,
+                ...transactionUpdateFields,
             },
         },
-        async ({ id, amount, at, note, tags, transaction_type_id, data, add_options }) =>
+        async ({ id, ...fields }) =>
             textResult(
                 await api(token, `/transactions/${id}`, {
-                    // PATCH + omitted tags keeps the current tags (backend syncs only when sent).
+                    // PATCH is partial on the backend: omitted keys (tags included) keep their stored values.
                     method: 'PATCH',
-                    body: JSON.stringify(
-                        compactPayload({
-                            amount,
-                            at,
-                            note,
-                            tags,
-                            transaction_type_id,
-                            data,
-                            add_options,
-                        }),
-                    ),
+                    body: JSON.stringify(withChanges(fields)),
                 }),
             ),
     )
@@ -769,17 +833,13 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Update transactions (bulk)',
             description:
-                'Update up to 50 transactions in one request (all-or-nothing). Each item needs id and at; amount, note, tags, transaction_type_id, data and add_options are optional (omit tags to clear them).',
+                'Update up to 50 transactions in one request (all-or-nothing). Each item needs id; only the other fields you pass (at, amount, note, tags, transaction_type_id, data, add_options) change. tags: omit to keep the current tags, [] to clear them.',
             inputSchema: {
                 transactions: z
                     .array(
                         z.object({
                             id: z.number().int(),
-                            amount: signedAmount(TX_AMOUNT_MAX).optional().describe('Omit to keep it (or let a fill-amount field recompute it)'),
-                            at: isoDate(),
-                            note: z.string().max(255).optional(),
-                            tags: z.array(z.number().int()).optional(),
-                            ...transactionTypeInput,
+                            ...transactionUpdateFields,
                         }),
                     )
                     .min(1)
@@ -792,18 +852,8 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                     method: 'PUT',
 
                     body: JSON.stringify({
-                        transactions: transactions.map((row) =>
-                            compactPayload({
-                                id: row.id,
-                                amount: row.amount,
-                                at: row.at,
-                                note: row.note,
-                                tags: row.tags ?? [],
-                                transaction_type_id: row.transaction_type_id,
-                                data: row.data,
-                                add_options: row.add_options,
-                            }),
-                        ),
+                        // Omitted tags stay omitted (kept); an explicit [] clears them.
+                        transactions: transactions.map(({ id, ...fields }) => ({ id, ...withChanges(fields) })),
                     }),
                 }),
             ),
@@ -1044,10 +1094,10 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Update budget',
             description:
-                'Update a budget by id. The type cannot change. Limits (length required): a changed amount/length/tags/scope applies to the whole current period (spent still counts from its start; history kept); pass scope ({kind: "type"|"field_sum", type_id, field?}) to limit by type or numeric field, or scope: null with tag_ids to limit by tags; start_date (today or earlier, not before the previous settings ended) moves the start of the current period in place; on a paused limit saving resumes it from start_date (default today). Goals: edited in place, progress is kept; amount is the target; start_date moves the day progress counts from.',
+                'Update a budget by id. Only the fields you pass change (the rest keep their current values). The type cannot change. Limits: a changed amount/length/tag_ids/scope applies to the whole current period (spent still counts from its start; history kept); pass scope ({kind: "type"|"field_sum", type_id, field?}) to limit by type or numeric field, or scope: null with tag_ids to limit by tags; start_date (today or earlier, not before the previous settings ended) moves the start of the current period in place; saving a paused limit resumes it from start_date (default today). Goals: edited in place, progress is kept; amount is the target; start_date moves the day progress counts from.',
             inputSchema: {
                 id: z.number().int(),
-                amount: z.number().min(0.01).max(RULE_AMOUNT_MAX),
+                amount: z.number().min(0.01).max(RULE_AMOUNT_MAX).optional(),
                 length: z.enum(['week', 'month', 'year']).optional(),
                 tag_ids: z.array(z.number().int()).optional(),
                 scope: budgetScopeInput,
@@ -1061,8 +1111,9 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         async ({ id, ...body }) =>
             textResult(
                 await api(token, `/budgets/${id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify(body),
+                    // PATCH is partial on the backend: missing amount/length/tags come from the current period.
+                    method: 'PATCH',
+                    body: JSON.stringify(withChanges(body)),
                 }),
             ),
     )
@@ -1143,17 +1194,18 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'update_recurring',
         {
             title: 'Update recurring',
-            description: 'Update a recurring rule by id. Optional transaction_type_id and data (null type clears it). Period and Next charge are filled from the schedule when the type has those fields.',
+            description: 'Update a recurring rule by id. Only the fields you pass change; tags: omit to keep, [] to clear; ends_at / transaction_type_id: null clears. Period and Next charge are filled from the schedule when the type has those fields.',
             inputSchema: {
                 id: z.number().int(),
-                amount: signedAmount(RULE_AMOUNT_MAX),
-                frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
-                starts_at: isoDate(),
+                amount: signedAmount(RULE_AMOUNT_MAX).optional(),
+                frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']).optional(),
+                starts_at: isoDate().optional(),
                 note: z.string().max(255).optional(),
                 ends_at: isoDate().nullable().optional(),
                 active: z.boolean().optional(),
                 tags: z.array(z.number().int()).optional(),
                 ...transactionTypeInput,
+                transaction_type_id: transactionTypeInput.transaction_type_id.describe('Transaction type id (list_transaction_types); null clears it'),
             },
         },
         async ({ id, ...args }) =>
@@ -1161,7 +1213,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                 await api(token, `/recurring-transactions/${id}`, {
                     // PATCH + omitted keys (tags especially) leave stored values untouched.
                     method: 'PATCH',
-                    body: JSON.stringify(compactPayload(args)),
+                    body: JSON.stringify(withChanges(args)),
                 }),
             ),
     )
@@ -1181,19 +1233,19 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Update preferences',
             description:
-                'Update preferences (moneyFormat locale, dateFormat key, decimals, IANA timezone). Only the fields you pass change.',
+                'Update display preferences. Only the fields you pass change. moneyFormat is a number-format locale (de-DE 1.234,56 · uk-UA 1 234,56 · en-US 1,234.56 · de-CH 1\'234.56 · en-IN 12,34,567.89), dateFormat is one of the app\'s date styles, decimals shows cents, timezone is an IANA name (Europe/Kyiv). Dates in tool input stay YYYY-MM-DD whatever dateFormat is.',
             inputSchema: {
-                moneyFormat: z.string().max(32).optional(),
-                dateFormat: z.string().max(64).optional(),
+                moneyFormat: z.enum(MONEY_FORMAT_LOCALES).optional(),
+                dateFormat: z.enum(DATE_FORMAT_KEYS).optional(),
                 decimals: z.boolean().optional(),
-                timezone: z.string().max(64).optional(),
+                timezone: z.string().max(64).optional().describe('IANA timezone, e.g. Europe/Kyiv'),
             },
         },
         async (args) =>
             textResult(
                 await api(token, '/account/preferences', {
                     method: 'PATCH',
-                    body: JSON.stringify(compactPayload(args)),
+                    body: JSON.stringify(withChanges(args)),
                 }),
             ),
     )
@@ -1228,6 +1280,13 @@ function compactPayload<T extends Record<string, unknown>>(payload: T): Record<s
     for (const [key, value] of Object.entries(payload)) {
         if (value !== undefined) out[key] = value
     }
+    return out
+}
+
+/** compactPayload for partial updates: refuses an empty change instead of sending a no-op request. */
+function withChanges<T extends Record<string, unknown>>(fields: T): Record<string, unknown> {
+    const out = compactPayload(fields)
+    if (Object.keys(out).length === 0) throw new Error('Nothing to update: pass at least one field to change.')
     return out
 }
 
@@ -1463,6 +1522,26 @@ function isPublicMcpMethod(body: unknown): boolean {
 
 app.post('/mcp', async (req: Request, res: Response) => {
     const userToken = resolveUserToken(req)
+
+    // Before any backend call: a runaway client should cost us a map lookup, not an API request.
+    const limited = rateLimiter.check(
+        userToken ? `token:${createHash('sha256').update(userToken).digest('hex')}` : `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`,
+    )
+    if (!limited.ok) {
+        res.status(429)
+            .set('Retry-After', String(limited.retryAfterSeconds))
+            .json({
+                jsonrpc: '2.0',
+                error: {
+                    code: -32029,
+                    message: `Rate limit exceeded: at most ${RATE_LIMIT_PER_MIN} requests per minute. Retry in ${limited.retryAfterSeconds} s.`,
+                    data: { retry_after_seconds: limited.retryAfterSeconds },
+                },
+                id: req.body?.id ?? null,
+            })
+        return
+    }
+
     let token: string | null = userToken
     if (!token && ENV_TOKEN && hasMcpKey(req)) {
         token = ENV_TOKEN

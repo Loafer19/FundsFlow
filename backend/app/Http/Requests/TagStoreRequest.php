@@ -32,11 +32,14 @@ class TagStoreRequest extends FormRequest
             $parentIdRules[] = Rule::notIn([(int) $tag->id]);
         }
 
+        // PATCH is a partial update (MCP); POST/PUT need the full record.
+        $presence = $this->isMethod('PATCH') ? 'sometimes' : 'required';
+
         return [
             'parent_id' => $parentIdRules,
-            'title' => 'required|string|max:255',
-            'emoji' => 'required|string|max:255',
-            'calc_balance' => 'required|boolean',
+            'title' => $presence . '|string|max:255',
+            'emoji' => $presence . '|string|max:255',
+            'calc_balance' => $presence . '|boolean',
         ];
     }
 

@@ -22,6 +22,14 @@ class UpdateBudgetAction
         Gate::forUser($user)->authorize('update', $budget);
 
         $current = $budget->currentPeriod ?? $budget->periods()->latest('id')->first();
+
+        // A partial update (PATCH) leaves amount and length out: keep the stored ones.
+        $data['amount'] ??= $current ? (float) $current->amount : null;
+        $data['length'] ??= $current?->length->value;
+
+        if ($data['amount'] === null || (!$budget->isGoal() && $data['length'] === null)) {
+            throw ValidationException::withMessages(['amount' => 'This budget has no saved settings to update. Send the amount and length.']);
+        }
         $scope = $budget->isGoal()
             ? null
             : (array_key_exists('scope', $data)

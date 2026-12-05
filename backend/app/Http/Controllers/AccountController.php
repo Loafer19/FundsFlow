@@ -7,6 +7,7 @@ use App\Actions\Admin\DeleteUserAction;
 use App\Actions\Monobank\DisconnectMonobankAction;
 use App\Support\TelegramAiQuota;
 use App\Support\UserAnalytics;
+use App\Support\UserFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -123,8 +124,9 @@ class AccountController extends Controller
 
         // PATCH semantics: callers (e.g. MCP) may send only the keys they change.
         $data = $request->validate([
-            'moneyFormat' => 'sometimes|string|max:32',
-            'dateFormat' => 'sometimes|string|max:64',
+            // The lists the settings picker offers; MCP sends them too.
+            'moneyFormat' => ['sometimes', 'string', Rule::in(UserFormatter::MONEY_FORMATS)],
+            'dateFormat' => ['sometimes', 'string', Rule::in(UserFormatter::dateFormatKeys())],
             'decimals' => 'sometimes|boolean',
             'timezone' => 'sometimes|string|timezone:all_with_bc',
             // App theme (DaisyUI name); used by server-rendered report PDFs (Telegram send_report).

@@ -42,12 +42,14 @@ class BudgetStoreRequest extends FormRequest
         $existing = $this->route('budget');
         $jarGoal = $existing instanceof Budget && $existing->isMonobankJar();
         $hasScope = $this->budgetType() === BudgetType::Limit && is_array($this->input('scope')) && $this->input('scope') !== [];
+        // PATCH is a partial update (MCP): missing amount, length and tags come from the stored budget.
+        $presence = $this->isMethod('PATCH') && $existing instanceof Budget ? 'sometimes' : 'required';
 
         $rules = [
             'type' => ['sometimes', Rule::enum(BudgetType::class)],
             'title' => 'nullable|string|max:255',
-            'amount' => 'required|numeric|min:0.01|max:99999999.99',
-            'tag_ids' => ($jarGoal || $hasScope) ? 'sometimes|array' : 'required|array|min:1',
+            'amount' => $presence . '|numeric|min:0.01|max:99999999.99',
+            'tag_ids' => ($jarGoal || $hasScope) ? 'sometimes|array' : $presence . '|array|min:1',
             'tag_ids.*' => [
                 'integer',
                 Rule::exists('tags', 'id')->where('user_id', $this->user()->id),
@@ -67,7 +69,7 @@ class BudgetStoreRequest extends FormRequest
         }
 
         return $rules + [
-            'length' => ['required', Rule::in(array_column(BudgetLength::cases(), 'value'))],
+            'length' => [$presence, Rule::in(array_column(BudgetLength::cases(), 'value'))],
             // First day of the limit; buckets repeat from it. Default: calendar weeks/months/years
             // from the start of the current one.
             'start_date' => 'nullable|date_format:Y-m-d|after:2000-01-01|before_or_equal:' . $this->user()->todayDateString(),

@@ -44,3 +44,25 @@ export function unwrapList(payload: unknown): unknown[] {
     // Silently returning [] would read as "no records" and mislead the model.
     throw new Error('FundsFlow API returned an unexpected payload (expected a list).')
 }
+
+/** Fixed-window counter per key; `check` says whether the request fits and, if not, when to retry. */
+export function createRateLimiter(limit: number, windowMs: number) {
+    const hits = new Map<string, { count: number; resetAt: number }>()
+
+    return {
+        check(key: string, now = Date.now()): { ok: true } | { ok: false; retryAfterSeconds: number } {
+            let row = hits.get(key)
+            if (!row || row.resetAt <= now) {
+                row = { count: 0, resetAt: now + windowMs }
+                hits.set(key, row)
+            }
+            row.count++
+
+            if (hits.size > 10_000) {
+                for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k)
+            }
+
+            return row.count <= limit ? { ok: true } : { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((row.resetAt - now) / 1000)) }
+        },
+    }
+}

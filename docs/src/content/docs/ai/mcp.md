@@ -34,10 +34,13 @@ personal token instead.
 
 ## What the assistant can do
 
-The server exposes 42 tools: tags, transaction types (including type analytics), transactions (including bulk operations of up to 50), attachments, budgets,
+The server exposes 41 tools: tags, transaction types (including type analytics), transactions (including bulk operations of up to 50), attachments, budgets,
 recurring rules, period totals, balances per tag, preferences, and a full JSON export. See the [tool reference](/docs/ai/tools/).
 
 - Transactions created through MCP are marked with the **MCP** source in the web app.
 - Bulk operations are all-or-nothing: if one item fails, none are saved.
+- Updates are partial: only the fields the assistant passes change. For tags, leaving `tags` out keeps the current ones
+  and an empty list clears them.
+- The server allows 120 requests per minute per token; past that it answers with a "retry in N seconds" error.
 - The assistant acts as you, with the same access as your account. Most clients ask for your approval before each tool
   call — keep that on for write tools.
