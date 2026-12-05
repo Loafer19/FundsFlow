@@ -124,7 +124,7 @@ class TelegramEditor
         $ref = $editorId !== null ? Cache::get($this->editorKey($chatId, $editorId)) : null;
 
         if (!is_array($ref)) {
-            return ['ok' => 0, 'e' => 'This editor expired. Tap ✏️ Edit again'];
+            return ['ok' => 0, 'e' => TelegramCopy::expired('editor', 'Tap ✏️ Edit')];
         }
 
         if (preg_match('/^es:(-?\d{1,10}(?:\.\d{1,2})?):(\d{6}):((?:\d{1,10},?){0,6})$/', $data, $m)) {
@@ -153,7 +153,7 @@ class TelegramEditor
         $ref = is_int($editorId) ? Cache::get($this->editorKey($chatId, $editorId)) : null;
 
         if (!is_array($ref)) {
-            $this->client->sendMessage($chatId, 'This editor expired. Tap ✏️ Edit again');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('editor', 'Tap ✏️ Edit'));
 
             return;
         }
@@ -165,7 +165,7 @@ class TelegramEditor
             $transaction = $this->support->findOwnTransaction($user, (int) $ref['id']);
 
             if (!$transaction) {
-                $this->client->sendMessage($chatId, 'Transaction not found');
+                $this->client->sendMessage($chatId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
                 return;
             }
@@ -180,7 +180,7 @@ class TelegramEditor
         $draft = $this->draft($chatId, $ref);
 
         if ($draft === null) {
-            $this->client->sendMessage($chatId, 'This receipt draft expired. Send the photo again');
+            $this->client->sendMessage($chatId, TelegramCopy::DRAFT_EXPIRED);
 
             return;
         }
@@ -230,7 +230,7 @@ class TelegramEditor
             $transaction = $this->support->findOwnTransaction($user, (int) $ref['id']);
 
             if (!$transaction) {
-                return ['ok' => 0, 'e' => 'Transaction not found'];
+                return ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND];
             }
 
             $transaction = $this->updateTransaction->execute($user, $transaction, [
@@ -247,7 +247,7 @@ class TelegramEditor
         $draft = $this->draft($chatId, $ref);
 
         if ($draft === null) {
-            return ['ok' => 0, 'e' => 'This receipt draft expired'];
+            return ['ok' => 0, 'e' => TelegramCopy::DRAFT_EXPIRED];
         }
 
         $draft['amount'] = $amount;
@@ -270,7 +270,7 @@ class TelegramEditor
     {
         if ($ref['t'] === 'draft') {
             if ($this->draft($chatId, $ref) === null) {
-                return ['ok' => 0, 'e' => 'This receipt draft expired'];
+                return ['ok' => 0, 'e' => TelegramCopy::DRAFT_EXPIRED];
             }
 
             app(MediaHandler::class)->cancelPendingMedia($chatId);
@@ -287,7 +287,7 @@ class TelegramEditor
         $transaction = $this->support->findOwnTransaction($user, (int) $ref['id']);
 
         if (!$transaction) {
-            return ['ok' => 0, 'e' => 'Transaction not found'];
+            return ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND];
         }
 
         $card = $this->support->formatTransactionCard($user, $transaction, '🗑 Deleted');

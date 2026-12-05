@@ -12,6 +12,7 @@ use App\Actions\Transactions\ListTransactionsAction;
 use App\Channels\Telegram\RichCards;
 use App\Channels\Telegram\TelegramChatSession;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramSupport;
 use App\Channels\Telegram\Widgets\TelegramWidgetSender;
 use App\Channels\Telegram\Widgets\WidgetAvailability;
@@ -386,7 +387,7 @@ class MenuHandler
         $identity = $this->support->resolveIdentity($chatId);
 
         if (!$identity) {
-            $this->client->answerCallbackQuery($callbackId, "Account isn't linked.");
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::NOT_LINKED);
 
             return;
         }

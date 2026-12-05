@@ -4,6 +4,7 @@ namespace App\Channels\Telegram\Handlers;
 
 use App\Actions\Transactions\UpdateTransactionAction;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramSupport;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +44,7 @@ class EditAmountHandler
 
         if (!$transaction) {
             Cache::forget($cacheKey);
-            $this->client->sendMessage($chatId, 'Transaction not found');
+            $this->client->sendMessage($chatId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }

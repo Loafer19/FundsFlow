@@ -9,6 +9,7 @@ use App\Actions\Telegram\TelegramAgentSession;
 use App\Actions\Telegram\TelegramAgentToolExecutor;
 use App\Channels\Telegram\TelegramChatSession;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramSupport;
 use App\Models\User;
 use App\Support\TelegramAiQuota;
@@ -112,7 +113,7 @@ class NaturalLanguageHandler
         $this->session->clearPending($identity, $chatId);
 
         if ((string) config('services.xai.api_key') === '') {
-            $this->client->sendMessage($chatId, 'AI is temporarily unavailable. Try /help or menu buttons.');
+            $this->client->sendMessage($chatId, 'AI is temporarily unavailable. Try /help or menu buttons');
 
             return true;
         }
@@ -152,7 +153,7 @@ class NaturalLanguageHandler
         $pending = $this->session->get($identity, $chatId)['pending'];
 
         if (!is_array($pending) || ($pending['type'] ?? null) !== 'agent_ask') {
-            $this->client->answerCallbackQuery($callbackId, 'That question expired.');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::expired('question', 'Ask'));
 
             return;
         }
@@ -160,7 +161,7 @@ class NaturalLanguageHandler
         $suggestions = is_array($pending['suggestions'] ?? null) ? $pending['suggestions'] : [];
 
         if (!isset($suggestions[$choiceIndex]) || !is_string($suggestions[$choiceIndex])) {
-            $this->client->answerCallbackQuery($callbackId, 'Invalid choice.');
+            $this->client->answerCallbackQuery($callbackId, 'Invalid choice');
 
             return;
         }
@@ -229,7 +230,7 @@ class NaturalLanguageHandler
         $proposals = $this->agentTools->normalizeRenameProposals($pending['proposals'] ?? null);
 
         if ($proposals === []) {
-            $this->client->sendMessage($chatId, 'The rename preview is stale or has no valid changes.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('rename preview', 'Ask'));
 
             return;
         }
@@ -237,7 +238,7 @@ class NaturalLanguageHandler
         try {
             $this->agentTools->renameTags($user, $proposals);
         } catch (Throwable) {
-            $this->client->sendMessage($chatId, 'Could not apply the rename preview; no changes were saved.');
+            $this->client->sendMessage($chatId, 'Could not apply the rename preview; no changes were saved');
             $this->session->setSummary($identity, $chatId, 'Rename failed because a tag changed or could not be updated.');
             $this->markProposal($user, $chatId, $identity, $nonce, 'failed');
 

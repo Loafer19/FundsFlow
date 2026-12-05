@@ -7,6 +7,7 @@ use App\Actions\Telegram\RunTelegramAgentAction;
 use App\Actions\Telegram\TranscribeTelegramAudioAction;
 use App\Channels\Telegram\TelegramChatSession;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramEditor;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
@@ -69,7 +70,7 @@ class MessageHandler
         $user = $this->support->resolveUser($chatId);
 
         if (!$user) {
-            $this->client->sendMessage($chatId, "Your account isn't linked yet. Send /start to get started");
+            $this->client->sendMessage($chatId, TelegramCopy::NOT_LINKED);
 
             return;
         }
@@ -79,7 +80,7 @@ class MessageHandler
         if (!$this->transcribeAudio->isConfigured()) {
             $this->client->sendMessage(
                 $chatId,
-                "Voice messages aren't available yet (speech-to-text isn't configured). Type your message instead.",
+                "Voice messages aren't available yet (speech-to-text isn't configured). Type your message instead",
             );
 
             return;
@@ -94,7 +95,7 @@ class MessageHandler
         $file = $this->extractVoiceOrAudioFile($message);
 
         if ($file === null) {
-            $this->client->sendMessage($chatId, "Couldn't read that voice message. Try again or type instead.");
+            $this->client->sendMessage($chatId, "Couldn't read that voice message. Try again or type instead");
 
             return;
         }
@@ -115,7 +116,7 @@ class MessageHandler
         if ($transcript === null) {
             $this->client->sendMessage(
                 $chatId,
-                "Couldn't transcribe that voice message. Try again or type instead.",
+                "Couldn't transcribe that voice message. Try again or type instead",
             );
 
             return;
@@ -124,7 +125,7 @@ class MessageHandler
         if ($transcript === '') {
             $this->client->sendMessage(
                 $chatId,
-                "Didn't catch any speech. Try again closer to the mic, or type instead.",
+                "Didn't catch any speech. Try again closer to the mic, or type instead",
             );
 
             return;
@@ -230,7 +231,7 @@ class MessageHandler
             }
 
             if (!$skipAuthGate) {
-                $this->client->sendMessage($chatId, "Your account isn't linked yet. Send /start to get started");
+                $this->client->sendMessage($chatId, TelegramCopy::NOT_LINKED);
             }
 
             return;
@@ -270,20 +271,22 @@ class MessageHandler
             (bool) preg_match('/^\/(reset|new)(@\w+)?$/', $text) => $this->resetConversation($user, $chatId, $telegramUserId),
             SupportHandler::matches($text) => $this->supportHandler->handle($user, $chatId, $text),
             str_starts_with($text, '/newtag') => $this->menuHandler->handleNewTag($user, $chatId, $text),
-            (bool) preg_match('/^\/[A-Za-z0-9_]+(@\w+)?$/', $text) => $this->handleUnknownCommand($chatId),
+            (bool) preg_match('/^\/[A-Za-z0-9_]+(@\w+)?$/', $text) => $this->handleUnknownCommand($chatId, $text),
             default => $this->handleDefaultText($user, $chatId, $text, $telegramUserId, $replyTo, $quoted),
         };
     }
 
     /**
-     * A bare slash command the bot doesn't know (e.g. the removed /summary): a short pointer to
-     * /help instead of the AI path, so it costs no AI quota. In groups it stays silent, since the
-     * command may be meant for another bot.
+     * A bare slash command the bot doesn't know (e.g. the removed /summary): the closest commands
+     * and a pointer to /help instead of the AI path, so it costs no AI quota. In groups it stays
+     * silent, since the command may be meant for another bot.
      */
-    private function handleUnknownCommand(int|string $chatId): void
+    private function handleUnknownCommand(int|string $chatId, string $text): void
     {
         if ((int) $chatId > 0) {
-            $this->client->sendMessage($chatId, 'Unknown command, see /help');
+            $suggestions = implode(', ', array_map(fn (string $name): string => '/' . $name, $this->support->suggestCommands($text)));
+
+            $this->client->sendMessage($chatId, "Unknown command. Did you mean {$suggestions}? All commands: /help");
         }
     }
 
@@ -302,7 +305,7 @@ class MessageHandler
             return;
         }
 
-        $this->client->sendMessage($chatId, 'Started a new conversation in this chat.');
+        $this->client->sendMessage($chatId, 'Started a new conversation in this chat');
     }
 
     private function handleDefaultText(
@@ -424,7 +427,7 @@ class MessageHandler
             }
 
             if ($fileSize > self::MAX_VOICE_BYTES) {
-                $this->client->sendMessage($chatId, 'That voice message is too large (max 20 MB).');
+                $this->client->sendMessage($chatId, 'That voice message is too large (max 20 MB)');
 
                 return null;
             }

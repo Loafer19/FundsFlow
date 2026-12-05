@@ -4,6 +4,7 @@ namespace App\Channels\Telegram\Handlers;
 
 use App\Actions\Transactions\UpdateTransactionAction;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
 use App\Models\Transaction;
@@ -37,7 +38,7 @@ class LocationHandler
         $user = $this->support->resolveUser($chatId);
 
         if (!$user) {
-            $this->client->sendMessage($chatId, "Your account isn't linked yet. Send /start to get started");
+            $this->client->sendMessage($chatId, TelegramCopy::NOT_LINKED);
 
             return;
         }
@@ -101,7 +102,7 @@ class LocationHandler
         $transaction = $this->support->findOwnTransaction($user, (int) $choice);
 
         if (!$transaction) {
-            return 'Transaction not found';
+            return TelegramCopy::TRANSACTION_NOT_FOUND;
         }
 
         if ($messageId) {

@@ -8,6 +8,7 @@ use App\Actions\Transactions\DeleteTransactionAction;
 use App\Actions\Transactions\DeleteTransactionAttachmentAction;
 use App\Channels\Telegram\PinnedMonthSummary;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramEditor;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
@@ -113,7 +114,7 @@ class WidgetQueryHandler
                 $transaction = $this->support->findOwnTransaction($user, (int) $matches[1]);
                 $error = $transaction
                     ? $this->support->startAttach($user, $chatId, $query['from']['id'] ?? $chatId, $transaction)
-                    : 'Transaction not found';
+                    : TelegramCopy::TRANSACTION_NOT_FOUND;
                 $this->answer($queryId, $error === null ? ['ok' => 1] : ['ok' => 0, 'e' => $error]);
 
                 return;
@@ -124,7 +125,7 @@ class WidgetQueryHandler
                 $transaction = $this->support->findOwnTransaction($user, (int) $matches[1]);
                 $this->answer($queryId, $transaction
                     ? ['ok' => 1, 'l' => $this->support->attachmentList($transaction)]
-                    : ['ok' => 0, 'e' => 'Transaction not found']);
+                    : ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND]);
 
                 return;
             }
@@ -134,7 +135,7 @@ class WidgetQueryHandler
                 $transaction = $this->support->findOwnTransaction($user, (int) $matches[1]);
                 $this->answer($queryId, $transaction
                     ? ['ok' => 1, 'r' => $this->data->typeRows($user, $transaction)]
-                    : ['ok' => 0, 'e' => 'Transaction not found']);
+                    : ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND]);
 
                 return;
             }
@@ -145,7 +146,7 @@ class WidgetQueryHandler
                 $exists = $transaction?->attachments->contains('id', (int) $matches[1]);
 
                 if (!$exists) {
-                    $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'File not found' : 'Transaction not found']);
+                    $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'File not found' : TelegramCopy::TRANSACTION_NOT_FOUND]);
 
                     return;
                 }
@@ -154,7 +155,7 @@ class WidgetQueryHandler
                 $result = $this->support->sendAttachments($chatId, $transaction, (int) $matches[1]);
 
                 if ($result['failed'] > 0) {
-                    $this->client->sendMessage($chatId, "Couldn't send that file.");
+                    $this->client->sendMessage($chatId, "Couldn't send that file");
                 }
 
                 return;
@@ -166,7 +167,7 @@ class WidgetQueryHandler
                 $attachment = $transaction?->attachments->firstWhere('id', (int) $matches[1]);
 
                 if (!$attachment) {
-                    $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'File not found' : 'Transaction not found']);
+                    $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'File not found' : TelegramCopy::TRANSACTION_NOT_FOUND]);
 
                     return;
                 }
@@ -292,7 +293,7 @@ class WidgetQueryHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->answer($queryId, ['ok' => 0, 'e' => 'Transaction not found']);
+            $this->answer($queryId, ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND]);
 
             return;
         }
@@ -312,7 +313,7 @@ class WidgetQueryHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction || $transaction->attachments->isEmpty()) {
-            $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'No files' : 'Transaction not found']);
+            $this->answer($queryId, ['ok' => 0, 'e' => $transaction ? 'No files' : TelegramCopy::TRANSACTION_NOT_FOUND]);
 
             return;
         }
@@ -323,7 +324,7 @@ class WidgetQueryHandler
         $result = $this->support->sendAttachments($chatId, $transaction);
 
         if ($result['failed'] > 0) {
-            $this->client->sendMessage($chatId, "Couldn't send {$result['failed']} of {$count} files.");
+            $this->client->sendMessage($chatId, "Couldn't send {$result['failed']} of {$count} files");
         }
     }
 
@@ -335,7 +336,7 @@ class WidgetQueryHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->answer($queryId, ['ok' => 0, 'e' => 'Transaction not found']);
+            $this->answer($queryId, ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND]);
 
             return;
         }

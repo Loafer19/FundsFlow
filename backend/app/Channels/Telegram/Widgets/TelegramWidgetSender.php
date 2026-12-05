@@ -96,6 +96,8 @@ class TelegramWidgetSender
             return null;
         }
 
+        $this->recordWidgetSent($chatId, $kind);
+
         $id = $result['result']['message_id'] ?? null;
 
         return is_int($id) ? $id : null;
@@ -276,6 +278,8 @@ class TelegramWidgetSender
             return false;
         }
 
+        $this->recordWidgetSent($chatId, $kind, $user);
+
         $messageId = $result['result']['message_id'] ?? null;
 
         if ($identity && $upgradeMenu) {
@@ -289,6 +293,17 @@ class TelegramWidgetSender
         }
 
         return true;
+    }
+
+    /**
+     * A widget got through: lift the "widgets refused" flag and log one widget_sent event
+     * (kind only, no chat id or content), so /admin can tell "works" from "nobody tried".
+     */
+    private function recordWidgetSent(int|string $chatId, string $kind, ?User $user = null): void
+    {
+        WidgetAvailability::clear();
+
+        UserAnalytics::event($user ?? $this->support->resolveUser($chatId), 'widget_sent', ['kind' => $kind]);
     }
 
     /**

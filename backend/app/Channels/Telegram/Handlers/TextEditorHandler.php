@@ -4,6 +4,7 @@ namespace App\Channels\Telegram\Handlers;
 
 use App\Actions\Transactions\UpdateTransactionAction;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
 use App\Models\Transaction;
@@ -219,7 +220,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -268,7 +269,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -305,7 +306,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -336,7 +337,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -377,7 +378,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -424,7 +425,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -441,7 +442,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, 'draft', $nonce);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, 'This receipt draft expired');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::DRAFT_EXPIRED);
 
             return;
         }
@@ -470,7 +471,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, 'draft', $nonce);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, 'This receipt draft expired');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::DRAFT_EXPIRED);
 
             return;
         }
@@ -491,7 +492,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, 'draft', $nonce);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, 'This receipt draft expired');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::DRAFT_EXPIRED);
 
             return;
         }
@@ -516,7 +517,7 @@ class TextEditorHandler
         $target = $this->load($user, $chatId, $scope, $id);
 
         if ($target === null) {
-            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? 'This receipt draft expired' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -561,7 +562,7 @@ class TextEditorHandler
 
         if ($target === null) {
             $this->forgetPending($chatId);
-            $this->client->sendMessage($chatId, $scope === 'draft' ? 'This receipt draft expired. Send the photo again' : 'Transaction not found');
+            $this->client->sendMessage($chatId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -603,7 +604,7 @@ class TextEditorHandler
 
         if ($target === null) {
             $this->forgetPending($chatId);
-            $this->client->sendMessage($chatId, $scope === 'draft' ? 'This receipt draft expired. Send the photo again' : 'Transaction not found');
+            $this->client->sendMessage($chatId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -635,7 +636,7 @@ class TextEditorHandler
 
         if ($target === null) {
             $this->forgetPending($chatId);
-            $this->client->sendMessage($chatId, $scope === 'draft' ? 'This receipt draft expired. Send the photo again' : 'Transaction not found');
+            $this->client->sendMessage($chatId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }

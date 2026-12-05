@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Channels\Telegram\Widgets\WidgetAvailability;
 use App\Filament\Pages\Settings;
 use App\Support\AppSettings;
 use App\Support\TelegramAiQuota;
@@ -12,6 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema as DbSchema;
@@ -34,6 +36,7 @@ class SystemHealth extends StatsOverviewWidget
         $settings = app(AppSettings::class);
         $quota = app(TelegramAiQuota::class);
         $jobs = $this->jobs();
+        $widgets = $this->telegramWidgets();
         $limitSource = $settings->aiDefaultDailyLimit() !== null ? 'set in Settings' : 'from AI_RECEIPT_DAILY_LIMIT';
         $debugInProd = app()->isProduction() && config('app.debug');
 
@@ -76,6 +79,12 @@ class SystemHealth extends StatsOverviewWidget
                         })
                         ->badge()
                         ->color(filled(config('services.telegram.bot_token')) && filled(config('services.telegram.webhook_secret')) ? 'success' : 'danger'),
+                    TextEntry::make('telegram_widgets')
+                        ->label('Telegram widgets')
+                        ->state($widgets['state'])
+                        ->badge()
+                        ->color($widgets['color'])
+                        ->helperText($widgets['hint']),
                     TextEntry::make('queue')
                         ->label('Background jobs')
                         ->state($jobs['state'])
@@ -104,6 +113,41 @@ class SystemHealth extends StatsOverviewWidget
                         ->fontFamily('mono'),
                 ]),
         ]);
+    }
+
+    /**
+     * Whether Telegram takes HTML widgets from the bot right now: the "refused" flag the bot sets after
+     * INPUT_MEDIA_WIDGET_NOT_ALLOWED (it retries on its own once it expires) and the last
+     * widget_sent / widget_failed events.
+     *
+     * @return array{state: string, color: string, hint: string}
+     */
+    private function telegramWidgets(): array
+    {
+        try {
+            $events = DbSchema::hasTable('user_events')
+                ? DB::table('user_events')->whereIn('name', ['widget_sent', 'widget_failed'])->groupBy('name')->selectRaw('name, max(created_at) as last')->pluck('last', 'name')
+                : collect();
+        } catch (Throwable) {
+            $events = collect();
+        }
+
+        $sent = $events->get('widget_sent') ? Carbon::parse($events->get('widget_sent')) : null;
+        $failed = $events->get('widget_failed') ? Carbon::parse($events->get('widget_failed')) : null;
+
+        [$state, $color] = match (true) {
+            WidgetAvailability::blocked() => ['Refused, using text', 'danger'],
+            $failed !== null && ($sent === null || $failed->gt($sent)) => ['Last send refused', 'warning'],
+            $sent !== null => ['Working', 'success'],
+            default => ['No sends yet', 'gray'],
+        };
+
+        $hint = collect([
+            'Last sent ' . ($sent?->diffForHumans() ?? 'never'),
+            $failed ? 'last refused ' . $failed->diffForHumans() : null,
+        ])->filter()->implode(' · ');
+
+        return ['state' => $state, 'color' => $color, 'hint' => $hint];
     }
 
     /**

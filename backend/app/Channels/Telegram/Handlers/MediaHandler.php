@@ -11,6 +11,7 @@ use App\Actions\Transactions\CreateTransactionAction;
 use App\Actions\Transactions\StoreTransactionAttachmentAction;
 use App\Channels\Telegram\TelegramChatSession;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramEditor;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
@@ -56,7 +57,7 @@ class MediaHandler
         $user = $this->support->resolveUser($chatId);
 
         if (!$user) {
-            $this->client->sendMessage($chatId, "Your account isn't linked yet. Send /start to get started");
+            $this->client->sendMessage($chatId, TelegramCopy::NOT_LINKED);
 
             return;
         }
@@ -108,7 +109,7 @@ class MediaHandler
         $files = $buffer !== null ? array_values(array_filter($buffer['files'] ?? [], 'is_array')) : [];
 
         if ($files === []) {
-            $this->client->sendMessage($chatId, 'That album expired. Please send the photos again.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('album', 'Send the photos'));
 
             return;
         }
@@ -122,7 +123,7 @@ class MediaHandler
         $buffer = $this->pullAlbumBuffer($chatId, $groupId);
 
         if ($buffer === null) {
-            $this->client->sendMessage($chatId, 'That album expired. Please send the photos again.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('album', 'Send the photos'));
 
             return;
         }
@@ -130,7 +131,7 @@ class MediaHandler
         $files = array_values(array_filter($buffer['files'] ?? [], 'is_array'));
 
         if ($files === []) {
-            $this->client->sendMessage($chatId, 'That album expired. Please send the photos again.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('album', 'Send the photos'));
 
             return;
         }
@@ -150,7 +151,7 @@ class MediaHandler
         $buffer = $this->pullAlbumBuffer($chatId, $groupId);
 
         if ($buffer === null) {
-            $this->client->sendMessage($chatId, 'That album expired. Please send the photos again.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('album', 'Send the photos'));
 
             return;
         }
@@ -158,7 +159,7 @@ class MediaHandler
         $files = array_values(array_filter($buffer['files'] ?? [], 'is_array'));
 
         if ($files === []) {
-            $this->client->sendMessage($chatId, 'That album expired. Please send the photos again.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('album', 'Send the photos'));
 
             return;
         }
@@ -231,7 +232,7 @@ class MediaHandler
 
         if (!is_array($pending)) {
             Cache::forget($this->awaitTextKey($chatId));
-            $this->client->sendMessage($chatId, 'No pending receipt. Send a photo or PDF again.');
+            $this->client->sendMessage($chatId, TelegramCopy::NO_PENDING_RECEIPT);
 
             return;
         }
@@ -295,7 +296,7 @@ class MediaHandler
         $pending = Cache::get($this->pendingKey($chatId));
 
         if (!is_array($pending)) {
-            $this->client->sendMessage($chatId, 'No pending receipt. Send a photo or PDF again.');
+            $this->client->sendMessage($chatId, TelegramCopy::NO_PENDING_RECEIPT);
 
             return;
         }
@@ -331,7 +332,7 @@ class MediaHandler
         $draft = $this->getDraft($chatId);
 
         if (!is_array($draft) || (!($draft['awaiting_price'] ?? false) && !($draft['awaiting_edit_amount'] ?? false))) {
-            $this->client->sendMessage($chatId, 'No pending receipt draft. Send a photo again.');
+            $this->client->sendMessage($chatId, TelegramCopy::NO_PENDING_RECEIPT);
 
             return;
         }
@@ -536,7 +537,7 @@ class MediaHandler
 
             if (!$batch) {
                 $this->session->clearPending($identity, $chatId);
-                $this->client->sendMessage($chatId, 'That import preview is no longer available. Send the file again.');
+                $this->client->sendMessage($chatId, TelegramCopy::expired('import preview', 'Send the file'));
 
                 return true;
             }
@@ -566,14 +567,14 @@ class MediaHandler
         }
 
         if ($result === null) {
-            $this->client->sendMessage($chatId, 'The import was dropped. Send the files again to import them.');
+            $this->client->sendMessage($chatId, TelegramCopy::expired('import', 'Send the files'));
 
             return false;
         }
 
         if ($result['type'] === 'cancelled') {
-            $this->client->sendMessage($chatId, 'Import cancelled.');
-            $this->history->outcome($chatId, $user, 'Import cancelled.');
+            $this->client->sendMessage($chatId, 'Import cancelled');
+            $this->history->outcome($chatId, $user, 'Import cancelled');
 
             return true;
         }
@@ -802,7 +803,7 @@ class MediaHandler
 
         if ($images === [] || (string) config('services.xai.api_key') === '') {
             $this->client->sendMessage($chatId, $images === []
-                ? "Couldn't download the screenshots. Send them again (JPEG or PNG)."
+                ? "Couldn't download the screenshots. Send them again (JPEG or PNG)"
                 : "Screenshots can't be read right now. Export the statement as CSV or PDF from the bank app instead.");
 
             return;
@@ -1362,7 +1363,7 @@ class MediaHandler
 
             if ($fileSize > TransactionAttachmentRules::MAX_BYTES) {
                 if ($notify) {
-                    $this->client->sendMessage($chatId, 'Each attachment must be 8 MB or smaller.');
+                    $this->client->sendMessage($chatId, 'Each attachment must be 8 MB or smaller');
                 }
 
                 return null;
@@ -1838,7 +1839,7 @@ class MediaHandler
 
             return;
         }
-        $this->client->sendMessage($chatId, (string) ($result['message'] ?? 'Nothing to import.'));
+        $this->client->sendMessage($chatId, (string) ($result['message'] ?? 'Nothing to import'));
         $this->history->outcome($chatId, $user, "Import of {$what} not done: " . ($result['message'] ?? ''));
     }
 

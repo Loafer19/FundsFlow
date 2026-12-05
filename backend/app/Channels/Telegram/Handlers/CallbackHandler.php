@@ -6,6 +6,7 @@ use App\Actions\Transactions\DeleteTransactionAction;
 use App\Actions\Transactions\UpdateTransactionAction;
 use App\Channels\Telegram\RecurringReminders;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramEditor;
 use App\Channels\Telegram\TelegramHistory;
 use App\Channels\Telegram\TelegramSupport;
@@ -30,6 +31,7 @@ class CallbackHandler
         private readonly TelegramEditor $editor,
         private readonly RecurringReminders $reminders,
         private readonly TextEditorHandler $textEditor,
+        private readonly AuthHandler $authHandler,
     ) {}
 
     /**
@@ -59,7 +61,7 @@ class CallbackHandler
         $user = $this->support->resolveUser($chatId);
 
         if (!$user) {
-            $this->client->answerCallbackQuery($callbackId, "Account isn't linked.");
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::NOT_LINKED);
 
             return;
         }
@@ -277,6 +279,19 @@ class CallbackHandler
             return;
         }
 
+        if ($data === 'notify:open') {
+            $this->client->answerCallbackQuery($callbackId);
+            $this->menuHandler->sendNotifications($user, $chatId);
+
+            return;
+        }
+
+        if (preg_match('/^unlink:(yes|no)$/', $data, $matches)) {
+            $this->authHandler->handleUnlinkButton($chatId, is_int($messageId) ? $messageId : null, $callbackId, $matches[1] === 'yes');
+
+            return;
+        }
+
         if (preg_match('/^notify:(mute|unmute)$/', $data, $matches)) {
             $this->menuHandler->handleMuteButton($user, $chatId, $messageId, $callbackId, $matches[1] === 'mute');
 
@@ -290,7 +305,7 @@ class CallbackHandler
     {
         if ($nonce === '') {
             // Card sent before buttons carried a nonce.
-            $this->client->answerCallbackQuery($callbackId, 'This card expired. Send the receipt again.');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::expired('card', 'Send the receipt'));
 
             return;
         }
@@ -333,7 +348,7 @@ class CallbackHandler
     ): void {
         if ($nonce === '') {
             // Preview sent before buttons carried a nonce.
-            $this->client->answerCallbackQuery($callbackId, 'This preview expired. Ask again.');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::expired('preview', 'Ask'));
 
             return;
         }
@@ -384,7 +399,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -405,7 +420,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -419,7 +434,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -435,7 +450,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -451,7 +466,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -465,7 +480,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction || $transaction->attachments->isEmpty()) {
-            $this->client->answerCallbackQuery($callbackId, $transaction ? 'No files' : 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, $transaction ? 'No files' : TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -474,7 +489,7 @@ class CallbackHandler
         $result = $this->support->sendAttachments($chatId, $transaction);
 
         if ($result['failed'] > 0) {
-            $this->client->sendMessage($chatId, "Couldn't send {$result['failed']} of " . ($result['sent'] + $result['failed']) . ' files.');
+            $this->client->sendMessage($chatId, "Couldn't send {$result['failed']} of " . ($result['sent'] + $result['failed']) . ' files');
         }
     }
 
@@ -483,7 +498,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -497,7 +512,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -525,7 +540,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -549,7 +564,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -601,7 +616,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }
@@ -674,7 +689,7 @@ class CallbackHandler
         $transaction = $this->support->findOwnTransaction($user, $transactionId);
 
         if (!$transaction) {
-            $this->client->answerCallbackQuery($callbackId, 'Transaction not found');
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
 
             return;
         }

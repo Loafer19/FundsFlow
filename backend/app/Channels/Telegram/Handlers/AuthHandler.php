@@ -4,8 +4,10 @@ namespace App\Channels\Telegram\Handlers;
 
 use App\Actions\Identities\GenerateTelegramLinkCodeAction;
 use App\Channels\Telegram\TelegramClient;
+use App\Channels\Telegram\TelegramCopy;
 use App\Channels\Telegram\TelegramSupport;
 use App\Channels\Telegram\Widgets\TelegramWidgetSync;
+use App\Models\Identity;
 use App\Models\User;
 use App\Support\AppSettings;
 use App\Support\TelegramCode;
@@ -14,6 +16,8 @@ use App\Support\UserAnalytics;
 
 class AuthHandler
 {
+    private const UNLINK_REFUSED = "Can't unlink: Telegram is your only way to sign in. Set a password in FundsFlow → Settings, or link Google or GitHub first";
+
     public function __construct(
         private readonly TelegramClient $client,
         private readonly TelegramSupport $support,
@@ -157,6 +161,10 @@ class AuthHandler
         );
     }
 
+    /**
+     * /unlink asks first, and is refused when Telegram is the account's last way to sign in
+     * (same rule as Unlink in the web Settings → Accounts).
+     */
     public function handleUnlink(int|string $chatId): void
     {
         $identity = $this->support->resolveIdentity($chatId);
@@ -167,17 +175,58 @@ class AuthHandler
             return;
         }
 
-        $identity->delete();
+        if (!$this->canUnlink($identity)) {
+            $this->client->sendMessage($chatId, self::UNLINK_REFUSED);
 
-        $this->client->sendMessage(
-            $chatId,
-            '🔓 Unlinked. Your FundsFlow account remains on the website, but this chat is no longer connected',
-        );
+            return;
+        }
+
+        $this->client->sendMessage($chatId, 'Unlink Telegram from your FundsFlow account? You can link it again from Settings → Accounts', [
+            'inline_keyboard' => [[
+                ['text' => '✅ Confirm', 'callback_data' => 'unlink:yes'],
+                ['text' => '↩️ Cancel', 'callback_data' => 'unlink:no'],
+            ]],
+        ]);
+    }
+
+    public function handleUnlinkButton(int|string $chatId, ?int $messageId, string $callbackId, bool $confirmed): void
+    {
+        $identity = $this->support->resolveIdentity($chatId);
+
+        if (!$identity) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::NOT_LINKED);
+
+            return;
+        }
+
+        if (!$confirmed) {
+            $this->client->answerCallbackQuery($callbackId, 'Cancelled');
+            $this->closeUnlinkPrompt($chatId, $messageId, '↩️ Cancelled, still linked');
+
+            return;
+        }
+
+        if (!$this->canUnlink($identity)) {
+            $this->client->answerCallbackQuery($callbackId, 'Not unlinked');
+            $this->closeUnlinkPrompt($chatId, $messageId, self::UNLINK_REFUSED);
+
+            return;
+        }
+
+        $identity->delete();
+        $this->client->answerCallbackQuery($callbackId, 'Telegram unlinked!');
+        $this->closeUnlinkPrompt($chatId, $messageId, '🔓 Unlinked. Your FundsFlow account remains on the website, but this chat is no longer connected');
     }
 
     public function handleMute(int|string $chatId, bool $muted): void
     {
         $identity = $this->support->resolveIdentity($chatId);
+
+        if (!$identity) {
+            $this->client->sendMessage($chatId, TelegramCopy::NOT_LINKED);
+
+            return;
+        }
 
         $identity->update(['meta' => [...($identity->meta ?? []), 'muted' => $muted]]);
 
@@ -185,8 +234,22 @@ class AuthHandler
             $this->widgetSync->refreshNotifications($identity->user);
         }
 
-        $this->client->sendMessage($chatId, $muted
-            ? '🔕 Notifications muted. Use /unmute to turn budget alerts, weekly digest, recurring auto-add, and bank sync notifications back on'
-            : '🔔 Notifications unmuted — budget alerts, weekly digest, recurring auto-add, and bank sync notifications are on');
+        $this->client->sendMessage(
+            $chatId,
+            $muted ? '🔕 Notifications muted' : '🔔 Notifications on',
+            ['inline_keyboard' => [[['text' => '⚙️ Notifications', 'callback_data' => 'notify:open']]]],
+        );
+    }
+
+    private function canUnlink(Identity $identity): bool
+    {
+        return $identity->user !== null && $identity->user->loginMethodsWithout('telegram') >= 1;
+    }
+
+    private function closeUnlinkPrompt(int|string $chatId, ?int $messageId, string $text): void
+    {
+        $messageId
+            ? $this->client->editMessageText($chatId, $messageId, $text)
+            : $this->client->sendMessage($chatId, $text);
     }
 }

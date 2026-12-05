@@ -107,11 +107,11 @@ class TelegramBot
         }
 
         if ($callback && isset($callback['id'])) {
-            $this->client->answerCallbackQuery((string) $callback['id'], 'Account blocked');
+            $this->client->answerCallbackQuery((string) $callback['id'], TelegramCopy::ACCOUNT_BLOCKED);
         } elseif ($widgetQuery && isset($widgetQuery['id'])) {
-            $this->client->answerWidgetQuery((string) $widgetQuery['id'], '{"ok":0,"e":"Account blocked"}');
+            $this->client->answerWidgetQuery((string) $widgetQuery['id'], '{"ok":0,"e":"' . TelegramCopy::ACCOUNT_BLOCKED . '"}');
         } else {
-            $this->client->sendMessage($chatId, 'Account blocked.');
+            $this->client->sendMessage($chatId, TelegramCopy::ACCOUNT_BLOCKED);
         }
 
         return true;

@@ -160,6 +160,33 @@ class TelegramSupport
             . 'Limit alerts come at 80% and 100%, payment reminders the evening before; /notifications has the switches</blockquote>';
     }
 
+    /**
+     * Up to $limit listed commands closest to what was typed (prefix or small edit distance first),
+     * plus a few old names that moved (/summary → /month). Without a good match the most used ones.
+     *
+     * @return list<string> command names without the slash
+     */
+    public function suggestCommands(string $typed, int $limit = 4): array
+    {
+        $typed = strtolower(ltrim(explode('@', $typed)[0], '/'));
+        $moved = ['summary' => 'month', 'report' => 'month', 'balance' => 'month', 'list' => 'recent', 'transactions' => 'recent', 'settings' => 'notifications', 'login' => 'website', 'budget' => 'budgets', 'tag' => 'tags'];
+        $names = array_column(self::BOT_COMMANDS, 'command');
+
+        $scores = [];
+
+        foreach ($names as $position => $name) {
+            $distance = levenshtein($typed, $name);
+            $related = $typed !== '' && (str_starts_with($name, $typed) || str_starts_with($typed, $name));
+            $scores[$name] = ($moved[$typed] ?? null) === $name ? -2 : ($related ? -1 : ($distance <= 3 ? $distance : 99)) + $position / 100;
+        }
+
+        asort($scores);
+
+        $best = array_keys(array_filter($scores, fn (float $score): bool => $score < 99));
+
+        return array_slice($best ?: array_slice($names, 0, 3), 0, $limit);
+    }
+
     public function sendHelp(int|string $chatId): void
     {
         $this->client->sendMessage($chatId, $this->helpText(), $this->menuKeyboard(), self::PARSE_HTML);
@@ -169,7 +196,7 @@ class TelegramSupport
     {
         $this->client->sendMessage(
             $chatId,
-            'Open the Web UI from the menu button next to the message field.',
+            'Open the Web UI from the menu button next to the message field',
             $this->menuKeyboard(),
         );
     }
