@@ -48,6 +48,24 @@ class UserInfolist
                                 default => $state ?: '—',
                             }),
                         TextEntry::make('signup_source')->label('Signup source')->placeholder('—')->limit(40),
+                        TextEntry::make('attribution')
+                            ->label('Came from')
+                            ->state(function (User $record): string {
+                                $a = $record->attribution;
+
+                                if (!$a) {
+                                    return 'Direct or unknown';
+                                }
+
+                                return collect([
+                                    collect([$a->utm_source, $a->utm_medium])->filter()->implode(' / ') ?: null,
+                                    $a->utm_campaign ? 'campaign ' . $a->utm_campaign . ($a->utm_content ? ' · ' . $a->utm_content : '') : null,
+                                    $a->referrer_host ? 'from ' . $a->referrer_host : null,
+                                    'via ' . $a->channel,
+                                    'on ' . $a->created_at->format('d.m.Y'),
+                                ])->filter()->implode(' · ');
+                            })
+                            ->columnSpanFull(),
                         TextEntry::make('created_at')->label('Joined')->dateTime(),
                         TextEntry::make('first_transaction_at')->label('First transaction')->dateTime()->placeholder('—'),
                         TextEntry::make('onboarding_step')->label('Onboarding')->placeholder('—'),

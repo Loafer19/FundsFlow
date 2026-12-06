@@ -200,13 +200,14 @@ import PasswordInput from '../components/auth/PasswordInput.vue'
 import ModalHeader from '../components/ModalHeader.vue'
 import { useAuthStore } from './../services/auth.js'
 import { useDialogOpen } from '../services/dialogOpen.js'
+import { withCampaign } from './../services/campaign.js'
 import { withSignupSource } from './../services/signupSource.js'
 import { formatTelegramCode, normalizeTelegramCode, TELEGRAM_CODE_LENGTH } from './../services/telegramCode.js'
 import { takeStashedInitData } from './../services/telegramWebApp.js'
 import toasts from './../services/toasts.js'
 
-const googleAuthUrl = withSignupSource(import.meta.env.VITE_API_URL + '/auth/google')
-const githubAuthUrl = withSignupSource(import.meta.env.VITE_API_URL + '/auth/github')
+const googleAuthUrl = withCampaign(withSignupSource(import.meta.env.VITE_API_URL + '/auth/google'))
+const githubAuthUrl = withCampaign(withSignupSource(import.meta.env.VITE_API_URL + '/auth/github'))
 const telegramBotUrl = `https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME}`
 
 const tabs = [

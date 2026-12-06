@@ -181,6 +181,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     /**
      * @return HasMany<Identity, $this>
      */
+    /**
+     * Where the account came from (landing campaign), stored once at sign-up.
+     *
+     * @return HasOne<UserAttribution, $this>
+     */
+    public function attribution(): HasOne
+    {
+        return $this->hasOne(UserAttribution::class);
+    }
+
     public function identities(): HasMany
     {
         return $this->hasMany(Identity::class);

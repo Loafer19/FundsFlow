@@ -75,3 +75,8 @@ create or link your account.
 
 Anonymous visit stats for the public landing and documentation pages come from our own self-hosted Umami:
 cookieless, no IP addresses stored, and Do Not Track respected. This does not run inside the signed-in app.
+
+When you open the landing from a link with campaign tags (`utm_*`), the page tells our own server which campaign it was,
+the site you came from, and a random id kept in your browser. The IP address isn't stored. If you then create an account
+(Telegram bot, email, Google or GitHub), the new account remembers that campaign, so we can see which links bring people
+in. Nothing is sent if your browser has Do Not Track or Global Privacy Control on. Visits are deleted after 180 days.

@@ -2,6 +2,7 @@
 
 namespace App\Channels\Telegram\Handlers;
 
+use App\Actions\Campaigns\AttributeUserAction;
 use App\Actions\Identities\GenerateTelegramLinkCodeAction;
 use App\Channels\Telegram\TelegramClient;
 use App\Channels\Telegram\TelegramCopy;
@@ -10,6 +11,7 @@ use App\Channels\Telegram\Widgets\TelegramWidgetSync;
 use App\Models\Identity;
 use App\Models\User;
 use App\Support\AppSettings;
+use App\Support\CampaignToken;
 use App\Support\TelegramCode;
 use App\Support\UserActivity;
 use App\Support\UserAnalytics;
@@ -32,6 +34,14 @@ class AuthHandler
         $chatId = $message['chat']['id'];
         $payload = trim(substr(trim($message['text']), strlen('/start')));
 
+        // "c_<token>" comes from the landing (campaign attribution), not from a link code: it only
+        // matters for a brand-new account, and everything else behaves as a plain /start.
+        $campaign = CampaignToken::fromStartPayload($payload);
+
+        if ($campaign !== null) {
+            $payload = '';
+        }
+
         if ($this->support->resolveUser($chatId)) {
             $this->support->sendWelcome($chatId, "👋 You're all set, this chat is linked to your FundsFlow account");
 
@@ -49,7 +59,7 @@ class AuthHandler
             return;
         }
 
-        $this->registerNewAccount($chatId, $meta, $payload !== '' ? $payload : null);
+        $this->registerNewAccount($chatId, $meta, $payload !== '' ? $payload : null, $campaign);
     }
 
     /**
@@ -90,7 +100,7 @@ class AuthHandler
     /**
      * @param array<string, mixed> $meta
      */
-    public function registerNewAccount(int|string $chatId, array $meta, ?string $source = null): void
+    public function registerNewAccount(int|string $chatId, array $meta, ?string $source = null, ?string $campaign = null): void
     {
         $email = "telegram-{$chatId}@fundsflow.invalid";
         $previous = User::where('email', $email)->first();
@@ -134,7 +144,8 @@ class AuthHandler
             'meta' => $meta,
         ]);
 
-        UserAnalytics::signedUp($user, 'telegram', $source);
+        $attribution = app(AttributeUserAction::class)->execute($user, $campaign, 'telegram');
+        UserAnalytics::signedUp($user, 'telegram', $source ?? $attribution?->sourceLabel());
         UserActivity::touch($user);
 
         $this->support->sendWelcome($chatId, '👋 Welcome to FundsFlow, your account is ready', newAccount: true);

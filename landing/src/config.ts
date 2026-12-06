@@ -24,6 +24,11 @@ export const DOCS_URL: string = env.PUBLIC_DOCS_URL || '/docs/'
 export const TELEGRAM_BOT_USERNAME: string = env.PUBLIC_TELEGRAM_BOT_USERNAME || 'funds_flow_bot'
 export const TELEGRAM_BOT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}`
 
+// Campaign attribution beacon (src/scripts/campaign.ts): POST <API>/public/visits. The Docker build passes
+// VITE_API_URL (the app's API, e.g. https://api.example/api) as PUBLIC_API_URL; the landing CSP allows its origin.
+export const API_URL: string = (env.PUBLIC_API_URL || '/api').replace(/\/+$/, '')
+export const VISITS_URL = `${API_URL}/public/visits`
+
 export const GITHUB_URL = 'https://github.com/Loafer19/FundsFlow'
 export const MCP_ENDPOINT = 'https://mcp.fundsflow.fun/mcp'
 export const FEEDBACK_URL = 'https://t.me/Loafer19'

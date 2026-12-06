@@ -37,6 +37,8 @@ export default defineConfig({
                         'data-do-not-track': 'true',
                     },
                 },
+                // Adds the landing's campaign token to bot/app links (localStorage only, no network calls).
+                { tag: 'script', attrs: { src: '/docs/campaign-links.js', defer: true } },
             ],
             customCss: ['./src/styles/brand.css'],
             sidebar: [

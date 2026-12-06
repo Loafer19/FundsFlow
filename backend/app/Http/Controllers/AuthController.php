@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Actions\Auth\AuthenticateTelegramWebAppAction;
 use App\Actions\Auth\LinkTelegramWebAppAction;
+use App\Actions\Campaigns\AttributeUserAction;
 use App\Models\Identity;
 use App\Models\User;
 use App\Support\AppSettings;
+use App\Support\CampaignToken;
 use App\Support\TelegramCode;
 use App\Support\UserAnalytics;
 use Exception;
@@ -53,15 +55,19 @@ class AuthController extends Controller
             'email' => 'required|string|max:255|email:dns,rfc|unique:users',
             'password' => 'required|string|min:8',
             'source' => 'sometimes|nullable|string|max:255',
+            // Campaign token the landing left in localStorage (optional, ignored when unknown).
+            'campaign' => 'sometimes|nullable|string|max:64',
         ]);
 
         $source = $data['source'] ?? null;
-        unset($data['source']);
+        $campaign = $data['campaign'] ?? null;
+        unset($data['source'], $data['campaign']);
 
         $user = new User($data);
         $user->password_set_at = now();
         $user->save();
-        UserAnalytics::signedUp($user, 'email', is_string($source) ? $source : null);
+        $attribution = app(AttributeUserAction::class)->execute($user, is_string($campaign) ? $campaign : null, 'email');
+        UserAnalytics::signedUp($user, 'email', (is_string($source) ? $source : null) ?? $attribution?->sourceLabel());
 
         return response()->json([
             'user' => $user->load('identities'),
@@ -192,23 +198,23 @@ class AuthController extends Controller
     {
         abort_unless(in_array($provider, User::AUTH_PROVIDERS, true), 404);
 
-        $source = UserAnalytics::sanitizeSource($request->query('source'));
+        $response = Socialite::driver($provider)->stateless()->redirect();
 
-        if ($source) {
-            cookie()->queue(cookie(
-                'ff_signup_source',
-                $source,
-                20,
-                '/',
-                null,
-                $request->isSecure(),
-                true,
-                false,
-                'lax',
-            ));
+        // The stateless flow keeps no session, so first-touch values ride in short-lived cookies on this
+        // API host until the callback. Set on the response itself: the API middleware stack has no
+        // queued-cookie middleware, so cookie()->queue() would never reach the browser.
+        $source = UserAnalytics::sanitizeSource($request->query('source'));
+        // Campaign token from the landing (?c=), see App\Actions\Campaigns\AttributeUserAction.
+        $campaign = $request->query('c');
+
+        foreach (array_filter([
+            'ff_signup_source' => $source,
+            'ff_campaign' => is_string($campaign) && CampaignToken::isValid($campaign) ? $campaign : null,
+        ]) as $name => $value) {
+            $response->withCookie(cookie($name, $value, 20, '/', null, $request->isSecure(), true, false, 'lax'));
         }
 
-        return Socialite::driver($provider)->stateless()->redirect();
+        return $response;
     }
 
     public function handleProviderCallback(Request $request, string $provider): RedirectResponse|JsonResponse
@@ -253,7 +259,9 @@ class AuthController extends Controller
                         'email' => $email,
                         'password' => str()->random(32),
                     ]);
-                    UserAnalytics::signedUp($user, $provider, $request->cookie('ff_signup_source'));
+                    $campaign = $request->cookie('ff_campaign');
+                    $attribution = app(AttributeUserAction::class)->execute($user, is_string($campaign) ? $campaign : null, $provider);
+                    UserAnalytics::signedUp($user, $provider, $request->cookie('ff_signup_source') ?? $attribution?->sourceLabel());
                 }
 
                 $user->identities()->create([

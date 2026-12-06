@@ -8,6 +8,7 @@ use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\DashboardCardController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\LandingVisitController;
 use App\Http\Controllers\MonobankController;
 use App\Http\Controllers\MonobankWebhookController;
 use App\Http\Controllers\RecurringTransactionController;
@@ -44,6 +45,10 @@ Route::prefix('auth')->group(function () {
         Route::get('/{provider}/callback', [AuthController::class, 'handleProviderCallback']);
     });
 });
+
+// Landing visit beacon (campaign attribution). Public, no auth, 30 per minute per IP; no IP is stored.
+Route::post('/public/visits', [LandingVisitController::class, 'store'])
+    ->middleware('throttle:30,1,landing-visit:');
 
 Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handle'])
     ->middleware('throttle:60,1,tg-webhook:');

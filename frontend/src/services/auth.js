@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import api from './api.js'
 import { clearUserCache } from './cache.js'
+import { campaignToken } from './campaign.js'
 import { apiErrorMessage } from './formatters.js'
 import { applyUserPreferences } from './settings.js'
 import { signupSource } from './signupSource.js'
@@ -45,7 +46,7 @@ export const useAuthStore = defineStore('auth', {
             this.lastError = ''
 
             try {
-                const response = await api.post('/auth/register', { ...credentials, source: signupSource() })
+                const response = await api.post('/auth/register', { ...credentials, source: signupSource(), campaign: campaignToken() })
 
                 this.user = response.data.user
                 this.setToken(response.data.token)

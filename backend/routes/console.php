@@ -8,6 +8,7 @@ use App\Console\Commands\RefreshMonobankJarsCommand;
 use App\Console\Commands\SendRecurringRemindersCommand;
 use App\Console\Commands\SendWeeklyDigestCommand;
 use App\Console\Commands\TelegramPinnedMonthCommand;
+use App\Models\LandingVisit;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command(CheckBudgetThresholdsCommand::class)->hourly()->withoutOverlapping();
@@ -26,3 +27,6 @@ Schedule::command(PruneAgentUploadsCommand::class)->hourly();
 // Queue worker heartbeat (only when a worker is expected, see config/queue_monitor.php).
 Schedule::command(QueueHeartbeatCommand::class)->everyMinute()->when(fn (): bool => (bool) config('queue_monitor.enabled'));
 Schedule::command(QueueHeartbeatCommand::class, ['--check'])->everyFiveMinutes()->when(fn (): bool => (bool) config('queue_monitor.enabled'));
+
+// Landing visits older than 180 days are dropped (user_attributions keeps its own copy of the UTM fields).
+Schedule::call(fn () => LandingVisit::query()->where('created_at', '<', now()->subDays(180))->delete())->name('prune-landing-visits')->daily();
