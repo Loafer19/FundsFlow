@@ -10,7 +10,8 @@ try {
     const fromUrl = new URLSearchParams(window.location.search).get('c')
     if (fromUrl && TOKEN.test(fromUrl)) {
         const stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')
-        if (!stored || stored.token !== fromUrl) localStorage.setItem(STORE_KEY, JSON.stringify({ token: fromUrl, at: Date.now() }))
+        if (!stored || stored.token !== fromUrl)
+            localStorage.setItem(STORE_KEY, JSON.stringify({ token: fromUrl, at: Date.now() }))
     }
 } catch {
     // Storage blocked: no attribution.

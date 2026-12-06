@@ -46,7 +46,11 @@ export const useAuthStore = defineStore('auth', {
             this.lastError = ''
 
             try {
-                const response = await api.post('/auth/register', { ...credentials, source: signupSource(), campaign: campaignToken() })
+                const response = await api.post('/auth/register', {
+                    ...credentials,
+                    source: signupSource(),
+                    campaign: campaignToken(),
+                })
 
                 this.user = response.data.user
                 this.setToken(response.data.token)
