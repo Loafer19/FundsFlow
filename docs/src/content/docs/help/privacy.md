@@ -70,3 +70,8 @@ create or link your account.
 - **Telegram**: `/mute` stops proactive messages; `/unlink` disconnects the chat.
 - **MCP**: revoke your personal token in **Settings → Connections → MCP**.
 - **Account deletion**: **Settings → Account → Danger zone → Delete account** permanently removes your account and all its data. See [How do I delete my account?](/docs/help/faq/#how-do-i-delete-my-account)
+
+## Public pages
+
+Anonymous visit stats for the public landing and documentation pages come from our own self-hosted Umami:
+cookieless, no IP addresses stored, and Do Not Track respected. This does not run inside the signed-in app.

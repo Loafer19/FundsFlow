@@ -43,16 +43,18 @@
 
 # Docs CSP: Starlight's inline scripts are allowed by hash; Pagefind search runs WebAssembly ('wasm-unsafe-eval').
 # style-src keeps 'unsafe-inline' because the code blocks use ~1.5k style="" attributes.
+# stats.talelog.fun is the self-hosted Umami script + /api/send for public-page visit stats (not used in the signed-in app).
 (docs_headers) {
 	import common_headers
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {$DOCS_SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://stats.talelog.fun {$DOCS_SCRIPT_HASHES}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://stats.talelog.fun; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests"
 }
 
-# Landing CSP: static HTML with external CSS and no inline styles; the only script is the JSON-LD data block,
-# which CSP doesn't apply to (LANDING_SCRIPT_HASHES is empty unless the logged-in redirect is built in).
+# Landing CSP: static HTML with external CSS and no inline styles; JSON-LD is a data block (CSP does not apply).
+# LANDING_SCRIPT_HASHES is empty unless the logged-in redirect is built in.
+# stats.talelog.fun is the self-hosted Umami script + /api/send for public-page visit stats (not used in the signed-in app).
 (landing_headers) {
 	import common_headers
-	header Content-Security-Policy "default-src 'self'; script-src 'self' {$LANDING_SCRIPT_HASHES}; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' https://stats.talelog.fun {$LANDING_SCRIPT_HASHES}; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://stats.talelog.fun; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; upgrade-insecure-requests"
 }
 
 # .br/.gz and .etag sidecars are written at build time (docker/precompress.mjs);

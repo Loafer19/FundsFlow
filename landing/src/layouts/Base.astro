@@ -89,6 +89,13 @@ const appRedirect = new URL(APP_URL, SITE_URL).href
         <meta name="twitter:image:alt" content="FundsFlow — personal finance with an AI assistant, a Telegram bot, and an MCP server" />
 
         <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+        <!-- Public-page visit stats only (not used in the signed-in app). Cookieless, DNT respected. -->
+        <script
+            is:inline
+            defer
+            src="https://stats.talelog.fun/script.js"
+            data-website-id="6409772f-f65e-489f-9b31-536b5cfc32d6"
+            data-do-not-track="true"></script>
     </head>
     <body class="bg-base-100 text-base-content antialiased">
         <a

@@ -27,6 +27,16 @@ export default defineConfig({
                 { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
                 { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
                 { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://fundsflow.fun/landing/og-share.png' } },
+                // Public-page visit stats only (not used in the signed-in app). Cookieless, DNT respected.
+                {
+                    tag: 'script',
+                    attrs: {
+                        defer: true,
+                        src: 'https://stats.talelog.fun/script.js',
+                        'data-website-id': '6409772f-f65e-489f-9b31-536b5cfc32d6',
+                        'data-do-not-track': 'true',
+                    },
+                },
             ],
             customCss: ['./src/styles/brand.css'],
             sidebar: [
