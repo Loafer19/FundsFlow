@@ -5,7 +5,7 @@ namespace App\Actions\Agent\Documents;
 use App\Actions\Agent\AgentTypeFields;
 use App\Models\User;
 use App\Support\ImageConverter;
-use App\Support\PeriodRange;
+use App\Support\ReceiptDate;
 use DateTimeInterface;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -96,12 +96,12 @@ You read the text of a document a user sent to a personal finance app and pull o
 FundsFlow convention: expenses are negative amounts, income is positive.
 Reply with ONLY a JSON object (no markdown):
 {"kind": "receipt"|"statement"|"none", "needs_price": boolean,
- "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "note": string|null, "suggested_tag_titles": string[], "type_id": integer|null, "data": object}]}
+ "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "at_has_year": boolean, "note": string|null, "suggested_tag_titles": string[], "type_id": integer|null, "data": object}]}
 - receipt: one purchase, invoice or bill. Return exactly ONE transaction: the final total paid (negative), not the line items.
 - statement: a bank / card statement or a list of many operations. Return every operation (at most {$rows}), each with its own date and signed amount. Skip balances, opening/closing totals and subtotals. Leave type_id: null and data: {} for statements.
 - none: no money transactions in the text (transactions: []).
 - needs_price: true only for a receipt whose total is missing or unreadable (then transactions: [] ). Never invent amounts.
-- note: short merchant / description, max ~80 chars. at: the operation date, null if unknown.
+- note: short merchant / description, max ~80 chars. at: the operation date, null if unknown. If the date has no year, use the nearest date that is not in the future relative to today (given in the user message). at_has_year is true only when the year is explicitly written.
 - suggested_tag_titles: 0-2 names, preferably from the user's tags: {$tags}
 - For kind "receipt": if the receipt clearly matches one of the user's transaction types listed in the user message, set type_id to its id and data to an object mapping its field keys to extracted values (omit missing/computed fields; for select use one of the listed options). Otherwise type_id: null, data: {}.
 PROMPT;
@@ -125,7 +125,7 @@ PROMPT;
             if (!is_array($item) || !is_numeric($item['amount'] ?? null) || (float) $item['amount'] == 0.0) {
                 continue;
             }
-            $at = PeriodRange::isStorableDate($item['at'] ?? null) ? $item['at'] : null;
+            $at = ReceiptDate::normalize($item['at'] ?? null, $today, $item['at_has_year'] ?? null);
             $note = is_string($item['note'] ?? null) ? trim(mb_substr($item['note'], 0, 255)) : null;
             $titles = array_values(array_filter(
                 array_map(static fn ($t) => is_string($t) ? trim(mb_substr($t, 0, 60)) : '', is_array($item['suggested_tag_titles'] ?? null) ? $item['suggested_tag_titles'] : []),
@@ -227,12 +227,12 @@ PROMPT;
         $system = <<<PROMPT
 You read screenshots of a banking or payments app that show a list of money transactions (operations history).
 There are {$count} image(s), in the order given. Reply with ONLY a JSON object (no markdown):
-{"images": [{"transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "note": string|null, "suggested_tag_titles": string[]}]}]}
+{"images": [{"transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "at_has_year": boolean, "note": string|null, "suggested_tag_titles": string[]}]}]}
 - One entry in "images" per image, same order. List every operation visible in that image, top to bottom, even when
   it also appears on another image (the screenshots may overlap; code removes the repeats).
 - amount: expenses negative, income / refunds / incoming transfers positive. Ignore balances and daily totals.
 - at: dates are often group headers ("Today", "Yesterday", "24 October"): resolve them; today is {$today}. A date
-  without a year is in the past 12 months. null if no date is visible for the row.
+  without a year is the nearest date that is not in the future relative to today. at_has_year is true only when the year is explicitly written. null if no date is visible for the row.
 - note: merchant or description as shown, max ~80 chars.
 - suggested_tag_titles: 0-2 names, preferably from the user's tags: {$tags}
 - If an image is a single receipt, return its total as one transaction. If it has no transactions, return [] for it.
@@ -274,7 +274,7 @@ PROMPT;
                 $note = is_string($item['note'] ?? null) ? trim(mb_substr($item['note'], 0, 255)) : null;
                 $rows[] = [
                     'amount' => round((float) $item['amount'], 2),
-                    'at' => PeriodRange::isStorableDate($item['at'] ?? null) ? $item['at'] : null,
+                    'at' => ReceiptDate::normalize($item['at'] ?? null, $today, $item['at_has_year'] ?? null),
                     'note' => $note !== '' ? $note : null,
                     'suggested_tag_titles' => array_slice(array_values(array_filter(
                         array_map(static fn ($t) => is_string($t) ? trim(mb_substr($t, 0, 60)) : '', is_array($item['suggested_tag_titles'] ?? null) ? $item['suggested_tag_titles'] : []),
@@ -313,14 +313,14 @@ You read what a user sent to a personal finance app in ONE message: {$photoCount
 Photos may be receipts, invoices or screenshots of a banking app's operations list. Documents are given as text.
 FundsFlow convention: expenses are negative amounts, income / refunds / incoming transfers are positive.
 Reply with ONLY a JSON object (no markdown):
-{"kind": "receipt"|"list"|"none", "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "note": string|null, "suggested_tag_titles": string[], "type_id": integer|null, "data": object}]}
+{"kind": "receipt"|"list"|"none", "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "at_has_year": boolean, "note": string|null, "suggested_tag_titles": string[], "type_id": integer|null, "data": object}]}
 - receipt: everything shows ONE purchase or bill (e.g. a photo of a receipt and the invoice PDF of the same order, or
   several photos of one long receipt). Return exactly ONE transaction: the final total paid, not the line items.
 - list: several operations (a statement, screenshots of an operations list, several different receipts). Return every
   operation at most once (at most {$rows}): when the same operation appears in a photo and in a document, or on two
   overlapping screenshots, list it once. A separate receipt is one operation with its total. Leave type_id: null and data: {} for lists.
 - none: no money transactions anywhere (transactions: []).
-- at: resolve "Today" / "Yesterday" / "24 October"; today is {$today}. A date without a year is in the past 12 months.
+- at: resolve "Today" / "Yesterday" / "24 October"; today is {$today}. A date without a year is the nearest date that is not in the future relative to today. at_has_year is true only when the year is explicitly written.
   null if no date is visible for that operation. Ignore balances, daily totals and subtotals. Never invent amounts.
 - note: short merchant / description, max ~80 chars.
 - suggested_tag_titles: 0-2 names, preferably from the user's tags: {$tags}
@@ -375,7 +375,7 @@ PROMPT;
                 : ['type_id' => null, 'data' => []];
             $items[] = [
                 'amount' => round((float) $item['amount'], 2),
-                'at' => PeriodRange::isStorableDate($item['at'] ?? null) ? $item['at'] : null,
+                'at' => ReceiptDate::normalize($item['at'] ?? null, $today, $item['at_has_year'] ?? null),
                 'note' => $note !== '' ? $note : null,
                 'suggested_tag_titles' => array_slice(array_values(array_filter(
                     array_map(static fn ($t) => is_string($t) ? trim(mb_substr($t, 0, 60)) : '', is_array($item['suggested_tag_titles'] ?? null) ? $item['suggested_tag_titles'] : []),

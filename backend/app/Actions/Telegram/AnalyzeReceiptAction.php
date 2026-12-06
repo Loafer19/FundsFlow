@@ -5,7 +5,7 @@ namespace App\Actions\Telegram;
 use App\Actions\Agent\AgentTypeFields;
 use App\Models\User;
 use App\Support\ImageConverter;
-use App\Support\PeriodRange;
+use App\Support\ReceiptDate;
 use App\Support\TelegramAiQuota;
 use App\Support\TransactionAttachmentRules;
 use Illuminate\Support\Facades\Http;
@@ -67,6 +67,7 @@ Reply with ONLY a JSON object (no markdown) matching this schema:
 {
   "amount": number|null,
   "at": "YYYY-MM-DD"|null,
+  "at_has_year": boolean,
   "note": string|null,
   "suggested_tag_titles": string[],
   "category": string|null,
@@ -75,11 +76,12 @@ Reply with ONLY a JSON object (no markdown) matching this schema:
   "needs_price": boolean,
   "confidence": number|null,
   "is_transaction_list": boolean,
-  "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "note": string|null, "suggested_tag_titles": string[]}]
+  "transactions": [{"amount": number, "at": "YYYY-MM-DD"|null, "at_has_year": boolean, "note": string|null, "suggested_tag_titles": string[]}]
 }
 Rules:
 - amount: total paid as a signed number. Prefer expense (negative) for purchases. Use null if the total is missing, ambiguous, or a food/menu photo without a clear price.
-- at: receipt date if clearly visible, else null (caller uses today).
+- at: receipt date if clearly visible, else null (caller uses today). If the date has no year, use the nearest date that is not in the future relative to today (given in the user message). Example: today 2026-12-05 and "05 Nov" → 2026-11-05, not 2025-11-05 and not a future date.
+- at_has_year: true only when the year is explicitly written on the receipt or in the caption; false when the date has no year or at is null.
 - note: short merchant/place or description, max ~80 chars, no currency symbols required.
 - suggested_tag_titles: 0–3 tag titles copied exactly from the user's tags (listed in the user message). Only the
   user's own titles count: never invent a title, and use [] when none of them fits.
@@ -88,7 +90,7 @@ Rules:
 - data: object mapping that type's field keys to values clearly visible on the receipt (omit missing fields and computed fields). number = numeric value in the field's unit (e.g. liters, price_per_liter, tip); select ("one of") = one of the listed options (omit if none fits); multiselect ("several of") = array of listed options; boolean = true/false; date = "YYYY-MM-DD"; text = short value (e.g. station "WOG"/"OKKO", store "Silpo"/"ATB", place). When type_id is null or is_transaction_list is true, return type_id: null and data: {}.
 - User caption: when the user's caption gives an amount ("350 groceries", "-350", "+500 refund", "кава 80"), use it as
   the amount (no sign = expense, negative; "+" or income words = positive) even if the image shows a different total,
-  and set needs_price false. A leading DD.MM or DD.MM.YYYY (this year if no year) or "yesterday"/"вчора" in the caption
+  and set needs_price false. A leading DD.MM or DD.MM.YYYY (nearest date that is not in the future if no year) or "yesterday"/"вчора" in the caption
   sets at. Words in the caption describe the purchase: prefer them for note and for picking suggested_tag_titles.
 - needs_price: true when amount is null OR the image is food/unclear and the user must type the price. Never invent a total.
 - confidence: 0–1 how sure you are about the amount (null if needs_price).
@@ -243,8 +245,7 @@ PROMPT;
             $amount = null;
         }
 
-        $at = $decoded['at'] ?? null;
-        $at = PeriodRange::isStorableDate($at) ? $at : null;
+        $at = ReceiptDate::normalize($decoded['at'] ?? null, $fallbackDate, $decoded['at_has_year'] ?? null);
 
         $note = $decoded['note'] ?? null;
         $note = is_string($note) ? trim($note) : null;
@@ -300,7 +301,7 @@ PROMPT;
                 $itemNote = is_string($item['note'] ?? null) ? trim(mb_substr($item['note'], 0, 255)) : '';
                 $list[] = [
                     'amount' => round((float) $item['amount'], 2),
-                    'at' => PeriodRange::isStorableDate($item['at'] ?? null) ? $item['at'] : null,
+                    'at' => ReceiptDate::normalize($item['at'] ?? null, $fallbackDate, $item['at_has_year'] ?? null),
                     'note' => $itemNote !== '' ? $itemNote : null,
                     'suggested_tag_titles' => array_slice(array_values(array_filter(
                         array_map(static fn ($t) => is_string($t) ? trim(mb_substr($t, 0, 60)) : '', is_array($item['suggested_tag_titles'] ?? null) ? $item['suggested_tag_titles'] : []),
