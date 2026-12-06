@@ -21,7 +21,7 @@
                         <progress class="progress w-full h-1.5 opacity-40" :value="row.previous" :max="maxTag" />
                     </li>
                 </ul>
-                <TagDonutChart v-else-if="chart.style !== 'bar'" :tags-with-amount="tagRows" />
+                <TagDonutChart v-else-if="chart.style !== 'bar'" :items="tagRows" />
                 <ul v-else class="flex flex-col gap-1.5">
                     <li v-for="row in tagRows" :key="row.id" class="text-xs">
                         <div class="flex justify-between gap-2">
@@ -60,6 +60,7 @@
 
 <script setup>
 import { computed, inject } from 'vue'
+import { tagColor } from '../services/tagColors.js'
 import BarChart from './charts/BarChart.vue'
 import TagDonutChart from './charts/TagDonutChart.vue'
 import TrendChart from './charts/TrendChart.vue'
@@ -74,14 +75,18 @@ const props = defineProps({
 const formatMoney = inject('formatMoney')
 
 const tagRows = computed(() =>
-    (props.chart.rows ?? []).map((row) => ({
-        id: row.id ?? row.label,
-        emoji: row.emoji ?? '',
-        title: row.title ?? row.label ?? '',
-        amount: Number(row.value ?? 0),
-        previous: Number(row.previous ?? 0),
-        count: row.count ?? 0,
-    })),
+    (props.chart.rows ?? []).map((row) => {
+        const id = row.id ?? row.label
+        return {
+            id,
+            emoji: row.emoji ?? '',
+            title: row.title ?? row.label ?? '',
+            amount: Number(row.value ?? 0),
+            previous: Number(row.previous ?? 0),
+            count: row.count ?? 0,
+            color: tagColor(id),
+        }
+    }),
 )
 
 const maxTag = computed(() => Math.max(1, ...tagRows.value.map((row) => Math.max(row.amount, row.previous))))
