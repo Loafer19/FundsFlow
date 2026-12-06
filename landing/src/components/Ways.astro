@@ -6,7 +6,7 @@ const ways = [
         icon: '🖥️',
         title: 'Web app',
         text: 'Analytics, a calendar with a year view, budgets, tag donuts, money flow with previous-period compare, balance trend, and a searchable list — plus the ✨ Assistant panel.',
-        link: { href: APP_URL, label: 'Open app' },
+        link: { href: APP_URL, label: 'Open app', app: true },
     },
     {
         icon: '✈️',
@@ -42,7 +42,7 @@ const ways = [
                             <h3 class="card-title mt-2 text-xl">{w.title}</h3>
                             <p class="text-base-content/80">{w.text}</p>
                             <div class="card-actions mt-3">
-                                <a href={w.link.href} class="link font-semibold">
+                                <a href={w.link.href} class="link font-semibold" data-app-link={w.link.app ? '' : undefined}>
                                     {w.link.label} <span aria-hidden="true">→</span>
                                 </a>
                             </div>

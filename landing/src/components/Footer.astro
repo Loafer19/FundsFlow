@@ -6,7 +6,7 @@ const cols = [
     {
         title: 'Product',
         links: [
-            { href: APP_URL, label: 'Web app' },
+            { href: APP_URL, label: 'Web app', app: true },
             { href: TELEGRAM_BOT_URL, label: 'Telegram bot' },
             { href: docs('mini-app/'), label: 'Mini App' },
             { href: docs('ai/mcp/'), label: 'MCP server' },
@@ -49,7 +49,7 @@ const cols = [
                     <ul class="mt-3 space-y-2 text-sm">
                         {c.links.map((l) => (
                             <li>
-                                <a href={l.href} class="link link-hover text-base-content/80">
+                                <a href={l.href} class="link link-hover text-base-content/80" data-app-link={l.app ? '' : undefined}>
                                     {l.label}
                                 </a>
                             </li>

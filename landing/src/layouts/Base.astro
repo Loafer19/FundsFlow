@@ -97,5 +97,20 @@ const appRedirect = new URL(APP_URL, SITE_URL).href
             >Skip to content</a
         >
         <slot />
+        <script>
+            // Ad and campaign attribution: forward utm_* and ref from this page to the links that open the app, so the
+            // app's first-touch signup source (frontend/src/services/signupSource.js) still sees them after the click.
+            const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'ref']
+            const params = new URLSearchParams(location.search)
+            const carried = keys.filter((key) => params.get(key))
+
+            if (carried.length) {
+                document.querySelectorAll<HTMLAnchorElement>('a[data-app-link]').forEach((link) => {
+                    const url = new URL(link.href, location.href)
+                    for (const key of carried) url.searchParams.set(key, params.get(key) as string)
+                    link.href = url.href
+                })
+            }
+        </script>
     </body>
 </html>
