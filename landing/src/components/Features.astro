@@ -44,10 +44,34 @@ const features = [
         href: docs('web/assistant/'),
     },
     {
+        icon: '🏦',
+        title: 'Monobank sync',
+        text: 'Paste a personal token and new card purchases arrive on their own, auto-tagged, with transfers between your cards skipped and optional Telegram pings.',
+        href: docs('help/monobank/'),
+    },
+    {
+        icon: '📥',
+        title: 'Statement import',
+        text: 'Drop a PDF, CSV, spreadsheet, OFX or a screenshot: review every row, map categories to your tags, skip duplicates, and undo the batch if needed.',
+        href: docs('web/import/'),
+    },
+    {
         icon: '💰',
         title: 'Budgets',
         text: 'Weekly, monthly, or yearly limits for one or more tags, with pause/resume, period history, and Telegram alerts at 80% and 100%.',
         href: docs('web/budgets/'),
+    },
+    {
+        icon: '🎯',
+        title: 'Savings goals',
+        text: 'Save for a trip or an emergency fund with a target and a deadline, see the pace you need, or follow a monobank jar. Add to a goal in one tap.',
+        href: docs('web/budgets/'),
+    },
+    {
+        icon: '🧩',
+        title: 'Transaction types',
+        text: 'Give fuel, groceries or restaurants their own fields (liters, price per liter, rating) and get analytics and limits on them. Receipts fill them in.',
+        href: docs('web/types/'),
     },
     {
         icon: '🔁',
@@ -58,7 +82,7 @@ const features = [
     {
         icon: '📊',
         title: 'Analytics & charts',
-        text: 'Analytics, Calendar, Budgets, Tags, Flow, Trend, and List tabs, with a week / month / year period bar and previous-period comparison.',
+        text: 'Analytics, Calendar, Budgets, Tags, Flow, Trend, and List tabs, with a week / month / year period bar, previous-period comparison, and Analytics cards you can add and remove.',
         href: docs('web/tabs/'),
     },
     {
@@ -86,12 +110,12 @@ const features = [
         <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {
                 features.map((f) => (
-                    <li class="group relative rounded-box border border-base-300 bg-base-100 p-6 transition-colors hover:border-primary">
+                    <li class="group relative rounded-box border border-base-300 bg-base-100 p-6 transition-colors hover:border-primary has-[a:focus-visible]:border-primary">
                         <div class="text-3xl" aria-hidden="true">
                             {f.icon}
                         </div>
                         <h3 class="mt-3 text-lg font-semibold">
-                            <a href={f.href} class="after:absolute after:inset-0 focus-visible:outline-none">
+                            <a href={f.href} class="after:absolute after:inset-0">
                                 {f.title}
                             </a>
                         </h3>
@@ -109,7 +133,7 @@ const features = [
                         dark={analyticsDark}
                         widths={[640, 1104, 1600, 2208]}
                         sizes="(min-width: 1152px) 1104px, calc(100vw - 2rem)"
-                        alt="FundsFlow web app, Analytics tab for October 2026: income, expenses, net, savings rate, transaction count, and average daily expense compared with the previous month, an end-of-month forecast, insights, top spending tags, and largest expenses"
+                        alt="FundsFlow web app, Analytics tab for October 2026: income, expenses, net, savings rate, transaction count, and average daily expense compared with the previous month, an end-of-month forecast, insights, top spending tags, and a Recurring card with monthly and yearly totals"
                     />
                 </div>
                 <figcaption class="mt-3 text-sm text-base-content/60">

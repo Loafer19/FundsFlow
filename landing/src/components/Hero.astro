@@ -1,5 +1,7 @@
 ---
-import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from '../config'
+import { Image } from 'astro:assets'
+import logo from '../assets/logo.png'
+import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME, VERSION } from '../config'
 ---
 
 <section class="relative overflow-hidden" aria-labelledby="hero-title">
@@ -14,8 +16,8 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from
                 href={docs('whats-new/')}
                 class="group mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-base-300 bg-base-100/80 py-1 pr-3 pl-1 text-sm font-medium shadow-sm transition-colors hover:border-primary focus-visible:border-primary"
             >
-                <span class="badge badge-primary badge-sm shrink-0 font-semibold">New in 2.0</span>
-                <span class="truncate">AI assistant &amp; document import</span>
+                <span class="badge badge-primary badge-sm shrink-0 font-semibold">What’s new</span>
+                <span class="truncate">Release notes{VERSION && ` · v${VERSION}`}</span>
                 <span class="shrink-0 text-base-content/60 transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
             </a>
             <h1 id="hero-title" class="text-4xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem]">
@@ -39,17 +41,37 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from
             </p>
         </div>
 
-        <!-- screenshot: Telegram chat with quick add + saved transaction card (replace this mock with a real demo screenshot) -->
-        <div class="relative mx-auto w-full max-w-md" role="img" aria-label="Illustration: a Telegram chat where the message “-350 groceries” is saved as an expense, next to a budget card">
+        <!-- A Telegram chat built in HTML/CSS from the bot's real output: the /month rich card (RichCards::monthSummary) and a saved-transaction card. Demo numbers. -->
+        <div class="relative mx-auto w-full max-w-md" role="img" aria-label="Illustration: a Telegram chat where /month answers with a card of income, expenses, net and top expense tags, and the message “-350 groceries” is saved as an expense, next to a budget alert card">
             <div class="rounded-3xl border border-base-300 bg-base-200 p-4 shadow-xl sm:p-5" aria-hidden="true">
                 <div class="mb-4 flex items-center gap-3 border-b border-base-300 pb-3">
-                    <div class="grid size-9 place-items-center rounded-full bg-primary text-lg text-primary-content">💸</div>
+                    <Image src={logo} alt="" width={36} height={36} layout="fixed" class="size-9 rounded-full" />
                     <div>
                         <div class="text-sm font-semibold">FundsFlow</div>
                         <div class="text-xs text-base-content/60">bot</div>
                     </div>
                 </div>
                 <div class="space-y-3 text-sm">
+                    <div class="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 font-mono text-primary-content">/month</div>
+                    <div class="w-full max-w-[94%] rounded-2xl rounded-bl-sm bg-base-100 px-3.5 py-3 shadow-sm">
+                        <div class="font-bold">📊 10.2026</div>
+                        <table class="mt-2 w-full border-separate border-spacing-0 overflow-hidden rounded-lg text-[0.8125rem] tabular-nums">
+                            <tbody>
+                                <tr class="bg-base-200"><td class="px-2.5 py-1.5">Income</td><td class="px-2.5 py-1.5 text-right font-semibold">+77 311,95</td></tr>
+                                <tr><td class="px-2.5 py-1.5">Expenses</td><td class="px-2.5 py-1.5 text-right font-semibold">−62 414,08</td></tr>
+                                <tr class="bg-base-200"><td class="px-2.5 py-1.5">Net</td><td class="px-2.5 py-1.5 text-right font-semibold">+14 897,87</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="mt-3 text-xs font-bold">Top expense tags</div>
+                        <table class="mt-1.5 w-full border-separate border-spacing-0 overflow-hidden rounded-lg text-[0.8125rem]">
+                            <tbody>
+                                <tr class="bg-base-200"><td class="px-2.5 py-1.5">🏠 Home</td><td class="px-2.5 py-1.5 text-right tabular-nums"><code class="font-mono tracking-tighter text-base-content/70">████████</code> −19 410,5</td></tr>
+                                <tr><td class="px-2.5 py-1.5">🍔 Food</td><td class="px-2.5 py-1.5 text-right tabular-nums"><code class="font-mono tracking-tighter text-base-content/70">███████░</code> −17 558,81</td></tr>
+                                <tr class="bg-base-200"><td class="px-2.5 py-1.5">🏦 Savings</td><td class="px-2.5 py-1.5 text-right tabular-nums"><code class="font-mono tracking-tighter text-base-content/70">███░░░░░</code> −8 000</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="mt-2 text-xs text-base-content/60">51 transactions</div>
+                    </div>
                     <div class="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 font-mono text-primary-content">
                         -350 groceries
                     </div>
@@ -62,16 +84,11 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from
                             <span class="rounded-lg bg-base-200 px-2 py-1.5 text-center">🗑</span>
                         </div>
                     </div>
-                    <div class="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-primary-content">
-                        🎤 Voice message · 0:04
-                    </div>
-                    <div class="w-fit max-w-[88%] rounded-2xl rounded-bl-sm bg-base-100 px-3.5 py-2.5 shadow-sm">
-                        <span class="text-base-content/60">Heard:</span> “minus three hundred fifty groceries”
-                    </div>
                 </div>
             </div>
 
-            <div class="absolute -top-8 -right-2 w-56 sm:-right-8 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-xl" aria-hidden="true">
+            <!-- Next to the chat from sm up; under it on a phone, so it never hangs off the screen edge. -->
+            <div class="mt-4 w-full rounded-2xl border border-base-300 bg-base-100 p-4 shadow-xl sm:absolute sm:-top-8 sm:-right-8 sm:mt-0 sm:w-56" aria-hidden="true">
                 <div class="flex items-center justify-between text-xs font-semibold">
                     <span>🛒 Groceries · Monthly</span>
                     <span class="text-base-content/60">80%</span>

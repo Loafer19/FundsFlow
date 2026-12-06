@@ -14,6 +14,8 @@
                     <span v-if="hasUnseenWhatsNew" class="status status-info" aria-hidden="true"></span>
                 </button>
                 <span aria-hidden="true">·</span>
+                <a v-if="!authStore.isAuthenticated" href="/landing/" class="link link-hover">About</a>
+                <span v-if="!authStore.isAuthenticated" aria-hidden="true">·</span>
                 <a :href="BOT_URL" target="_blank" rel="noopener noreferrer" class="link link-hover">Telegram bot</a>
                 <span aria-hidden="true">·</span>
                 <button v-if="authStore.isAuthenticated" type="button" class="link link-hover"

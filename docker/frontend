@@ -62,7 +62,9 @@ RUN bun install --frozen-lockfile
 
 COPY landing /landing
 
-RUN bun run build
+# The footer shows the app version: PUBLIC_VERSION comes from frontend/package.json, so there is nothing to keep in sync.
+COPY frontend/package.json /tmp/frontend-package.json
+RUN PUBLIC_VERSION="$(bun -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/frontend-package.json', 'utf8')).version)")" bun run build
 
 COPY docker/csp-hashes.mjs docker/precompress.mjs /tmp/
 RUN bun /tmp/csp-hashes.mjs /landing/dist /landing/csp.env LANDING_SCRIPT_HASHES && bun /tmp/precompress.mjs /landing/dist

@@ -16,7 +16,7 @@ const cols = [
         title: 'Docs',
         links: [
             { href: DOCS_URL, label: 'Documentation' },
-            { href: docs('whats-new/'), label: "What's new in 2.0" },
+            { href: docs('whats-new/'), label: "What's new" },
             { href: docs('getting-started/introduction/'), label: 'Getting started' },
             { href: docs('help/faq/'), label: 'FAQ' },
             { href: '/privacy', label: 'Privacy Policy' },
@@ -62,7 +62,7 @@ const cols = [
     <div class="border-t border-base-300">
         <div class="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-4 py-5 text-xs text-base-content/70 sm:px-6">
             <span>© {year} FundsFlow</span>
-            <span>v{VERSION}</span>
+            {VERSION && <span>v{VERSION}</span>}
         </div>
     </div>
 </footer>

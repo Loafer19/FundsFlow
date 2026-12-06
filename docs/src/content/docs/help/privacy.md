@@ -69,4 +69,4 @@ create or link your account.
 - **Delete data**: delete transactions, tags, budgets, recurring rules, and attachments at any time.
 - **Telegram**: `/mute` stops proactive messages; `/unlink` disconnects the chat.
 - **MCP**: revoke your personal token in **Settings → Connections → MCP**.
-- **Account deletion**: there's no self-service option yet. [Send a request](/docs/help/faq/#how-do-i-report-a-problem-or-send-feedback) (or contact [@Loafer19](https://t.me/Loafer19)).
+- **Account deletion**: **Settings → Account → Danger zone → Delete account** permanently removes your account and all its data. See [How do I delete my account?](/docs/help/faq/#how-do-i-delete-my-account)

@@ -1,4 +1,7 @@
 // Central links and flags for the landing page. Override at build time with PUBLIC_* env vars.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 const env = import.meta.env
 
 // Path the landing is served under (Astro `base`, LANDING_BASE at build time), always with a trailing slash: '/landing/'.
@@ -30,7 +33,15 @@ export const FEEDBACK_URL = 'https://t.me/Loafer19'
 // When enabled this renders the page's only inline <script>; the Docker build adds its hash to the CSP automatically.
 export const REDIRECT_LOGGED_IN: boolean = env.PUBLIC_REDIRECT_LOGGED_IN === 'true'
 
-// Shown in the footer. Placeholder until releases are versioned.
-export const VERSION: string = env.PUBLIC_VERSION || '2.0'
+// App version shown in the footer and the hero badge. The Docker build passes PUBLIC_VERSION (frontend/package.json);
+// a local build reads the same file. Empty when neither is available: the version is then simply left out.
+const appVersion = (): string => {
+    try {
+        return JSON.parse(readFileSync(resolve(process.cwd(), '../frontend/package.json'), 'utf8')).version ?? ''
+    } catch {
+        return ''
+    }
+}
+export const VERSION: string = env.PUBLIC_VERSION || appVersion()
 
 export const docs = (path = '') => `${DOCS_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`

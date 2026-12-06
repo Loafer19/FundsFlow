@@ -1,5 +1,5 @@
 ---
-title: What's new in 2.0
+title: What's new
 description: What you can do in FundsFlow 2.0 — an AI assistant on the web and in Telegram, imports from bank files and screenshots, receipt photos, savings goals, clearer budgets, and better reports.
 ---
 

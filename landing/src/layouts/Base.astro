@@ -8,8 +8,8 @@ interface Props {
 }
 
 const { title, description } = Astro.props
-// Versioned file name, so link-preview caches (Telegram, X, Slack) pick up the new banner.
-const ogImage = asset('og-2.0.png')
+// A new file name whenever the banner changes, so link-preview caches (Telegram, X, Slack) pick it up.
+const ogImage = asset('og-share.png')
 
 const jsonLd = {
     '@context': 'https://schema.org',
@@ -24,9 +24,10 @@ const jsonLd = {
             image: ogImage,
             sameAs: [GITHUB_URL, TELEGRAM_BOT_URL],
             featureList: [
-                'Transactions with tags, notes, and attachments',
-                'Budgets per tag with alerts',
+                'Transactions with tags, types, notes, and attachments',
+                'Budgets, spending limits, and savings goals with alerts',
                 'Recurring transactions',
+                'Monobank sync with a personal token',
                 'Analytics, calendar, money flow, balance trend',
                 'Telegram bot with quick add, receipt photos, and voice messages',
                 'AI assistant in the web app and Telegram',
@@ -79,13 +80,13 @@ const appRedirect = new URL(APP_URL, SITE_URL).href
         <meta property="og:image" content={ogImage} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="FundsFlow 2.0 — AI assistant and document import for your personal finances" />
+        <meta property="og:image:alt" content="FundsFlow — personal finance with an AI assistant, a Telegram bot, and an MCP server" />
         <meta property="og:locale" content="en_US" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={ogImage} />
-        <meta name="twitter:image:alt" content="FundsFlow 2.0 — AI assistant and document import for your personal finances" />
+        <meta name="twitter:image:alt" content="FundsFlow — personal finance with an AI assistant, a Telegram bot, and an MCP server" />
 
         <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     </head>

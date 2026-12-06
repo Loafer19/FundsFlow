@@ -12,6 +12,7 @@
                 <component :is="buttonIcon" :size="20" />
                 {{ buttonLabel }}
             </button>
+            <a v-if="loggedOutAdd" href="/landing/" class="link link-hover text-sm text-base-content/60">New here? See what FundsFlow can do</a>
             <slot />
         </div>
     </div>

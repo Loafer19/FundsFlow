@@ -5,11 +5,15 @@ import { FEEDBACK_URL, docs } from '../config'
 const faqs: { q: string; a: string }[] = [
     {
         q: 'Does FundsFlow connect to my bank?',
-        a: 'No. You add transactions yourself — in the web app, through the Telegram bot (text, receipt photos, voice), with recurring rules, the built-in AI assistant, or your own AI client over MCP.',
+        a: 'Optionally, to monobank: paste a personal token from api.monobank.ua in Settings → Connections → Monobank and new purchases arrive on their own. UAH jars can track savings goals. For other banks, import a statement or add transactions yourself — in the web app, through the Telegram bot (text, receipt photos, voice), with recurring rules, or with the AI assistant.',
+    },
+    {
+        q: 'How do I import a bank statement?',
+        a: 'Upload the file on the Import page, or send it to the assistant (web or Telegram): PDF, CSV, spreadsheets, OFX / QIF, JSON, or even a screenshot. You see a preview of every row first, with duplicates and transfers flagged, and nothing is saved until you press Import. You can undo the whole batch afterwards.',
     },
     {
         q: 'Which currency does it use?',
-        a: 'FundsFlow tracks plain amounts and doesn’t convert currencies. Choose how numbers look in Settings → Formatting.',
+        a: 'Amounts are kept in one currency (hryvnias for monobank and imports). If you tell the assistant an amount is in another currency (“it was $50”), it converts it at the official NBU rate for that day and keeps the original in the note. Choose how numbers and dates look in Settings → Appearance.',
     },
     {
         q: 'How do I sign in?',
@@ -17,23 +21,23 @@ const faqs: { q: string; a: string }[] = [
     },
     {
         q: 'Can I ask an AI about my finances in the web app?',
-        a: 'Yes. Click ✨ Assistant in the header (or press /). It answers questions, draws charts, and proposes changes that you confirm.',
+        a: 'Yes. Click ✨ Assistant in the header (or press /). It answers questions, draws charts, reads receipt photos and statements, and proposes changes that you confirm.',
     },
     {
         q: 'Is there a limit on AI features?',
-        a: 'Receipt reading, voice messages, and assistant messages share a daily limit of AI assists (5 by default), reset at midnight in your timezone. Quick add, receipts with the amount in the caption, commands, and all web tabs work without AI.',
+        a: 'Receipt reading, voice messages, document import, and assistant messages share a daily limit of AI assists (10 by default), reset at midnight in your timezone. Quick add, receipts with the amount in the caption, commands, and all web tabs work without AI.',
     },
     {
         q: 'Why does MCP OAuth ask for an email and password?',
-        a: 'OAuth sign-in for AI clients uses your FundsFlow email and password. If you signed up with Telegram, Google, or GitHub, set them in Settings → Accounts → Login credentials, or use a personal token.',
+        a: 'OAuth sign-in for AI clients uses your FundsFlow email and password. If you signed up with Telegram, Google, or GitHub, set them in Settings → Account → Login credentials, or use a personal token from Settings → Connections → MCP.',
     },
     {
         q: 'Can I export my data?',
-        a: 'Yes. Settings → Data → Download JSON downloads your tags, transactions (with attachment metadata), budgets, and recurring rules. AI clients can do the same with export_account.',
+        a: 'Yes. Settings → Data & reports → Download JSON downloads your tags, transaction types, transactions (with attachment metadata), budgets, and recurring rules. AI clients can do the same with export_account.',
     },
     {
-        q: 'How do I delete my account or send feedback?',
-        a: 'There’s no self-service account deletion yet — contact @Loafer19 on Telegram. The same contact works for feedback and bug reports.',
+        q: 'How do I delete my account?',
+        a: 'In Settings → Account → Danger zone → Delete account. It permanently removes your transactions, files, tags, budgets, linked logins, tokens, and the monobank connection; you confirm by typing your email. Download a backup first if you may need it.',
     },
 ]
 ---

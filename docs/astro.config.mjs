@@ -22,15 +22,15 @@ export default defineConfig({
                 { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/docs/favicon-96.png' } },
                 { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/docs/apple-touch-icon.png', sizes: '180x180' } },
                 // Shared with the landing (served at /landing/ by the same container).
-                { tag: 'meta', attrs: { property: 'og:image', content: 'https://fundsflow.fun/landing/og-2.0.png' } },
+                { tag: 'meta', attrs: { property: 'og:image', content: 'https://fundsflow.fun/landing/og-share.png' } },
                 { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
                 { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
                 { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
-                { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://fundsflow.fun/landing/og-2.0.png' } },
+                { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://fundsflow.fun/landing/og-share.png' } },
             ],
             customCss: ['./src/styles/brand.css'],
             sidebar: [
-                { label: "What's new in 2.0", slug: 'whats-new', badge: { text: 'New', variant: 'tip' } },
+                { label: "What's new", slug: 'whats-new', badge: { text: 'New', variant: 'tip' } },
                 {
                     label: 'Getting started',
                     items: [

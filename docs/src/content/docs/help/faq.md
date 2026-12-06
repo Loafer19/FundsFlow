@@ -80,8 +80,10 @@ Send `/mute` to the bot. `/unmute` turns them back on.
 
 ### How do I delete my account?
 
-There's no self-service account deletion yet. [Send a request](#how-do-i-report-a-problem-or-send-feedback) and
-we'll delete it for you.
+Open **Settings → Account → Danger zone → Delete account**. It permanently deletes your transactions and
+attachments, tags, budgets, recurring rules, types, linked logins, tokens and the monobank connection; you confirm by
+typing your email. Download a backup in **Settings → Data & reports** first if you may need your data. Admin accounts
+can't be deleted here. See [Settings](/docs/web/settings/#account).
 
 ### How do I report a problem or send feedback?
 
