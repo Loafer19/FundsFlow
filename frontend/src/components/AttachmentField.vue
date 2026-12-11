@@ -1,6 +1,6 @@
 <template>
-    <div class="mb-4">
-        <div class="flex items-center justify-between gap-2 mb-1">
+    <div :class="{ 'mb-4': !bare }">
+        <div v-if="!bare" class="flex items-center justify-between gap-2 mb-1">
             <span class="text-sm text-base-content/60">Attachments</span>
             <span class="text-xs text-base-content/50">{{ totalCount }}/{{ MAX_PER_TRANSACTION }} · images & PDF</span>
         </div>
@@ -68,6 +68,8 @@ const props = defineProps({
     pending: { type: Array, default: () => [] },
     transactionId: { type: [Number, String], default: null },
     busy: { type: Boolean, default: false },
+    // Inside a CollapseRow that already carries the title and the count.
+    bare: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:pending', 'changed'])

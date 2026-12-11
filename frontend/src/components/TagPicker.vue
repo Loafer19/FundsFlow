@@ -1,6 +1,6 @@
 <template>
-    <div class="mb-4 min-w-0">
-        <div v-if="compact" class="text-sm text-base-content/60 mb-1">Tags</div>
+    <div class="min-w-0" :class="{ 'mb-4': !bare }">
+        <div v-if="compact && !bare" class="text-sm text-base-content/60 mb-1">Tags</div>
 
         <label v-if="searchable && hasCatalog" class="input input-sm w-full border-base-300 mb-2">
             <Search :size="14" class="text-base-content/60" />
@@ -57,6 +57,8 @@ const props = defineProps({
     excludeIds: { type: Array, default: () => [] },
     // Form use: tree always visible, no nested scroll (the form body scrolls).
     compact: { type: Boolean, default: false },
+    // The surrounding row already says "Tags" (a CollapseRow): no compact label, no bottom margin.
+    bare: { type: Boolean, default: false },
 })
 
 // Child tags sit collapsed under their parent. A parent opens on its chevron, and on its own when one of

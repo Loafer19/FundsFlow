@@ -2,7 +2,7 @@
     <div class="relative mb-4">
         <div class="flex items-end gap-3">
             <label class="block min-w-0 flex-1">
-                <span class="block text-sm text-base-content/60 mb-1">Title</span>
+                <span class="mb-1.5 text-xs font-semibold">Title</span>
                 <input type="text" v-model="form.title" placeholder="e.g. Groceries" aria-label="Title"
                     class="input w-full" maxlength="255" required autofocus />
             </label>
@@ -21,7 +21,7 @@
     </div>
 
     <div class="mb-4">
-        <div class="text-sm text-base-content/60 mb-1">Parent</div>
+        <div class="mb-1.5 text-xs font-semibold">Parent</div>
         <details ref="parentDetails" class="rounded-box border border-base-300">
             <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm">
                 <template v-if="parentTag">

@@ -1,22 +1,24 @@
 <template>
-    <dialog id="transaction_form_modal" ref="dialogRef" class="modal" aria-labelledby="transaction_form_modal_title"
+    <dialog id="transaction_form_modal" ref="dialogRef" class="modal modal-end" aria-labelledby="transaction_form_modal_title"
         @cancel.prevent="requestClose" @click.capture="onClickCapture" @close="onClosed">
-        <div class="modal-box max-w-sm flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
-            <ModalHeader title-id="transaction_form_modal_title" :icon="ArrowLeftRight" dense>
-                {{ isEdit ? 'Edit Transaction' : 'Add Transaction' }}
+        <DrawerBox title-id="transaction_form_modal_title" :icon="isEdit ? PencilLine : CirclePlus">
+            <template #title>{{ isEdit ? 'Edit Transaction' : 'Add Transaction' }}</template>
+            <template #status>
                 <span v-if="dirty && isEdit" class="ml-1 inline-flex items-center gap-1.5 text-xs font-normal text-warning"
                     role="status">
                     <span class="size-2 rounded-full bg-warning" aria-hidden="true"></span>
                     Unsaved
                 </span>
-            </ModalHeader>
+            </template>
 
-            <form ref="formRef" class="flex min-h-0 flex-1 flex-col" @submit.prevent="handleSubmit">
-                <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3">
-                    <TypeChips :model-value="transaction.transaction_type_id" @pick="typed.pickType" />
-
+            <form id="transaction_form" ref="formRef" @submit.prevent="handleSubmit">
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Date</legend>
                     <DateChips v-model="transaction.at" />
+                </fieldset>
 
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Amount</legend>
                     <AmountField ref="amountField" v-model="transaction.amount" :linked="typed.isLinked.value"
                         @manual="typed.onManualAmount">
                         <template #hint>
@@ -24,18 +26,35 @@
                         </template>
                     </AmountField>
                     <p v-if="goalHint" class="text-xs text-base-content/60 -mt-3 mb-4">{{ goalHint }}</p>
+                </fieldset>
 
-                    <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
-
-                    <input type="text" v-model="transaction.note" placeholder="Note (optional)" aria-label="Note"
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Note</legend>
+                    <input type="text" v-model="transaction.note" placeholder="Anything worth remembering…" aria-label="Note"
                         class="input w-full mb-4" maxlength="255" />
+                </fieldset>
 
-                    <TagPicker :key="formKey" v-model="transaction.tags" compact />
-                    <p v-if="defaultTagNote" class="text-xs text-base-content/60 -mt-3 mb-4">{{ defaultTagNote }}</p>
+                <TypeChips :model-value="transaction.transaction_type_id" @pick="typed.pickType" />
 
-                    <div v-if="transaction.location" class="mb-4">
-                        <span class="text-sm text-base-content/60">Place</span>
-                        <div class="mt-1 flex items-center gap-2 rounded-lg border border-base-300 bg-base-200/40 px-2 py-1.5 min-w-0">
+                <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
+
+                <div class="flex flex-col gap-3">
+                    <CollapseRow :open="openSections.tags" :icon="TagIcon" label="Tags" @toggle="toggleSection('tags')">
+                        <template #summary>
+                            <template v-if="selectedTags.length">
+                                <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
+                                    <span>{{ tag.emoji }}</span>{{ tag.title }}
+                                </span>
+                            </template>
+                            <span v-else class="text-sm text-base-content/50">Add tags</span>
+                        </template>
+                        <TagPicker :key="formKey" v-model="transaction.tags" compact bare />
+                        <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
+                    </CollapseRow>
+
+                    <CollapseRow v-if="transaction.location" :open="openSections.place" :icon="MapPin" label="Place"
+                        :summary="transaction.location.title || 'Pinned location'" filled @toggle="toggleSection('place')">
+                        <div class="flex min-w-0 items-center gap-2 rounded-lg border border-base-300 bg-base-200/40 px-2 py-1.5">
                             <MapPin :size="16" class="shrink-0 text-base-content/60" />
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-sm">{{ transaction.location.title || 'Pinned location' }}</div>
@@ -57,34 +76,39 @@
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </CollapseRow>
 
-                    <AttachmentField v-if="isEdit" :transaction-id="transaction.id" :attachments="liveAttachments"
-                        :busy="Boolean(transactionsStore.isLoading)" />
-                    <AttachmentField v-else v-model:pending="pendingFiles"
-                        :busy="Boolean(transactionsStore.isLoading)" />
-                </div>
-
-                <div class="modal-action mt-3 shrink-0 items-center border-t border-base-300 pt-3">
-                    <button v-if="isEdit" type="button" class="btn btn-outline btn-error btn-square btn-sm mr-auto"
-                        :disabled="Boolean(transactionsStore.isLoading)" aria-label="Delete transaction"
-                        @click="handleDelete">
-                        <span v-if="action === 'delete'" class="loading loading-spinner text-error"></span>
-                        <Trash2 v-else :size="20" />
-                    </button>
-                    <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
-                        Enter an amount to save.
-                    </p>
-                    <div class="tooltip tooltip-top" :data-tip="saveTip">
-                        <button type="submit" class="btn btn-primary tg-primary" :disabled="!canSave">
-                            <span v-if="action === 'save'" class="loading loading-spinner"></span>
-                            <Save v-else :size="20" />
-                            {{ isEdit ? 'Update' : 'Save' }}
-                        </button>
-                    </div>
+                    <CollapseRow :open="openSections.files" :icon="Paperclip" label="Attachments" :summary="fileSummary"
+                        :filled="fileCount > 0" @toggle="toggleSection('files')">
+                        <AttachmentField v-if="isEdit" bare :transaction-id="transaction.id" :attachments="liveAttachments"
+                            :busy="Boolean(transactionsStore.isLoading)" />
+                        <AttachmentField v-else bare v-model:pending="pendingFiles"
+                            :busy="Boolean(transactionsStore.isLoading)" />
+                    </CollapseRow>
                 </div>
             </form>
-        </div>
+
+            <template #footer>
+                <button v-if="isEdit" type="button" class="btn btn-ghost mr-auto text-error"
+                    :disabled="Boolean(transactionsStore.isLoading)" @click="handleDelete">
+                    <span v-if="action === 'delete'" class="loading loading-spinner loading-sm"></span>
+                    <Trash2 v-else :size="18" />
+                    Delete
+                </button>
+                <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
+                    Enter an amount to save.
+                </p>
+                <span v-else class="mr-auto"></span>
+                <button type="button" class="btn btn-outline border-base-300" @click="requestClose">Cancel</button>
+                <div class="tooltip tooltip-top" :data-tip="saveTip">
+                    <button type="submit" form="transaction_form" class="btn btn-primary tg-primary" :disabled="!canSave">
+                        <span v-if="action === 'save'" class="loading loading-spinner loading-sm"></span>
+                        <Save v-else :size="20" />
+                        {{ isEdit ? 'Update' : 'Save' }}
+                    </button>
+                </div>
+            </template>
+        </DrawerBox>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>
@@ -92,12 +116,13 @@
 </template>
 
 <script setup>
-import { ArrowLeftRight, ExternalLink, MapPin, Save, Trash2, X } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { CirclePlus, ExternalLink, MapPin, Paperclip, PencilLine, Save, Tag as TagIcon, Trash2, X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AmountField from '../components/AmountField.vue'
 import AttachmentField from '../components/AttachmentField.vue'
+import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
-import ModalHeader from '../components/ModalHeader.vue'
+import DrawerBox from '../components/DrawerBox.vue'
 import TagPicker from '../components/TagPicker.vue'
 import TypeAmountHint from '../components/TypeAmountHint.vue'
 import TypeChips from '../components/TypeChips.vue'
@@ -105,6 +130,7 @@ import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { toLocalDateStr } from '../services/formatters.js'
+import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
@@ -112,6 +138,7 @@ import { useTypedTransaction } from '../services/typedTransaction.js'
 
 const transactionsStore = useTransactionsStore()
 const typesStore = useTransactionTypesStore()
+const tagsStore = useTagsStore()
 
 const dialogRef = ref(null)
 const formRef = ref(null)
@@ -143,6 +170,16 @@ useTelegramPrimary('transaction_form_modal', {
 
 const isEdit = computed(() => Boolean(transaction.value.id))
 
+// Tags, place and files start closed with a one-line summary; they open on demand.
+const openSections = reactive({ tags: false, place: false, files: false })
+const toggleSection = (key) => {
+    openSections[key] = !openSections[key]
+}
+const closeSections = () => {
+    for (const key of Object.keys(openSections)) openSections[key] = false
+}
+const selectedTags = computed(() => tagsStore.tags.filter((tag) => transaction.value.tags.includes(tag.id)))
+
 const hasAmount = computed(() => {
     const value = Number(transaction.value.amount)
     return transaction.value.amount !== '' && transaction.value.amount != null && Number.isFinite(value) && value !== 0
@@ -153,6 +190,11 @@ const liveAttachments = computed(() => {
     const current = transactionsStore.transactions.find((row) => row.id === transaction.value.id)
     return current?.attachments ?? []
 })
+
+const fileCount = computed(() => (isEdit.value ? liveAttachments.value.length : pendingFiles.value.length))
+const fileSummary = computed(() =>
+    fileCount.value ? `${fileCount.value} file${fileCount.value === 1 ? '' : 's'}` : 'Add receipts or photos',
+)
 
 const defaultTagNote = computed(() => {
     const type = typed.type.value
@@ -207,6 +249,7 @@ const load = (request) => {
     locationRemoved.value = false
     pendingFiles.value = []
     formKey.value += 1
+    closeSections()
 
     if (request?.transaction) {
         const row = request.transaction
@@ -269,9 +312,13 @@ const onClickCapture = (event) => {
     requestClose()
 }
 
+// The panel slides out for 0.2s: clear the form once it is gone, unless it was reopened meanwhile.
 const onClosed = () => {
-    resetForm()
-    transactionsStore.transactionForm = null
+    setTimeout(() => {
+        if (dialogRef.value?.open) return
+        resetForm()
+        transactionsStore.transactionForm = null
+    }, 250)
 }
 
 const onKeydown = (event) => {

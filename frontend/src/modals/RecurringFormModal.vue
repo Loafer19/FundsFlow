@@ -1,82 +1,100 @@
 <template>
-    <dialog id="recurring_form_modal" ref="dialogRef" class="modal" aria-labelledby="recurring_form_modal_title"
+    <dialog id="recurring_form_modal" ref="dialogRef" class="modal modal-end" aria-labelledby="recurring_form_modal_title"
         @cancel.prevent="requestClose" @click.capture="onClickCapture" @close="onClosed">
-        <div class="modal-box max-w-sm flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
-            <ModalHeader title-id="recurring_form_modal_title" :icon="Repeat" dense>
-                {{ isEdit ? 'Edit Recurring' : 'Add Recurring' }}
+        <DrawerBox title-id="recurring_form_modal_title" :icon="isEdit ? PencilLine : CirclePlus">
+            <template #title>{{ isEdit ? 'Edit Recurring' : 'Add Recurring' }}</template>
+            <template #status>
                 <span v-if="dirty && isEdit" class="ml-1 inline-flex items-center gap-1.5 text-xs font-normal text-warning"
                     role="status">
                     <span class="size-2 rounded-full bg-warning" aria-hidden="true"></span>
                     Unsaved
                 </span>
-            </ModalHeader>
+            </template>
 
-            <form ref="formRef" class="flex min-h-0 flex-1 flex-col" @submit.prevent="handleSubmit">
-                <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3">
+            <form id="recurring_form" ref="formRef" @submit.prevent="handleSubmit">
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Amount</legend>
                     <AmountField ref="amountField" v-model="form.amount" :max="99_999_999.99" />
+                </fieldset>
 
-                    <input type="text" v-model="form.note" placeholder="Note (optional)" aria-label="Note"
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Note</legend>
+                    <input type="text" v-model="form.note" placeholder="Anything worth remembering…" aria-label="Note"
                         class="input w-full mb-4" maxlength="255" />
+                </fieldset>
 
-                    <div class="mb-4">
-                        <div class="text-sm text-base-content/60 mb-1">Frequency</div>
-                        <SegmentedControl v-model="form.frequency" block size="sm" label="Recurring frequency"
-                            :options="frequencyOptions" />
-                    </div>
+                <div class="mb-4">
+                    <div class="mb-1.5 text-xs font-semibold">Frequency</div>
+                    <SegmentedControl v-model="form.frequency" block size="sm" label="Recurring frequency"
+                        :options="frequencyOptions" />
+                </div>
 
-                    <div class="text-sm text-base-content/60 mb-1">Starts</div>
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Starts</legend>
                     <DateChips v-model="form.starts_at" :presets="startPresets" label="Starts" />
                     <p v-if="isEdit && nextCharge" class="text-xs text-base-content/60 -mt-3 mb-4">
                         Next charge {{ formatDate(nextCharge) }}
                     </p>
+                </fieldset>
 
-                    <div class="text-sm text-base-content/60 mb-1">Ends</div>
-                    <SegmentedControl v-model="endMode" block size="sm" label="End condition"
-                        :class="endMode === 'none' ? 'mb-4' : 'mb-2'" :options="endModeOptions" />
+                <div class="mb-1.5 text-xs font-semibold">Ends</div>
+                <SegmentedControl v-model="endMode" block size="sm" label="End condition"
+                    :class="endMode === 'none' ? 'mb-4' : 'mb-2'" :options="endModeOptions" />
 
-                    <template v-if="endMode === 'count'">
-                        <input type="number" min="1" v-model="occurrences" placeholder="Number of times"
-                            aria-label="Number of times" class="input w-full" />
-                        <div class="text-xs text-base-content/60 mb-4 mt-1">
-                            <template v-if="computedEndsAt">Ends around {{ formatDate(computedEndsAt) }}</template>
-                        </div>
-                    </template>
-
-                    <template v-else-if="endMode === 'date'">
-                        <DateField v-model="form.ends_at" :min="form.starts_at" aria-label="End date"
-                            placeholder="End date" />
-                        <div class="text-xs text-base-content/60 mb-4 mt-1">
-                            <template v-if="form.ends_at">~{{ estimatedOccurrences }} occurrence{{ estimatedOccurrences === 1 ? '' : 's' }}</template>
-                        </div>
-                    </template>
-
-                    <TypeChips :model-value="form.transaction_type_id" @pick="typed.pickType" />
-                    <TypeFieldsCard v-if="typedType" v-model:data="form.data" :type="typedType" :auto-fields="autoFields" />
-
-                    <TagPicker :key="formKey" v-model="form.tags" compact />
-                    <p v-if="defaultTagNote" class="text-xs text-base-content/60 -mt-3 mb-4">{{ defaultTagNote }}</p>
-                </div>
-
-                <div class="modal-action mt-3 shrink-0 items-center border-t border-base-300 pt-3">
-                    <button v-if="isEdit" type="button" class="btn btn-outline btn-error btn-square btn-sm mr-auto"
-                        :disabled="Boolean(recurringStore.isLoading)" aria-label="Delete recurring payment"
-                        @click="handleDelete">
-                        <span v-if="action === 'delete'" class="loading loading-spinner text-error"></span>
-                        <Trash2 v-else :size="20" />
-                    </button>
-                    <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
-                        Enter an amount to save.
-                    </p>
-                    <div class="tooltip tooltip-top" :data-tip="saveTip">
-                        <button type="submit" class="btn btn-primary tg-primary" :disabled="!canSave">
-                            <span v-if="action === 'save'" class="loading loading-spinner"></span>
-                            <Save v-else :size="20" />
-                            {{ isEdit ? 'Update' : 'Save' }}
-                        </button>
+                <template v-if="endMode === 'count'">
+                    <input type="number" min="1" v-model="occurrences" placeholder="Number of times"
+                        aria-label="Number of times" class="input w-full" />
+                    <div class="text-xs text-base-content/60 mb-4 mt-1">
+                        <template v-if="computedEndsAt">Ends around {{ formatDate(computedEndsAt) }}</template>
                     </div>
-                </div>
+                </template>
+
+                <template v-else-if="endMode === 'date'">
+                    <DateField v-model="form.ends_at" :min="form.starts_at" aria-label="End date"
+                        placeholder="End date" />
+                    <div class="text-xs text-base-content/60 mb-4 mt-1">
+                        <template v-if="form.ends_at">~{{ estimatedOccurrences }} occurrence{{ estimatedOccurrences === 1 ? '' : 's' }}</template>
+                    </div>
+                </template>
+
+                <TypeChips :model-value="form.transaction_type_id" @pick="typed.pickType" />
+                <TypeFieldsCard v-if="typedType" v-model:data="form.data" :type="typedType" :auto-fields="autoFields" />
+
+                <CollapseRow :open="tagsOpen" :icon="TagIcon" label="Tags" @toggle="tagsOpen = !tagsOpen">
+                    <template #summary>
+                        <template v-if="selectedTags.length">
+                            <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
+                                <span>{{ tag.emoji }}</span>{{ tag.title }}
+                            </span>
+                        </template>
+                        <span v-else class="text-sm text-base-content/50">Add tags</span>
+                    </template>
+                    <TagPicker :key="formKey" v-model="form.tags" compact bare />
+                    <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
+                </CollapseRow>
             </form>
-        </div>
+
+            <template #footer>
+                <button v-if="isEdit" type="button" class="btn btn-ghost mr-auto text-error"
+                    :disabled="Boolean(recurringStore.isLoading)" @click="handleDelete">
+                    <span v-if="action === 'delete'" class="loading loading-spinner loading-sm"></span>
+                    <Trash2 v-else :size="18" />
+                    Delete
+                </button>
+                <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
+                    Enter an amount to save.
+                </p>
+                <span v-else class="mr-auto"></span>
+                <button type="button" class="btn btn-outline border-base-300" @click="requestClose">Cancel</button>
+                <div class="tooltip tooltip-top" :data-tip="saveTip">
+                    <button type="submit" form="recurring_form" class="btn btn-primary tg-primary" :disabled="!canSave">
+                        <span v-if="action === 'save'" class="loading loading-spinner loading-sm"></span>
+                        <Save v-else :size="20" />
+                        {{ isEdit ? 'Update' : 'Save' }}
+                    </button>
+                </div>
+            </template>
+        </DrawerBox>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>
@@ -84,12 +102,13 @@
 </template>
 
 <script setup>
-import { Repeat, Save, Trash2 } from '@lucide/vue'
+import { CirclePlus, PencilLine, Save, Tag as TagIcon, Trash2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AmountField from '../components/AmountField.vue'
+import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
 import DateField from '../components/DateField.vue'
-import ModalHeader from '../components/ModalHeader.vue'
+import DrawerBox from '../components/DrawerBox.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import TagPicker from '../components/TagPicker.vue'
 import TypeChips from '../components/TypeChips.vue'
@@ -100,6 +119,7 @@ import { formatDate, parseLocalDate, toLocalDateStr } from '../services/formatte
 import { advanceDateStr, projectOccurrences } from '../services/recurringSchedule.js'
 import { applyScheduleData, scheduleAutoFields, serviceName } from '../services/recurringTotals.js'
 import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
+import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { useTypedTransaction } from '../services/typedTransaction.js'
@@ -118,6 +138,7 @@ const endModeOptions = [
 
 const recurringStore = useRecurringTransactionsStore()
 const typesStore = useTransactionTypesStore()
+const tagsStore = useTagsStore()
 
 const dialogRef = ref(null)
 const formRef = ref(null)
@@ -138,6 +159,8 @@ const form = ref(blank())
 const endMode = ref('none')
 const occurrences = ref('')
 const formKey = ref(0)
+const tagsOpen = ref(false)
+const selectedTags = computed(() => tagsStore.tags.filter((tag) => form.value.tags.includes(tag.id)))
 const action = ref(null)
 // The rule as stored (Y-m-d), to preview its next charge while Starts / Frequency change.
 const original = ref(null)
@@ -283,6 +306,7 @@ const resetForm = () => {
 
 const load = (request) => {
     formKey.value += 1
+    tagsOpen.value = false
     occurrences.value = ''
 
     const rule = request?.rule
@@ -351,9 +375,13 @@ const onClickCapture = (event) => {
     requestClose()
 }
 
+// The panel slides out for 0.2s: clear the form once it is gone, unless it was reopened meanwhile.
 const onClosed = () => {
-    resetForm()
-    recurringStore.ruleForm = null
+    setTimeout(() => {
+        if (dialogRef.value?.open) return
+        resetForm()
+        recurringStore.ruleForm = null
+    }, 250)
 }
 
 const onKeydown = (event) => {

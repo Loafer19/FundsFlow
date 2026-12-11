@@ -1,33 +1,35 @@
 <template>
-    <dialog id="tag_form_modal" ref="dialogRef" class="modal" aria-labelledby="tag_form_modal_title"
+    <dialog id="tag_form_modal" ref="dialogRef" class="modal modal-end" aria-labelledby="tag_form_modal_title"
         @cancel.prevent="requestClose" @click.capture="onClickCapture">
-        <div class="modal-box max-w-sm">
-            <ModalHeader title-id="tag_form_modal_title" :icon="Tag">
-                {{ form.id ? 'Edit Tag' : 'Add Tag' }}
+        <DrawerBox title-id="tag_form_modal_title" :icon="form.id ? PencilLine : CirclePlus">
+            <template #title>{{ form.id ? 'Edit Tag' : 'Add Tag' }}</template>
+            <template #status>
                 <span v-if="dirty && form.id" class="ml-1 inline-flex items-center gap-1.5 text-xs font-normal text-warning"
                     role="status">
                     <span class="size-2 rounded-full bg-warning" aria-hidden="true"></span>
                     Unsaved
                 </span>
-            </ModalHeader>
+            </template>
 
-            <form ref="formRef" @submit.prevent="handleSubmit">
+            <form id="tag_form" ref="formRef" @submit.prevent="handleSubmit">
                 <TagFormFields :key="formKey" v-model="form" :exclude-ids="excludedParentIds" />
-
-                <div class="modal-action items-center">
-                    <p v-if="!form.title.trim()" class="mr-auto text-xs text-base-content/60" role="status">
-                        Enter a title to save.
-                    </p>
-                    <div class="tooltip tooltip-top" :data-tip="saveTip">
-                        <button type="submit" class="btn btn-primary tg-primary" :disabled="!canSave">
-                            <span v-if="tagsStore.isLoading" class="loading loading-spinner"></span>
-                            <Save v-else :size="20" />
-                            Save
-                        </button>
-                    </div>
-                </div>
             </form>
-        </div>
+
+            <template #footer>
+                <p v-if="!form.title.trim()" class="mr-auto text-xs text-base-content/60" role="status">
+                    Enter a title to save.
+                </p>
+                <span v-else class="mr-auto"></span>
+                <button type="button" class="btn btn-outline border-base-300" @click="requestClose">Cancel</button>
+                <div class="tooltip tooltip-top" :data-tip="saveTip">
+                    <button type="submit" form="tag_form" class="btn btn-primary tg-primary" :disabled="!canSave">
+                        <span v-if="tagsStore.isLoading" class="loading loading-spinner loading-sm"></span>
+                        <Save v-else :size="20" />
+                        Save
+                    </button>
+                </div>
+            </template>
+        </DrawerBox>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>
@@ -35,9 +37,9 @@
 </template>
 
 <script setup>
-import { Save, Tag } from '@lucide/vue'
+import { CirclePlus, PencilLine, Save } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import ModalHeader from '../components/ModalHeader.vue'
+import DrawerBox from '../components/DrawerBox.vue'
 import TagFormFields from '../components/tags/TagFormFields.vue'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { randomEmoji } from '../services/emojiDefaults.js'

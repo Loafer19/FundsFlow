@@ -1,23 +1,25 @@
 <template>
-    <dialog id="budgets_edit_modal" class="modal" aria-labelledby="budgets_edit_modal_title">
-        <div class="modal-box max-w-sm">
-            <ModalHeader title-id="budgets_edit_modal_title" :icon="form.type === 'goal' ? Target : PiggyBank">
-                {{ form.type === 'goal' ? 'Edit Savings Goal' : 'Edit Budget' }}
-            </ModalHeader>
+    <dialog id="budgets_edit_modal" class="modal modal-end" aria-labelledby="budgets_edit_modal_title">
+        <DrawerBox title-id="budgets_edit_modal_title" :icon="form.type === 'goal' ? Target : PiggyBank">
+            <template #title>{{ form.type === 'goal' ? 'Edit Savings Goal' : 'Edit Budget' }}</template>
 
-            <form ref="formRef" @submit.prevent="handleSubmit">
+            <form id="budgets_edit_modal_form" ref="formRef" @submit.prevent="handleSubmit">
                 <BudgetFormFields v-model="form" type-locked />
-
-                <div class="modal-action">
-                    <button type="submit" class="btn btn-primary tg-primary"
-                        :disabled="budgetsStore.isLoading || !isBudgetFormValid(form)">
-                        <span v-if="budgetsStore.isLoading" class="loading loading-spinner"></span>
-                        <Save v-else :size="20" />
-                        Update
-                    </button>
-                </div>
             </form>
-        </div>
+
+            <template #footer>
+                <span class="mr-auto"></span>
+                <button type="button" class="btn btn-outline border-base-300" @click="$event.currentTarget.closest('dialog').close()">
+                    Cancel
+                </button>
+                <button type="submit" form="budgets_edit_modal_form" class="btn btn-primary tg-primary"
+                    :disabled="budgetsStore.isLoading || !isBudgetFormValid(form)">
+                    <span v-if="budgetsStore.isLoading" class="loading loading-spinner loading-sm"></span>
+                    <Save v-else :size="20" />
+                    Update
+                </button>
+            </template>
+        </DrawerBox>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
         </form>
@@ -28,7 +30,7 @@
 import { PiggyBank, Save, Target } from '@lucide/vue'
 import { ref, watch } from 'vue'
 import BudgetFormFields from '../components/budgets/BudgetFormFields.vue'
-import ModalHeader from '../components/ModalHeader.vue'
+import DrawerBox from '../components/DrawerBox.vue'
 import { budgetPayload, isBudgetFormValid } from '../services/budgetPayload.js'
 import { useBudgetsStore } from '../services/budgets.js'
 import { nowDateStr } from '../services/formatters.js'

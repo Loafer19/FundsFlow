@@ -13,7 +13,7 @@
     </div>
 
     <div v-if="goal && !form.id && !form.title?.trim()" class="mb-3">
-        <div class="text-sm text-base-content/60 mb-1">Start from</div>
+        <div class="mb-1.5 text-xs font-semibold">Start from</div>
         <div class="flex flex-wrap gap-1.5">
             <button v-for="template in GOAL_TEMPLATES" :key="template.title" type="button" class="btn btn-sm btn-soft"
                 @click="applyTemplate(template)">
@@ -22,29 +22,29 @@
         </div>
     </div>
 
-    <div class="text-sm text-base-content/60 mb-1">{{ goal ? 'Name' : 'Title (optional)' }}</div>
+    <div class="mb-1.5 text-xs font-semibold">{{ goal ? 'Name' : 'Title (optional)' }}</div>
     <input type="text" v-model="form.title" :placeholder="goal ? 'Goal name, e.g. 🛟 Emergency fund' : 'Title (optional)'"
         aria-label="Title" class="input w-full mb-4" maxlength="255" autofocus />
 
-    <div class="text-sm text-base-content/60 mb-1">{{ goal ? 'Target amount' : 'Amount' }}</div>
+    <div class="mb-1.5 text-xs font-semibold">{{ goal ? 'Target amount' : 'Amount' }}</div>
     <AmountField v-model="form.amount" :signed="false" :max="99_999_999.99" :autofocus="false" grouped
         :placeholder="goal ? 'Target amount' : 'Amount'" :label="goal ? 'Target amount' : 'Amount'" />
 
     <div v-if="!goal" class="mb-3">
-        <div class="text-sm text-base-content/60 mb-1">Frequency</div>
+        <div class="mb-1.5 text-xs font-semibold">Frequency</div>
         <SegmentedControl v-model="form.length" block size="sm" label="Budget length" :options="lengthOptions" />
     </div>
 
     <!-- One row of two fields for both types, so switching Limit/Goal swaps fields in place. -->
     <div class="grid grid-cols-2 gap-3" :class="goal ? 'mb-4' : 'mb-1'">
         <div class="min-w-0">
-            <label :for="startId" class="block text-sm text-base-content/60 mb-1">Start date</label>
+            <label :for="startId" class="mb-1.5 text-xs font-semibold">Start date</label>
             <DateField v-model="form.start_date" :input-id="startId" aria-label="Start date"
                 :min="goal ? '' : (form.start_min || '')" :max="goal ? startMax : today"
                 @update:model-value="form.start_auto = false" />
         </div>
         <div v-if="goal" class="min-w-0">
-            <div class="text-sm text-base-content/60 mb-1">Deadline (optional)</div>
+            <div class="mb-1.5 text-xs font-semibold">Deadline (optional)</div>
             <DateField v-model="form.target_date" clearable aria-label="Deadline" placeholder="No deadline"
                 :min="deadlineMin || ''" />
         </div>
@@ -85,7 +85,7 @@
             </div>
             <div v-else class="flex flex-col gap-3 mb-4">
                 <div>
-                    <label :for="typeId" class="block text-sm text-base-content/60 mb-1">Transaction type</label>
+                    <label :for="typeId" class="mb-1.5 text-xs font-semibold">Transaction type</label>
                     <select :id="typeId" v-model="form.scope_type_id" class="select w-full" aria-label="Transaction type">
                         <option value="" disabled>Pick a type…</option>
                         <option v-for="t in availableTypes" :key="t.id" :value="t.id">
@@ -94,7 +94,7 @@
                     </select>
                 </div>
                 <div v-if="form.limit_by === 'field_sum'">
-                    <label :for="fieldId" class="block text-sm text-base-content/60 mb-1">Number field</label>
+                    <label :for="fieldId" class="mb-1.5 text-xs font-semibold">Number field</label>
                     <select v-if="numericFields.length" :id="fieldId" v-model="form.scope_field" class="select w-full"
                         aria-label="Number field">
                         <option value="" disabled>Pick a field…</option>
@@ -140,7 +140,7 @@
     <details v-if="goal && !jarLinked" class="mb-2" :open="showMore" @toggle="showMore = $event.target.open">
         <summary class="text-sm text-base-content/60 cursor-pointer mb-2 rounded-field px-1 -mx-1 py-0.5 hover:bg-base-200">More options</summary>
         <label class="block">
-            <span class="block text-sm text-base-content/60 mb-1">Already saved</span>
+            <span class="mb-1.5 text-xs font-semibold">Already saved</span>
             <AmountField v-model="form.start_amount" :signed="false" :max="99_999_999.99" :autofocus="false" grouped
                 :required="false" placeholder="0" label="Already saved" />
         </label>

@@ -121,7 +121,12 @@ const applyModel = (value) => {
 watch(
     model,
     (value) => {
-        if (value !== lastEmitted) applyModel(value)
+        if (value === lastEmitted) return
+
+        // An outside change (form reset, another row loaded): forget our last value, or loading the
+        // same number again later would be taken for our own typing and leave the field empty.
+        lastEmitted = undefined
+        applyModel(value)
     },
     { immediate: true },
 )
