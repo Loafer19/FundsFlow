@@ -62,14 +62,22 @@ const blank = (parentId = null) => ({
     title: '',
     parent_id: parentId ?? '',
     emoji: randomEmoji(),
-    calc_balance: false,
+    role: 'category',
+    initial_balance: null,
 })
 
 const form = ref(blank())
 const formKey = ref(0)
 
 // Unsaved changes: compared with how the form looked when it was loaded.
-const signature = (value) => JSON.stringify([value.title.trim(), value.parent_id, value.emoji, value.calc_balance])
+const signature = (value) =>
+    JSON.stringify([
+        value.title.trim(),
+        value.parent_id,
+        value.emoji,
+        value.role,
+        value.initial_balance === '' || value.initial_balance == null ? null : Number(value.initial_balance),
+    ])
 const snapshot = ref(signature(form.value))
 const dirty = computed(() => signature(form.value) !== snapshot.value)
 
@@ -89,7 +97,8 @@ const load = (tag, parentId) => {
               title: tag.title,
               parent_id: tag.parent_id ?? '',
               emoji: tag.emoji,
-              calc_balance: tag.calc_balance,
+              role: tag.role === 'account' ? 'account' : 'category',
+              initial_balance: tag.initial_balance ?? null,
           }
         : blank(parentId)
     snapshot.value = signature(form.value)

@@ -62,6 +62,18 @@ class GenerateRecurringTransactionsAction
                 'default_tags' => false,
             ];
 
+            if ($rule->isTransfer()) {
+                // A recurring transfer keeps its sides even if an account was archived since (TransferData).
+                $payload = [
+                    'at' => $at ?? $chargeDate,
+                    'amount' => $rule->amount,
+                    'note' => $rule->note,
+                    'kind' => Transaction::KIND_TRANSFER,
+                    'from_tag_id' => $rule->transferTagId(Transaction::LINK_FROM),
+                    'to_tag_id' => $rule->transferTagId(Transaction::LINK_TO),
+                ];
+            }
+
             $type = $rule->transactionType;
 
             if ($rule->transaction_type_id && $type) {
@@ -169,7 +181,7 @@ class GenerateRecurringTransactionsAction
             return;
         }
 
-        $emoji = $transaction->amount > 0 ? '📈' : '📉';
+        $emoji = $transaction->isTransfer() ? '↔️' : ($transaction->amount > 0 ? '📈' : '📉');
         $note = $transaction->note ? " — {$transaction->note}" : '';
         $user = $rule->user;
 

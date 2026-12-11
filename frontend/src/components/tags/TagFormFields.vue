@@ -40,24 +40,39 @@
         </details>
     </div>
 
-    <label class="flex items-center justify-between gap-3 cursor-pointer mb-1 rounded-field px-1 -mx-1 hover:bg-base-200">
-        <span class="flex items-center gap-1 text-sm">
-            Show in Balances
-            <span class="tooltip tooltip-top before:max-w-56 before:text-left" :data-tip="balancesHint" tabindex="0"
-                role="img" :aria-label="balancesHint">
+    <div class="mb-4">
+        <div class="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+            Role
+            <span class="tooltip tooltip-top before:max-w-56 before:text-left font-normal" :data-tip="roleHint" tabindex="0"
+                role="img" :aria-label="roleHint">
                 <Info :size="14" class="text-base-content/60" />
             </span>
+        </div>
+        <SegmentedControl v-model="role" block size="sm" label="Tag role" :options="roleOptions" />
+        <p class="mt-1.5 text-xs text-base-content/60">
+            {{ role === 'account'
+                ? 'A card, cash or a jar: it gets a balance in Analytics and can send or receive transfers.'
+                : 'Labels what money was spent on or came from.' }}
+        </p>
+    </div>
+
+    <label v-if="role === 'account'" class="mb-4 block">
+        <span class="mb-1.5 block text-xs font-semibold">Initial balance</span>
+        <input v-model="initialBalance" type="number" step="0.01" inputmode="decimal" placeholder="0"
+            aria-label="Initial balance" class="input w-full tabular-nums" />
+        <span class="mt-1.5 block text-xs text-base-content/60">
+            Money on it before your first transaction here (can be negative, e.g. a credit card). Counts in All time
+            balances.
         </span>
-        <input v-model="form.calc_balance" type="checkbox" class="toggle toggle-primary toggle-sm" />
     </label>
-    <p class="text-xs text-base-content/60 mb-4">Adds a balance row for this tag (with its sub-tags) in Analytics.</p>
 </template>
 
 <script setup>
-import { Info, X } from '@lucide/vue'
+import { Info, Tag as TagIcon, Wallet, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useTagsStore } from '../../services/tags.js'
 import LazyEmojiPicker from '../LazyEmojiPicker.js'
+import SegmentedControl from '../SegmentedControl.vue'
 import TagPicker from '../TagPicker.vue'
 
 defineProps({
@@ -68,7 +83,27 @@ defineProps({
 const form = defineModel({ type: Object, required: true })
 const tagsStore = useTagsStore()
 
-const balancesHint = 'Shows the net balance of transactions with this tag in the Balances card of Analytics'
+const roleHint =
+    'Accounts show a balance in Analytics (initial balance + their transactions + transfers) and can move money to each other with a Transfer'
+const roleOptions = [
+    { value: 'category', label: 'Category', icon: TagIcon },
+    { value: 'account', label: 'Account', icon: Wallet },
+]
+
+// Back to a category: no starting balance.
+const role = computed({
+    get: () => (form.value.role === 'account' ? 'account' : 'category'),
+    set: (value) => {
+        form.value.role = value
+        if (value !== 'account') form.value.initial_balance = null
+    },
+})
+const initialBalance = computed({
+    get: () => form.value.initial_balance ?? '',
+    set: (value) => {
+        form.value.initial_balance = value === '' || value == null || Number.isNaN(Number(value)) ? null : Number(value)
+    },
+})
 
 // The picker is mounted only while open (it is a separate chunk).
 const pickerOpen = ref(false)

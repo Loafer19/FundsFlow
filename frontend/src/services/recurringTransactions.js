@@ -65,7 +65,9 @@ export const useRecurringTransactionsStore = defineStore('recurringTransactions'
                 this.rules.push(response.data)
                 this.persist()
 
-                toasts.success('Recurring payment created!')
+                toasts.success(
+                    response.data.kind === 'transfer' ? 'Recurring transfer created!' : 'Recurring payment created!',
+                )
 
                 return true
             } catch (error) {
@@ -87,7 +89,9 @@ export const useRecurringTransactionsStore = defineStore('recurringTransactions'
                 this.rules[index] = response.data
                 this.persist()
 
-                toasts.success('Recurring payment updated!')
+                toasts.success(
+                    response.data.kind === 'transfer' ? 'Recurring transfer updated!' : 'Recurring payment updated!',
+                )
 
                 return true
             } catch (error) {

@@ -233,6 +233,15 @@ class TelegramEditor
                 return ['ok' => 0, 'e' => TelegramCopy::TRANSACTION_NOT_FOUND];
             }
 
+            if ($transaction->isTransfer()) {
+                // A transfer keeps its two accounts (they change in the app); the amount stays positive.
+                $transaction = $this->updateTransaction->execute($user, $transaction, ['amount' => abs($amount), 'at' => $at]);
+                $this->history->outcome($chatId, $user, 'Edited: ' . TelegramHistory::transactionLine($user, $transaction));
+                $this->afterTransactionSave($user, $chatId, $editorId, $ref, $transaction);
+
+                return ['ok' => 1, 'm' => 'Transfer updated!'];
+            }
+
             $transaction = $this->updateTransaction->execute($user, $transaction, [
                 'amount' => $amount,
                 'at' => $at,
@@ -329,6 +338,10 @@ class TelegramEditor
 
         if (!$transaction) {
             return ['ok' => 0, 'e' => 'All tags work for saved transactions'];
+        }
+
+        if ($transaction->isTransfer()) {
+            return ['ok' => 0, 'e' => TelegramCopy::TRANSFER_NO_TAGS];
         }
 
         if (!($ref['card'] ?? null)) {

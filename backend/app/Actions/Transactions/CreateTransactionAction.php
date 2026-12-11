@@ -8,7 +8,9 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Support\TagIds;
 use App\Support\TransactionTypeData;
+use App\Support\TransferData;
 use App\Support\UserAnalytics;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 
 class CreateTransactionAction
@@ -20,12 +22,17 @@ class CreateTransactionAction
     {
         Gate::forUser($user)->authorize('create', Transaction::class);
 
+        if (TransferData::requested($data)) {
+            return $this->createTransfer($user, $data, $source, $allowArchivedType);
+        }
+
         // Type, field values and the amount a computed field fills; the type's default tags join in
         // unless the client already showed them as editable picks (default_tags=false, the web form).
         $typed = TransactionTypeData::forCreate($user, $data, $requireAllFields, $allowArchivedType);
         $defaultTags = (bool) ($data['default_tags'] ?? true) ? $typed['tag_ids'] : [];
-        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags']);
+        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags'], $data['from_tag_id'], $data['to_tag_id']);
         $data['amount'] = $typed['amount'];
+        $data['kind'] = Transaction::KIND_STANDARD;
 
         if ($typed['transaction_type_id'] !== null) {
             $data['transaction_type_id'] = $typed['transaction_type_id'];
@@ -41,6 +48,35 @@ class CreateTransactionAction
 
         $transaction->tags()->attach($tags);
 
+        return $this->created($user, $transaction);
+    }
+
+    /**
+     * One row, a positive amount, a 'from' and a 'to' account link; no type, no other tags. $keepAccounts
+     * (recurring occurrences, like an archived type) accepts the given accounts even if archived or no
+     * longer accounts since the rule was set up.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function createTransfer(User $user, array $data, TransactionSource $source, bool $keepAccounts = false): Transaction
+    {
+        $transfer = TransferData::resolve($user, $data, $keepAccounts
+            ? ['from' => is_numeric($data['from_tag_id'] ?? null) ? (int) $data['from_tag_id'] : null, 'to' => is_numeric($data['to_tag_id'] ?? null) ? (int) $data['to_tag_id'] : null]
+            : []);
+
+        $attributes = Arr::only($data, ['at', 'note', 'location', 'external_source', 'external_id', 'external_meta', 'import_batch_id']);
+        $attributes['amount'] = $transfer['amount'];
+        $attributes['kind'] = Transaction::KIND_TRANSFER;
+        $attributes['source'] = $source;
+
+        $transaction = $user->transactions()->create($attributes);
+        $transaction->tags()->attach(TransferData::links($transfer['from'], $transfer['to']));
+
+        return $this->created($user, $transaction);
+    }
+
+    private function created(User $user, Transaction $transaction): Transaction
+    {
         UserAnalytics::firstTransaction($user);
 
         // Reload from DB so the response reflects stored amount (not in-memory input).

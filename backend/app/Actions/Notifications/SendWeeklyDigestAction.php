@@ -227,6 +227,7 @@ class SendWeeklyDigestAction
     {
         $transactions = Transaction::query()
             ->where('user_id', $user->id)
+            ->standard()
             ->onDays($start, $end)
             ->with('tags')
             ->get();

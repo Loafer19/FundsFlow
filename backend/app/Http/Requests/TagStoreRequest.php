@@ -39,7 +39,11 @@ class TagStoreRequest extends FormRequest
             'parent_id' => $parentIdRules,
             'title' => $presence . '|string|max:255',
             'emoji' => $presence . '|string|max:255',
-            'calc_balance' => $presence . '|boolean',
+            // role replaces calc_balance; calc_balance is still read as an alias (true = account) for older clients.
+            'role' => ['sometimes', Rule::in(Tag::ROLES)],
+            'calc_balance' => 'sometimes|boolean',
+            // Only an account keeps it (CreateTagAction / UpdateTagAction clear it on a category).
+            'initial_balance' => 'sometimes|nullable|numeric|between:-9999999999999.99,9999999999999.99',
         ];
     }
 

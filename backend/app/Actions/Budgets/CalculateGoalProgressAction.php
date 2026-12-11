@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
  * - A goal linked to a monobank jar (budgets.monobank_jar_id) uses the jar
  *   balance from client-info instead of tagged contributions. Deadline,
  *   required pace and the projected date still run off that saved amount.
+ * - Transfers (kind = 'transfer') never count: they move money between accounts.
  * - Pace = contributions over the last ~3 months (or since start when newer),
  *   per day over at least 30 days, so one early transfer does not project an
  *   unrealistic rate.
@@ -150,8 +151,10 @@ class CalculateGoalProgressAction
 
         $tagIds = TagTree::for($user)->expand($tagIds);
 
+        // Transfers between accounts do not count toward a goal (only income/expenses with its tags do).
         $sum = Transaction::query()
             ->where('user_id', $user->id)
+            ->standard()
             ->onDays($from, $to)
             ->whereHas('tags', fn ($query) => $query->whereIn('tags.id', $tagIds))
             ->sum('amount');

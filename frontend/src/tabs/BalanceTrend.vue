@@ -84,17 +84,17 @@ const openAdd = () => transactionsStore.openForm()
 
 const hasPeriodData = computed(() => {
     const { currentStart, currentEnd } = props.dateRange
-    return transactionsStore.filteredByDateRangeAndTags(currentStart, currentEnd).length > 0
+    return transactionsStore.standardByDateRangeAndTags(currentStart, currentEnd).length > 0
 })
 
 const hasPrevious = computed(() => {
     const { previousStart, previousEnd } = props.dateRange
-    return transactionsStore.filteredByDateRangeAndTags(previousStart, previousEnd).length > 0
+    return transactionsStore.standardByDateRangeAndTags(previousStart, previousEnd).length > 0
 })
 
 // Running (cumulative) net of the period's tag-filtered transactions, one point per day, starting from 0.
 const calculateBalance = (start, end) => {
-    const dailyTotals = transactionsStore.filteredByDateRangeAndTags(start, end).reduce((acc, t) => {
+    const dailyTotals = transactionsStore.standardByDateRangeAndTags(start, end).reduce((acc, t) => {
         const dateStr = toLocalDateStr(t.at)
         acc[dateStr] = (acc[dateStr] || 0) + t.amount
         return acc

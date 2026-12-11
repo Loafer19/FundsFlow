@@ -3,9 +3,12 @@
 namespace App\Actions\RecurringTransactions;
 
 use App\Models\RecurringTransaction;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Support\RecurringTypeData;
 use App\Support\TagIds;
+use App\Support\TransferData;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 
 class CreateRecurringTransactionAction
@@ -22,6 +25,12 @@ class CreateRecurringTransactionAction
         // model reflects it immediately (the DB column default doesn't
         // populate back into this instance until it's re-fetched).
         $data['active'] = true;
+
+        if (TransferData::requested($data)) {
+            return $this->createTransfer($user, $data);
+        }
+        unset($data['from_tag_id'], $data['to_tag_id']);
+        $data['kind'] = Transaction::KIND_STANDARD;
 
         $typed = RecurringTypeData::forWrite(
             $user,
@@ -50,6 +59,27 @@ class CreateRecurringTransactionAction
 
         $rule = $user->recurringTransactions()->create($data);
         $rule->tags()->sync($tagIds);
+
+        return $rule->load(['tags', 'transactionType']);
+    }
+
+    /**
+     * A recurring transfer (e.g. monthly savings): positive amount, a 'from' and a 'to' account; no type.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function createTransfer(User $user, array $data): RecurringTransaction
+    {
+        $transfer = TransferData::resolve($user, $data);
+
+        $attributes = Arr::only($data, ['note', 'frequency', 'starts_at', 'next_run_at', 'ends_at', 'active']);
+        $attributes['amount'] = $transfer['amount'];
+        $attributes['kind'] = Transaction::KIND_TRANSFER;
+        $attributes['transaction_type_id'] = null;
+        $attributes['data'] = null;
+
+        $rule = $user->recurringTransactions()->create($attributes);
+        $rule->tags()->sync(TransferData::links($transfer['from'], $transfer['to'], withAmount: false));
 
         return $rule->load(['tags', 'transactionType']);
     }

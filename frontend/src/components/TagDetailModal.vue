@@ -154,7 +154,8 @@ const parentTag = computed(() =>
 
 // The tag with all of its descendants; the global tag filter is ignored here (the tag is the filter).
 const ids = computed(() => (tagId.value == null ? new Set() : tagsStore.descendantIds(tagId.value)))
-const onSide = (t) => (isExpenses.value ? t.amount < 0 : t.amount > 0)
+// Transfers between accounts are neither side.
+const onSide = (t) => t.kind !== 'transfer' && (isExpenses.value ? t.amount < 0 : t.amount > 0)
 const hasAny = (t, set) => (t.tags ?? []).some((x) => set.has(x.id))
 const inRange = (start, end) =>
     transactionsStore.filteredByDateRange(start, end).filter((t) => onSide(t) && hasAny(t, ids.value))

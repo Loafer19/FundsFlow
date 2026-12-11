@@ -17,10 +17,23 @@ class TagResource extends JsonResource
             'parent_id' => $this->parent_id,
             'title' => $this->title,
             'emoji' => $this->emoji,
-            'calc_balance' => $this->calc_balance,
+            // 'category' or 'account' (an account holds money: balance row, transfer ends).
+            'role' => $this->role,
+            'initial_balance' => $this->initial_balance !== null ? (float) $this->initial_balance : null,
+            // Legacy alias of role === 'account' for older clients.
+            'calc_balance' => $this->role === 'account',
+            // On a transaction or recurring rule: the link's side of a transfer ('from' / 'to', null otherwise)
+            // and its amount (null for now). Not the tag's own role above.
+            'link_role' => $this->when($this->onLink(), fn () => $this->pivot->role),
+            'link_amount' => $this->whenPivotLoaded('tag_transaction', fn () => $this->pivot->amount !== null ? (float) $this->pivot->amount : null),
             'archived_at' => $this->deleted_at?->toIso8601String(),
             // Only on the tag list (withCount); nested copies on transactions/budgets omit it.
             'transactions_count' => $this->whenCounted('transactions'),
         ];
+    }
+
+    private function onLink(): bool
+    {
+        return $this->hasPivotLoaded('tag_transaction') || $this->hasPivotLoaded('recurring_transaction_tag');
     }
 }

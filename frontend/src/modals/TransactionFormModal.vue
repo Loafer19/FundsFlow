@@ -19,14 +19,17 @@
 
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Amount</legend>
-                    <AmountField ref="amountField" v-model="transaction.amount" :linked="typed.isLinked.value"
-                        @manual="typed.onManualAmount">
-                        <template #hint>
+                    <AmountField ref="amountField" v-model="transaction.amount" v-model:transfer="isTransfer" allow-transfer
+                        :linked="!isTransfer && typed.isLinked.value" @manual="typed.onManualAmount">
+                        <template v-if="!isTransfer" #hint>
                             <TypeAmountHint :hint="typed.hint.value" @reset="typed.resetAmount" />
                         </template>
                     </AmountField>
-                    <p v-if="goalHint" class="text-xs text-base-content/60 -mt-3 mb-4">{{ goalHint }}</p>
+                    <p v-if="goalHint && !isTransfer" class="text-xs text-base-content/60 -mt-3 mb-4">{{ goalHint }}</p>
                 </fieldset>
+
+                <TransferAccountsField v-if="isTransfer" v-model:from="transaction.from_tag_id"
+                    v-model:to="transaction.to_tag_id" :keep="keptTags" />
 
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Note</legend>
@@ -34,12 +37,14 @@
                         class="input w-full mb-4" maxlength="255" />
                 </fieldset>
 
-                <TypeChips :model-value="transaction.transaction_type_id" @pick="typed.pickType" />
+                <template v-if="!isTransfer">
+                    <TypeChips :model-value="transaction.transaction_type_id" @pick="typed.pickType" />
 
-                <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
+                    <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
+                </template>
 
                 <div class="flex flex-col gap-3">
-                    <CollapseRow :open="openSections.tags" :icon="TagIcon" label="Tags" @toggle="toggleSection('tags')">
+                    <CollapseRow v-if="!isTransfer" :open="openSections.tags" :icon="TagIcon" label="Tags" @toggle="toggleSection('tags')">
                         <template #summary>
                             <template v-if="selectedTags.length">
                                 <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
@@ -124,6 +129,7 @@ import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
 import DrawerBox from '../components/DrawerBox.vue'
 import TagPicker from '../components/TagPicker.vue'
+import TransferAccountsField from '../components/TransferAccountsField.vue'
 import TypeAmountHint from '../components/TypeAmountHint.vue'
 import TypeChips from '../components/TypeChips.vue'
 import TypeFieldsCard from '../components/TypeFieldsCard.vue'
@@ -134,6 +140,7 @@ import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { transferSides } from '../services/transfers.js'
 import { useTypedTransaction } from '../services/typedTransaction.js'
 
 const transactionsStore = useTransactionsStore()
@@ -151,6 +158,9 @@ const blank = () => ({
     tags: [],
     transaction_type_id: null,
     data: {},
+    kind: 'standard',
+    from_tag_id: null,
+    to_tag_id: null,
 })
 
 const transaction = ref(blank())
@@ -169,6 +179,31 @@ useTelegramPrimary('transaction_form_modal', {
 })
 
 const isEdit = computed(() => Boolean(transaction.value.id))
+
+// Transfer mode: money moves between two account tags; no type, no tags, no sign.
+const keptTags = ref([])
+const isTransfer = computed({
+    get: () => transaction.value.kind === 'transfer',
+    set: (value) => {
+        transaction.value.kind = value ? 'transfer' : 'standard'
+        if (!value) return
+        // Prefill from account tags already picked (in order), when the sides are still empty.
+        const accounts = transaction.value.tags.filter((id) => tagsStore.accounts.some((tag) => tag.id === id))
+        if (transaction.value.from_tag_id == null && accounts[0] !== undefined)
+            transaction.value.from_tag_id = accounts[0]
+        if (transaction.value.to_tag_id == null && accounts[1] !== undefined) transaction.value.to_tag_id = accounts[1]
+    },
+})
+const transferWas = computed(
+    () => transactionsStore.transactions.find((row) => row.id === transaction.value.id)?.kind === 'transfer',
+)
+const transferProblem = computed(() => {
+    if (!isTransfer.value) return ''
+    const { from_tag_id: from, to_tag_id: to } = transaction.value
+    if (from == null || to == null) return 'Pick both accounts'
+    if (from === to) return 'Pick two different accounts'
+    return ''
+})
 
 // Tags, place and files start closed with a one-line summary; they open on demand.
 const openSections = reactive({ tags: false, place: false, files: false })
@@ -212,6 +247,9 @@ const signature = () =>
         tags: [...(transaction.value.tags ?? [])].sort((a, b) => a - b),
         type: transaction.value.transaction_type_id ?? null,
         data: transaction.value.data ?? {},
+        kind: transaction.value.kind,
+        from: transaction.value.kind === 'transfer' ? (transaction.value.from_tag_id ?? null) : null,
+        to: transaction.value.kind === 'transfer' ? (transaction.value.to_tag_id ?? null) : null,
         location: transaction.value.location ? [transaction.value.location.lat, transaction.value.location.lng] : null,
         pending: pendingFiles.value.map((file) => `${file.name}:${file.size}`),
     })
@@ -219,11 +257,12 @@ const signature = () =>
 const snapshot = ref('')
 const dirty = computed(() => snapshot.value !== '' && signature() !== snapshot.value)
 
-const canSave = computed(() => hasAmount.value && dirty.value && !transactionsStore.isLoading)
+const canSave = computed(() => hasAmount.value && dirty.value && !transferProblem.value && !transactionsStore.isLoading)
 
 const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
 const saveTip = computed(() => {
     if (!hasAmount.value) return 'Enter an amount to save'
+    if (transferProblem.value) return transferProblem.value
     if (!dirty.value) return 'No changes to save'
     return `${isEdit.value ? 'Update' : 'Save'} (${saveKeys})`
 })
@@ -240,6 +279,7 @@ const resetForm = () => {
     pendingFiles.value = []
     goalHint.value = ''
     locationRemoved.value = false
+    keptTags.value = []
     typed.load()
     snapshot.value = ''
 }
@@ -249,6 +289,7 @@ const load = (request) => {
     locationRemoved.value = false
     pendingFiles.value = []
     formKey.value += 1
+    keptTags.value = []
     closeSections()
 
     if (request?.transaction) {
@@ -262,7 +303,11 @@ const load = (request) => {
             transaction_type_id: row.transaction_type_id ?? null,
             data: { ...(row.data ?? {}) },
             location: row.location ?? null,
+            kind: row.kind === 'transfer' ? 'transfer' : 'standard',
+            from_tag_id: row.kind === 'transfer' ? (transferSides(row).from?.id ?? null) : null,
+            to_tag_id: row.kind === 'transfer' ? (transferSides(row).to?.id ?? null) : null,
         }
+        keptTags.value = row.tags ?? []
         typed.load({ amount: row.amount })
     } else if (request?.goal) {
         transaction.value = { ...blank(), tags: [...request.goal.tagIds] }
@@ -334,8 +379,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 const handleSubmit = async () => {
     if (!canSave.value) return
 
-    const payload = typed.payload(transaction.value)
-    if (payload.transaction_type_id) payload.default_tags = false
+    let payload
+    if (isTransfer.value) {
+        const { id, at, amount, note, location, from_tag_id, to_tag_id } = transaction.value
+        payload = { at, amount: Math.abs(Number(amount)), note, location, kind: 'transfer', from_tag_id, to_tag_id }
+        if (id) payload.id = id
+        if (!location) delete payload.location
+    } else {
+        const { kind: _kind, from_tag_id: _from, to_tag_id: _to, ...rest } = transaction.value
+        payload = typed.payload(rest)
+        if (payload.transaction_type_id) payload.default_tags = false
+        // Turning a transfer back into income/expense.
+        if (isEdit.value && transferWas.value) payload.kind = 'standard'
+    }
 
     action.value = 'save'
     let ok
@@ -361,10 +417,10 @@ const handleSubmit = async () => {
 const handleDelete = async () => {
     const label = (transaction.value.note || '').trim()
     const okConfirm = await askConfirm({
-        title: 'Delete transaction?',
+        title: isTransfer.value ? 'Delete transfer?' : 'Delete transaction?',
         message: label
             ? `“${label}” will be deleted. This cannot be undone.`
-            : 'This transaction will be deleted. This cannot be undone.',
+            : `This ${isTransfer.value ? 'transfer' : 'transaction'} will be deleted. This cannot be undone.`,
         actionLabel: 'Delete',
         danger: true,
     })

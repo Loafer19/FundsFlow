@@ -66,7 +66,8 @@ class BuildUserChartAction
         $toKey = $to->toDateString();
 
         // ListTransactionsAction is scoped by the user (authorized + $user->transactions()).
-        $all = $this->listTransactions->execute($user);
+        // Charts plot income and expenses: transfers between accounts are neither.
+        $all = $this->listTransactions->execute($user)->reject(fn (Transaction $tx) => $tx->isTransfer());
         $inRange = $this->between($all, $fromKey, $toKey);
 
         $income = (float) $inRange->filter(fn (Transaction $tx) => $tx->amount > 0)->sum('amount');

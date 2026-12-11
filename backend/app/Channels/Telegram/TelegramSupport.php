@@ -298,7 +298,11 @@ class TelegramSupport
      */
     public function formatTransactionCard(User $user, Transaction $transaction, string $headline = '✅ Saved'): string
     {
-        $money = $this->escapeHtml($this->signedMoney($user, (float) $transaction->amount));
+        $transfer = $transaction->isTransfer();
+        // A transfer is neutral: no sign.
+        $money = $this->escapeHtml($transfer
+            ? UserFormatter::formatMoney($user, (float) $transaction->amount)
+            : $this->signedMoney($user, (float) $transaction->amount));
         $date = $this->escapeHtml(self::cardDate($transaction->at));
 
         $lines = [
@@ -325,9 +329,24 @@ class TelegramSupport
             $lines[] = $place;
         }
 
-        $lines[] = self::tagLine($this->formatTagListHtml($transaction));
+        $lines[] = $transfer
+            ? '↔️ ' . $this->escapeHtml(self::transferRoute($transaction))
+            : self::tagLine($this->formatTagListHtml($transaction));
 
         return implode("\n", $lines);
+    }
+
+    /** "💳 Mono Black → 💵 Cash": the two accounts of a transfer. */
+    public static function transferRoute(Transaction $transaction): string
+    {
+        $transaction->loadMissing('tags');
+        $label = static function (string $side) use ($transaction): string {
+            $tag = $transaction->tags->first(fn ($tag) => $tag->pivot?->role === $side);
+
+            return $tag ? trim($tag->emoji . ' ' . $tag->title) : '?';
+        };
+
+        return $label(Transaction::LINK_FROM) . ' → ' . $label(Transaction::LINK_TO);
     }
 
     /**
@@ -470,19 +489,29 @@ class TelegramSupport
         $user ??= $transaction->user;
         $undo = $undo && $this->canUndo($transaction);
         $amount = (float) $transaction->amount;
-        $rows = [
-            [
-                ['text' => '🏷 Tags', 'callback_data' => "retag:{$id}"],
-                ['text' => '✏️ Amount', 'callback_data' => "editamt:{$id}"],
-            ],
-            [
-                ['text' => '📅 Date', 'callback_data' => "edate:{$id}"],
-                ['text' => '📝 Note', 'callback_data' => "enote:{$id}"],
-            ],
-            $this->signButtons('tx', $id, $amount),
-        ];
+        // A transfer: no tags (its two accounts), no expense/income switch, no type.
+        $transfer = $transaction->isTransfer();
+        $rows = $transfer
+            ? [
+                [
+                    ['text' => '✏️ Amount', 'callback_data' => "editamt:{$id}"],
+                    ['text' => '📅 Date', 'callback_data' => "edate:{$id}"],
+                ],
+                [['text' => '📝 Note', 'callback_data' => "enote:{$id}"]],
+            ]
+            : [
+                [
+                    ['text' => '🏷 Tags', 'callback_data' => "retag:{$id}"],
+                    ['text' => '✏️ Amount', 'callback_data' => "editamt:{$id}"],
+                ],
+                [
+                    ['text' => '📅 Date', 'callback_data' => "edate:{$id}"],
+                    ['text' => '📝 Note', 'callback_data' => "enote:{$id}"],
+                ],
+                $this->signButtons('tx', $id, $amount),
+            ];
 
-        if ($user && $this->liveTypes($user)->isNotEmpty()) {
+        if (!$transfer && $user && $this->liveTypes($user)->isNotEmpty()) {
             $rows[] = [$this->typeButton('tx', $id, $transaction->transactionType)];
         }
 

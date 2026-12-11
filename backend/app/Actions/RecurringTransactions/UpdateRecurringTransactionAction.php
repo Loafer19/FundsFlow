@@ -4,11 +4,15 @@ namespace App\Actions\RecurringTransactions;
 
 use App\Enums\RecurringFrequency;
 use App\Models\RecurringTransaction;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Support\RecurringTypeData;
 use App\Support\TagIds;
+use App\Support\TransferData;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class UpdateRecurringTransactionAction
 {
@@ -18,6 +22,27 @@ class UpdateRecurringTransactionAction
     public function execute(User $user, RecurringTransaction $recurringTransaction, array $data): RecurringTransaction
     {
         Gate::forUser($user)->authorize('update', $recurringTransaction);
+
+        $wasTransfer = $recurringTransaction->isTransfer();
+        $kind = $data['kind'] ?? $recurringTransaction->kind;
+        $transfer = null;
+
+        if ($kind === Transaction::KIND_TRANSFER) {
+            $recurringTransaction->loadMissing('tags');
+            $transfer = TransferData::resolve($user, $data, $wasTransfer
+                ? [
+                    'from' => $recurringTransaction->transferTagId(Transaction::LINK_FROM),
+                    'to' => $recurringTransaction->transferTagId(Transaction::LINK_TO),
+                    'amount' => (float) $recurringTransaction->amount,
+                ]
+                : ['amount' => abs((float) $recurringTransaction->amount)]);
+            $data['amount'] = $transfer['amount'];
+            unset($data['tags']);
+        } elseif ($wasTransfer && (!array_key_exists('amount', $data) || $data['amount'] === null)) {
+            throw ValidationException::withMessages(['amount' => 'Amount is required! Enter it as income (+) or an expense (−).']);
+        }
+        unset($data['from_tag_id'], $data['to_tag_id']);
+        $data['kind'] = $kind;
 
         // PATCH without `tags` must keep the current tags; only an explicit key (even [] / null) syncs.
         $syncTags = array_key_exists('tags', $data);
@@ -52,7 +77,11 @@ class UpdateRecurringTransactionAction
         $nextRun = $data['next_run_at'] ?? $recurringTransaction->next_run_at->toDateString();
         $typeTouched = array_key_exists('transaction_type_id', $data) || array_key_exists('data', $data);
 
-        if ($typeTouched) {
+        if ($transfer !== null) {
+            // A transfer has no type.
+            $data['transaction_type_id'] = null;
+            $data['data'] = null;
+        } elseif ($typeTouched) {
             $typed = RecurringTypeData::forWrite(
                 $user,
                 [
@@ -86,11 +115,24 @@ class UpdateRecurringTransactionAction
         }
         unset($data['add_options'], $data['default_tags']);
 
-        $recurringTransaction->update($data);
+        DB::transaction(function () use ($recurringTransaction, $data, $transfer, $wasTransfer, $syncTags, $tagIds) {
+            $recurringTransaction->update($data);
 
-        if ($syncTags) {
-            $recurringTransaction->tags()->sync($tagIds);
-        }
+            if ($transfer !== null) {
+                $recurringTransaction->tags()->sync(TransferData::links($transfer['from'], $transfer['to'], withAmount: false));
+
+                return;
+            }
+
+            if ($wasTransfer) {
+                // Back to income/expense: the two accounts stay on as plain tags unless new tags are given.
+                DB::table('recurring_transaction_tag')->where('recurring_transaction_id', $recurringTransaction->id)->update(['role' => null]);
+            }
+
+            if ($syncTags) {
+                $recurringTransaction->tags()->sync($tagIds);
+            }
+        });
 
         return $recurringTransaction->load(['tags', 'transactionType']);
     }

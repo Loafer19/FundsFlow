@@ -25,6 +25,7 @@ use App\Support\Currency\NbuRates;
 use App\Support\PeriodRange;
 use App\Support\TagTree;
 use App\Support\TransactionTypeData;
+use App\Support\TransferData;
 use App\Support\UserFormatter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -159,17 +160,18 @@ class AgentToolExecutor
                 ],
                 'required' => ['proposals'],
             ]),
-            'create_transaction' => self::fn('create_transaction', 'Propose creating a transaction. Stages Confirm/Cancel. Amount signed: negative=expense, positive=income (may be omitted when the type fills it from fields). Date YYYY-MM-DD.', [
+            'create_transaction' => self::fn('create_transaction', 'Propose creating a transaction. Stages Confirm/Cancel. Amount signed: negative=expense, positive=income (may be omitted when the type fills it from fields). Date YYYY-MM-DD. Money moved between two of the user\'s own accounts (card → cash, card → savings) is a transfer: kind "transfer", a positive amount, from_tag_id and to_tag_id (account tags, role "account" in list_tags), no tag_ids or type; it is not income or an expense.', [
                 'type' => 'object',
                 'properties' => [
                     'amount' => ['type' => 'number'],
                     'at' => ['type' => 'string', 'description' => 'YYYY-MM-DD; default today'],
                     'note' => ['type' => 'string'],
                     'tag_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                    ...self::transferToolProperties(),
                     ...AgentTypeFields::toolProperties(),
                 ],
             ]),
-            'update_transaction' => self::fn('update_transaction', 'Propose updating a transaction by id. Stages Confirm/Cancel.', [
+            'update_transaction' => self::fn('update_transaction', 'Propose updating a transaction by id. Stages Confirm/Cancel. A transfer (kind "transfer") takes at, note, a positive amount, from_tag_id, to_tag_id. kind "transfer" + from_tag_id/to_tag_id turns a row into a transfer; kind "standard" + a signed amount turns a transfer back into income/expense.', [
                 'type' => 'object',
                 'properties' => [
                     'id' => ['type' => 'integer'],
@@ -177,6 +179,7 @@ class AgentToolExecutor
                     'at' => ['type' => 'string'],
                     'note' => ['type' => 'string'],
                     'tag_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                    ...self::transferToolProperties(),
                     ...AgentTypeFields::toolProperties(),
                 ],
                 'required' => ['id'],
@@ -314,7 +317,8 @@ class AgentToolExecutor
             'title' => (string) $tag->title,
             'emoji' => (string) $tag->emoji,
             'parent_id' => $tag->parent_id !== null ? (int) $tag->parent_id : null,
-            'calc_balance' => (bool) $tag->calc_balance,
+            'role' => (string) $tag->role,
+            ...($tag->isAccount() && $tag->initial_balance !== null ? ['initial_balance' => (float) $tag->initial_balance] : []),
             ...($tag->trashed() ? ['archived' => true] : []),
         ])->values()->all();
 
@@ -515,7 +519,7 @@ class AgentToolExecutor
             : $user->nowInTimezone()->format('Y-m');
 
         $transactions = $this->listTransactions->execute($user)
-            ->filter(fn (Transaction $tx) => $tx->at && $tx->at->format('Y-m') === $month);
+            ->filter(fn (Transaction $tx) => !$tx->isTransfer() && $tx->at && $tx->at->format('Y-m') === $month);
 
         $income = (float) $transactions->filter(fn (Transaction $tx) => $tx->amount > 0)->sum('amount');
         $expense = (float) $transactions->filter(fn (Transaction $tx) => $tx->amount < 0)->sum('amount');
@@ -638,6 +642,10 @@ class AgentToolExecutor
      */
     public function prepareCreateTransaction(User $user, array $args): array
     {
+        if (($args['kind'] ?? null) === Transaction::KIND_TRANSFER) {
+            return $this->prepareTransfer($user, $args);
+        }
+
         $typed = $this->typeFields->fromArgs($user, $args);
         $type = $typed['type'];
         $values = $type ? AgentTypeFields::evaluate($type, $typed['fields']) : [];
@@ -694,6 +702,16 @@ class AgentToolExecutor
             throw new \InvalidArgumentException('transaction not found');
         }
 
+        $kind = $args['kind'] ?? $tx->kind;
+
+        if ($kind === Transaction::KIND_TRANSFER) {
+            return $this->prepareTransfer($user, $args, $tx);
+        }
+
+        if ($tx->isTransfer() && !(array_key_exists('amount', $args) && is_numeric($args['amount']) && (float) $args['amount'] != 0.0)) {
+            throw new \InvalidArgumentException('amount is required (signed: negative=expense, positive=income) to turn a transfer into a transaction');
+        }
+
         $amount = array_key_exists('amount', $args) && is_numeric($args['amount'])
             ? (float) $args['amount']
             : (float) $tx->amount;
@@ -712,6 +730,10 @@ class AgentToolExecutor
             'note' => $note,
             'tag_ids' => $tagIds,
         ];
+
+        if ($tx->isTransfer()) {
+            $payload['kind'] = Transaction::KIND_STANDARD;
+        }
 
         $typed = $this->typeFields->fromArgs($user, $args, $tx);
 
@@ -755,6 +777,9 @@ class AgentToolExecutor
 
         $payload = ['id' => $id];
         $card = $this->transactionCard($user, 'delete', [
+            'kind' => $tx->kind,
+            'from_tag_id' => $tx->transferTagId(Transaction::LINK_FROM),
+            'to_tag_id' => $tx->transferTagId(Transaction::LINK_TO),
             'amount' => (float) $tx->amount,
             'at' => $tx->at->format('Y-m-d'),
             'note' => $tx->note,
@@ -778,6 +803,10 @@ class AgentToolExecutor
      */
     public function transactionCard(User $user, string $mode, array $payload, ?Transaction $before = null, int $files = 0): array
     {
+        if (($payload['kind'] ?? null) === Transaction::KIND_TRANSFER) {
+            return $this->transferCard($user, $mode, $payload, $before);
+        }
+
         $amount = (float) ($payload['amount'] ?? 0);
         $at = (string) ($payload['at'] ?? $user->todayDateString());
         $note = is_string($payload['note'] ?? null) && $payload['note'] !== '' ? $payload['note'] : null;
@@ -848,6 +877,17 @@ class AgentToolExecutor
             ? (is_array($before[$key]) ? (implode(' · ', $before[$key]) ?: 'No tags') : (string) $before[$key]) . ' → ' . $value
             : $value;
         $tags = $card['tags'] === [] ? 'No tags' : implode(' · ', $card['tags']);
+
+        if (($card['kind'] ?? null) === Transaction::KIND_TRANSFER) {
+            $lines = [$card['title'], $diff('amount_formatted', (string) $card['amount_formatted']), '📅 ' . $diff('date', (string) $card['date'])];
+
+            if ($card['note'] !== null || isset($before['note'])) {
+                $lines[] = '📝 ' . $diff('note', (string) ($card['note'] ?? '—'));
+            }
+            $lines[] = '↔️ ' . (isset($before['route']) ? $before['route'] . ' → ' : '') . $card['route'];
+
+            return implode("\n", $lines);
+        }
 
         $lines = [$card['title'], $diff('amount_formatted', (string) $card['amount_formatted']), '📅 ' . $diff('date', (string) $card['date'])];
 
@@ -959,6 +999,10 @@ class AgentToolExecutor
     {
         $tagIds = $this->sanitizeOwnedTagIds($user, $payload['tag_ids'] ?? []);
 
+        if (($payload['kind'] ?? null) === Transaction::KIND_TRANSFER) {
+            return $this->createTransaction->execute($user, self::transferData($payload), $source);
+        }
+
         $data = [
             'amount' => (float) $payload['amount'],
             'at' => (string) $payload['at'],
@@ -988,6 +1032,10 @@ class AgentToolExecutor
             return null;
         }
 
+        if (($payload['kind'] ?? null) === Transaction::KIND_TRANSFER) {
+            return $this->updateTransaction->execute($user, $tx, self::transferData($payload));
+        }
+
         // UpdateTransactionAction re-checks ownership and keeps deleted tags the
         // transaction already carries; sanitizeOwnedTagIds() would drop them.
         $data = [
@@ -996,6 +1044,10 @@ class AgentToolExecutor
             'note' => $payload['note'] ?? null,
             'tags' => is_array($payload['tag_ids'] ?? null) ? $payload['tag_ids'] : [],
         ];
+
+        if (($payload['kind'] ?? null) === Transaction::KIND_STANDARD) {
+            $data['kind'] = Transaction::KIND_STANDARD;
+        }
 
         if (array_key_exists('transaction_type_id', $payload)) {
             $data += ['transaction_type_id' => $payload['transaction_type_id'], 'data' => (array) ($payload['fields'] ?? []), 'add_options' => true];
@@ -1075,7 +1127,6 @@ class AgentToolExecutor
                 'title' => $title,
                 'emoji' => self::DEFAULT_TAG_EMOJI,
                 'parent_id' => null,
-                'calc_balance' => true,
             ]);
             $created[] = trim($tag->emoji . ' ' . $tag->title);
         }
@@ -1130,7 +1181,6 @@ class AgentToolExecutor
                 $this->updateTag->execute($user, $tag, [
                     'title' => $proposal['after'],
                     'emoji' => $tag->emoji,
-                    'calc_balance' => $tag->calc_balance,
                     'parent_id' => $tag->parent_id,
                 ]);
             }
@@ -1168,6 +1218,11 @@ class AgentToolExecutor
             'at' => $tx->at?->format('Y-m-d'),
             'note' => (string) ($tx->note ?? ''),
             'source' => $tx->source?->value,
+            'kind' => $tx->kind,
+            ...($tx->isTransfer() ? [
+                'from_tag_id' => $tx->transferTagId(Transaction::LINK_FROM),
+                'to_tag_id' => $tx->transferTagId(Transaction::LINK_TO),
+            ] : []),
             'tags' => $tx->tags->map(static fn (Tag $tag): array => [
                 'id' => (int) $tag->id,
                 'title' => (string) $tag->title,
@@ -1254,6 +1309,164 @@ class AgentToolExecutor
     private static function plainNumber(float $value): string
     {
         return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+    }
+
+    /**
+     * kind / from_tag_id / to_tag_id: the transfer arguments of create_transaction and update_transaction.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private static function transferToolProperties(): array
+    {
+        return [
+            'kind' => ['type' => 'string', 'enum' => [Transaction::KIND_STANDARD, Transaction::KIND_TRANSFER], 'description' => 'transfer = money moved between two account tags'],
+            'from_tag_id' => ['type' => 'integer', 'description' => 'transfer: the account tag the money leaves'],
+            'to_tag_id' => ['type' => 'integer', 'description' => 'transfer: the account tag the money goes to'],
+        ];
+    }
+
+    /**
+     * Stage a new transfer, or an edit of one (or turning a transaction into one) when $tx is given.
+     *
+     * @param array<string, mixed> $args
+     * @return array{payload: array<string, mixed>, preview: string, card: array<string, mixed>}
+     */
+    private function prepareTransfer(User $user, array $args, ?Transaction $tx = null): array
+    {
+        $wasTransfer = $tx?->isTransfer() ?? false;
+        $input = [
+            'from_tag_id' => $args['from_tag_id'] ?? null,
+            'to_tag_id' => $args['to_tag_id'] ?? null,
+            'tags' => $args['tag_ids'] ?? [],
+        ];
+
+        if (isset($args['amount']) && is_numeric($args['amount'])) {
+            $input['amount'] = abs((float) $args['amount']);
+        }
+
+        $current = match (true) {
+            $tx === null => [],
+            $wasTransfer => [
+                'from' => $tx->transferTagId(Transaction::LINK_FROM),
+                'to' => $tx->transferTagId(Transaction::LINK_TO),
+                'amount' => (float) $tx->amount,
+            ],
+            default => ['amount' => abs((float) $tx->amount)],
+        };
+
+        try {
+            $transfer = TransferData::resolve($user, $input, $current);
+        } catch (ValidationException $e) {
+            throw new \InvalidArgumentException(collect($e->errors())->flatten()->first() ?? 'invalid transfer');
+        }
+
+        $payload = [
+            'kind' => Transaction::KIND_TRANSFER,
+            'amount' => $transfer['amount'],
+            'at' => $this->optionalDate($args['at'] ?? null) ?? ($tx?->at->format('Y-m-d') ?? $user->todayDateString()),
+            'note' => array_key_exists('note', $args)
+                ? (is_string($args['note']) ? mb_substr(trim($args['note']), 0, 255) : null)
+                : $tx?->note,
+            'from_tag_id' => $transfer['from'],
+            'to_tag_id' => $transfer['to'],
+        ];
+
+        if ($tx) {
+            $payload = ['id' => (int) $tx->id, ...$payload];
+        }
+
+        $card = $this->transactionCard($user, $tx ? 'update' : 'create', $payload, $tx);
+
+        return ['payload' => $payload, 'preview' => self::cardText($card), 'card' => $card];
+    }
+
+    /**
+     * The confirm card of a transfer: neutral amount, 📅, 📝, ↔️ From → To.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function transferCard(User $user, string $mode, array $payload, ?Transaction $before): array
+    {
+        $amount = (float) ($payload['amount'] ?? 0);
+        $at = (string) ($payload['at'] ?? $user->todayDateString());
+        $note = is_string($payload['note'] ?? null) && $payload['note'] !== '' ? $payload['note'] : null;
+        $route = $this->transferRoute($user, $payload['from_tag_id'] ?? null, $payload['to_tag_id'] ?? null);
+
+        $card = [
+            'type' => 'transaction',
+            'mode' => $mode,
+            'kind' => Transaction::KIND_TRANSFER,
+            'title' => match ($mode) {
+                'update' => 'Edit transfer',
+                'delete' => 'Delete transfer',
+                default => 'Transfer',
+            },
+            'amount' => $amount,
+            'amount_formatted' => UserFormatter::formatMoney($user, $amount),
+            'date' => UserFormatter::formatDate($user, $at),
+            'note' => $note,
+            'route' => $route,
+            'tags' => [],
+            'files' => 0,
+        ];
+
+        if ($mode === 'update' && $before) {
+            $changed = [];
+            $oldAmount = (float) $before->amount;
+
+            if (!$before->isTransfer() || round($oldAmount, 2) !== round($amount, 2)) {
+                $changed['amount_formatted'] = $before->isTransfer()
+                    ? UserFormatter::formatMoney($user, $oldAmount)
+                    : self::signedMoney($user, $oldAmount);
+            }
+
+            if ($before->at->format('Y-m-d') !== $at) {
+                $changed['date'] = UserFormatter::formatDate($user, $before->at->format('Y-m-d'));
+            }
+
+            if (($before->note ?: null) !== $note) {
+                $changed['note'] = $before->note ?: '—';
+            }
+
+            if ($before->isTransfer()) {
+                $oldRoute = $this->transferRoute($user, $before->transferTagId(Transaction::LINK_FROM), $before->transferTagId(Transaction::LINK_TO));
+
+                if ($oldRoute !== $route) {
+                    $changed['route'] = $oldRoute;
+                }
+            }
+            $card['before'] = (object) $changed;
+        }
+
+        return $card;
+    }
+
+    /** "💳 Mono Black → 💵 Cash" (archived accounts included). */
+    private function transferRoute(User $user, mixed $fromId, mixed $toId): string
+    {
+        $tags = $user->tags()->withTrashed()->whereIn('id', array_filter([(int) $fromId, (int) $toId]))->get()->keyBy('id');
+        $label = static fn (mixed $id): string => ($tag = $tags->get((int) $id)) ? trim($tag->emoji . ' ' . $tag->title) : '?';
+
+        return $label($fromId) . ' → ' . $label($toId);
+    }
+
+    /**
+     * CreateTransactionAction / UpdateTransactionAction input of a confirmed transfer payload.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private static function transferData(array $payload): array
+    {
+        return [
+            'kind' => Transaction::KIND_TRANSFER,
+            'amount' => (float) $payload['amount'],
+            'at' => (string) $payload['at'],
+            'note' => $payload['note'] ?? null,
+            'from_tag_id' => (int) $payload['from_tag_id'],
+            'to_tag_id' => (int) $payload['to_tag_id'],
+        ];
     }
 
     /**

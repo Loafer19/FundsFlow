@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\RecurringFrequency;
 use App\Models\RecurringTransaction;
+use App\Models\Transaction;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,10 @@ class RecurringTransactionStoreRequest extends FormRequest
         return [
             'amount' => $presence . '|numeric|not_in:0',
             'note' => 'nullable|string|max:255',
+            // A recurring transfer (e.g. monthly savings): from_tag_id → to_tag_id, amount > 0 (TransferData).
+            'kind' => ['sometimes', Rule::in(Transaction::KINDS)],
+            'from_tag_id' => 'sometimes|nullable|integer',
+            'to_tag_id' => 'sometimes|nullable|integer',
             'frequency' => [$presence, Rule::in(array_column(RecurringFrequency::cases(), 'value'))],
             'starts_at' => $presence . '|date',
             'ends_at' => 'nullable|date|after_or_equal:' . $startsAt,

@@ -59,6 +59,7 @@ class DashboardCardData
     {
         $query = Transaction::query()
             ->where('user_id', $user->id)
+            ->standard()
             ->onDays($from->toDateString(), $to->toDateString())
             ->with('tags:id');
 

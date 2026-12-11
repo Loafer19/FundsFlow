@@ -78,7 +78,6 @@ final class ImportTransactionsAction
                     'title' => $title,
                     'emoji' => AgentToolExecutor::DEFAULT_TAG_EMOJI,
                     'parent_id' => null,
-                    'calc_balance' => true,
                 ])->id;
             }
             $newIds[$lower] = $byTitle[$lower];

@@ -19,16 +19,33 @@ class Tag extends Model
     use HasFactory;
     use SoftDeletes;
 
+    /** A category labels what money was for; an account (card, cash, jar) holds money and can send or receive a transfer. */
+    public const ROLE_CATEGORY = 'category';
+
+    public const ROLE_ACCOUNT = 'account';
+
+    public const ROLES = [self::ROLE_CATEGORY, self::ROLE_ACCOUNT];
+
     protected $fillable = [
         'parent_id',
         'title',
         'emoji',
-        'calc_balance',
+        'role',
+        'initial_balance',
+    ];
+
+    protected $attributes = [
+        'role' => self::ROLE_CATEGORY,
     ];
 
     protected $casts = [
-        'calc_balance' => 'boolean',
+        'initial_balance' => 'decimal:2',
     ];
+
+    public function isAccount(): bool
+    {
+        return $this->role === self::ROLE_ACCOUNT;
+    }
 
     /**
      * @return BelongsTo<User, Tag>
@@ -59,7 +76,7 @@ class Tag extends Model
      */
     public function transactions(): BelongsToMany
     {
-        return $this->belongsToMany(Transaction::class);
+        return $this->belongsToMany(Transaction::class)->withPivot(['role', 'amount']);
     }
 
     protected static function booted(): void

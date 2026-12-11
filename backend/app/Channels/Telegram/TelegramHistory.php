@@ -61,6 +61,12 @@ final class TelegramHistory
     {
         $line = UserFormatter::formatMoney($user, $transaction->amount);
 
+        if ($transaction->isTransfer()) {
+            $line = 'Transfer ' . $line . ' ' . TelegramSupport::transferRoute($transaction) . ($transaction->note ? ' ' . $transaction->note : '');
+
+            return $line . ' · ' . UserFormatter::formatDate($user, $transaction->at) . " · id {$transaction->id}";
+        }
+
         if ($transaction->note) {
             $line .= ' ' . $transaction->note;
         }

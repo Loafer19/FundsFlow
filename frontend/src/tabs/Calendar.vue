@@ -38,7 +38,7 @@
                                 <!-- Mobile: colored dots (amounts don't fit ~42px cells) -->
                                 <div v-if="cell.items.length" class="flex flex-wrap gap-0.5 mt-auto sm:hidden">
                                     <span v-for="item in cell.items.slice(0, 3)" :key="item.key" class="day-dot"
-                                        :class="[item.amount > 0 ? 'bg-success' : 'bg-error', !item.actual && 'opacity-50']"></span>
+                                        :class="[item.transfer ? 'bg-base-content/40' : item.amount > 0 ? 'bg-success' : 'bg-error', !item.actual && 'opacity-50']"></span>
                                     <span v-if="cell.items.length > 3"
                                         class="text-[9px] leading-none text-base-content/60">+{{ cell.items.length - 3 }}</span>
                                 </div>
@@ -81,8 +81,16 @@
                                     aria-hidden="true" />
                                 <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
                                     class="shrink min-w-0" />
-                                <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
-                                    :data-tip="tag.title">{{ tag.emoji }}</span>
+<span v-if="item.transfer" class="flex min-w-0 shrink items-center gap-1 truncate"
+                                    :aria-label="'Transfer ' + item.label">
+                                    <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
+                                    <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
+                                    <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
+                                </span>
+                                <template v-else>
+                                    <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
+                                        :data-tip="tag.title">{{ tag.emoji }}</span>
+                                </template>
                                 <span v-if="item.note" class="truncate text-base-content/70">{{ item.note }}</span>
                             </div>
                             <button v-if="item.attachments?.length && item.actual" type="button"
@@ -100,7 +108,7 @@
                                 </span>
                             </button>
                             <div class="badge shrink-0" :class="badgeClass(item)">
-                                {{ item.amount > 0 ? '+' : '' }}{{ formatMoney(item.amount) }}
+                                {{ signedMoney(item) }}
                             </div>
                         </div>
 
@@ -129,16 +137,24 @@
                                 <span class="text-base-content/50">·</span>
                                 <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
                                     class="shrink min-w-0" />
-                                <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
-                                    :data-tip="tag.title">{{ tag.emoji }}</span>
+<span v-if="item.transfer" class="flex min-w-0 shrink items-center gap-1 truncate"
+                                    :aria-label="'Transfer ' + item.label">
+                                    <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
+                                    <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
+                                    <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
+                                </span>
+                                <template v-else>
+                                    <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
+                                        :data-tip="tag.title">{{ tag.emoji }}</span>
+                                </template>
                                 <template v-if="item.note">
                                     <span class="text-base-content/50">·</span>
                                     <span class="truncate">{{ item.note }}</span>
                                 </template>
                             </div>
                             <div class="badge badge-outline shrink-0"
-                                :class="item.amount > 0 ? 'badge-success' : 'badge-error'">
-                                {{ item.amount > 0 ? '+' : '' }}{{ formatMoney(item.amount) }}
+                                :class="item.transfer ? 'badge-neutral' : item.amount > 0 ? 'badge-success' : 'badge-error'">
+                                {{ signedMoney(item) }}
                             </div>
                         </button>
 
@@ -154,7 +170,7 @@
 </template>
 
 <script setup>
-import { CalendarDays, FileText, Image as ImageIcon, Inbox, Plus, Repeat } from '@lucide/vue'
+import { ArrowLeftRight, CalendarDays, FileText, Image as ImageIcon, Inbox, Plus, Repeat } from '@lucide/vue'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CalendarYearMonths from '../components/CalendarYearMonths.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -166,10 +182,12 @@ import { projectOccurrences } from '../services/recurringSchedule.js'
 import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { isTransfer, transferLabel } from '../services/transfers.js'
 
 const transactionsStore = useTransactionsStore()
 const recurringStore = useRecurringTransactionsStore()
 const typesStore = useTransactionTypesStore()
+const transferInfo = (row) => (isTransfer(row) ? { transfer: true, label: transferLabel(row) } : { transfer: false })
 const itemTypeColor = (item) => typesStore.byId(item.transaction?.transaction_type_id)?.color
 
 const props = defineProps({
@@ -248,6 +266,7 @@ const itemsInRange = (start, end) => {
         tags: t.tags,
         attachments: t.attachments ?? [],
         transaction: t,
+        ...transferInfo(t),
     }))
 
     const projected = recurringStore.rules
@@ -260,6 +279,7 @@ const itemsInRange = (start, end) => {
                 note: rule.note,
                 tags: rule.tags,
                 rule,
+                ...transferInfo(rule),
             })),
         )
         .filter((item) => transactionsStore.matchesTagFilter(item))
@@ -325,7 +345,9 @@ const gridCells = computed(() => {
     return cells
 })
 
-const sumPeriodTotals = (items) => {
+// Transfers (actual rows or recurring rules) only move money between accounts: not income, not expense.
+const sumPeriodTotals = (all) => {
+    const items = all.filter((i) => !i.transfer && i.kind !== 'transfer')
     const income = items.filter((i) => i.amount > 0).reduce((sum, i) => sum + i.amount, 0)
     const expense = items.filter((i) => i.amount < 0).reduce((sum, i) => sum + Math.abs(i.amount), 0)
 
@@ -417,6 +439,7 @@ const upcomingAll = computed(() => {
                 note: rule.note,
                 tags: rule.tags,
                 rule,
+                ...transferInfo(rule),
             })),
         )
         .filter((item) => transactionsStore.matchesTagFilter(item))
@@ -428,7 +451,7 @@ const upcoming = computed(() =>
 )
 
 const ringValue = (item) => Math.max(0, 100 - (item.daysAway / 30) * 100)
-const ringClass = (item) => (item.amount > 0 ? 'text-success' : 'text-error')
+const ringClass = (item) => (item.transfer ? 'text-base-content/60' : item.amount > 0 ? 'text-success' : 'text-error')
 
 const yearMonths = computed(() => {
     if (props.dateSelectionType !== 'year') return []
@@ -436,7 +459,7 @@ const yearMonths = computed(() => {
     const year = new Date(props.dateRange.currentStart).getFullYear()
     const today = parseLocalDate(todayStr.value)
     const sum = (items, sign) =>
-        items.filter((i) => Math.sign(i.amount) === sign).reduce((s, i) => s + Math.abs(i.amount), 0)
+        items.filter((i) => !i.transfer && Math.sign(i.amount) === sign).reduce((s, i) => s + Math.abs(i.amount), 0)
 
     return Array.from({ length: 12 }, (_, month) => {
         const start = new Date(year, month, 1)
@@ -460,8 +483,9 @@ const yearMonths = computed(() => {
 })
 
 const itemAriaLabel = (item) => {
-    const amount = `${item.amount > 0 ? '+' : ''}${formatMoney(item.amount)}`
+    const amount = signedMoney(item)
     const detail =
+        (item.transfer ? `Transfer ${item.label}` : '') ||
         item.note?.trim() ||
         item.tags
             ?.map((tag) => tag.title)
@@ -478,8 +502,11 @@ const jumpToMonth = (m) => emit('jump-to-month', m.start)
 
 const badgeClass = (item) => [
     item.actual ? 'badge-outline' : 'badge-dash',
-    item.amount > 0 ? 'badge-success' : 'badge-error',
+    item.transfer ? 'badge-neutral' : item.amount > 0 ? 'badge-success' : 'badge-error',
 ]
+
+// Transfers are neutral: no sign.
+const signedMoney = (item) => (item.transfer ? '' : item.amount > 0 ? '+' : '') + formatMoney(item.amount)
 
 const openItem = (item) => {
     if (item.transaction) {

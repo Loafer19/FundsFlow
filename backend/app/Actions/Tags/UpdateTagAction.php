@@ -4,6 +4,7 @@ namespace App\Actions\Tags;
 
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\TagRoleData;
 use Illuminate\Support\Facades\Gate;
 
 class UpdateTagAction
@@ -15,7 +16,7 @@ class UpdateTagAction
     {
         Gate::forUser($user)->authorize('update', $tag);
 
-        $tag->update($data);
+        $tag->update(TagRoleData::normalize($data, (string) $tag->role));
 
         return $tag;
     }

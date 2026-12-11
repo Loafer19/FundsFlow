@@ -41,14 +41,26 @@
                                 <span aria-hidden="true">·</span>
                                 <span>Next {{ dateLabel(rule.next_run_at) }}</span>
                             </template>
-                            <span v-for="tag in rule.tags" :key="tag.id" class="tooltip" :data-tip="tag.title"
-                                @click.stop>{{ tag.emoji }}</span>
+                            <template v-if="isTransfer(rule)">
+                                <span aria-hidden="true">·</span>
+                                <span class="inline-flex min-w-0 items-center gap-1" :aria-label="'Transfer ' + transferLabel(rule)">
+                                    <ArrowLeftRight :size="12" class="shrink-0" aria-hidden="true" />
+                                    <span class="truncate">{{ transferLabel(rule) }}</span>
+                                </span>
+                            </template>
+                            <template v-else>
+                                <span v-for="tag in rule.tags" :key="tag.id" class="tooltip" :data-tip="tag.title"
+                                    @click.stop>{{ tag.emoji }}</span>
+                            </template>
                             <span class="inline-flex" @click.stop>
                                 <TypeSegments :transaction="rule" size="xs" />
                             </span>
                         </div>
                     </div>
-                    <div class="badge badge-outline shrink-0" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
+                    <div v-if="isTransfer(rule)" class="badge badge-outline badge-neutral shrink-0 gap-1">
+                        <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(rule.amount) }}
+                    </div>
+                    <div v-else class="badge badge-outline shrink-0" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
                         {{ rule.amount > 0 ? '+' : '' }}{{ formatMoney(rule.amount) }}
                     </div>
                     <span class="inline-flex" @click.stop>
@@ -64,7 +76,7 @@
 </template>
 
 <script setup>
-import { Plus, Repeat } from '@lucide/vue'
+import { ArrowLeftRight, Plus, Repeat } from '@lucide/vue'
 import { computed } from 'vue'
 import EmptyState from './../components/EmptyState.vue'
 import ModalHeader from '../components/ModalHeader.vue'
@@ -76,6 +88,7 @@ import { serviceName } from './../services/recurringTotals.js'
 import { useRecurringTransactionsStore } from './../services/recurringTransactions.js'
 import settings from './../services/settings.js'
 import { useTransactionTypesStore } from './../services/transactionTypes.js'
+import { isTransfer, transferLabel } from './../services/transfers.js'
 
 const recurringStore = useRecurringTransactionsStore()
 const typesStore = useTransactionTypesStore()

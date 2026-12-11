@@ -342,6 +342,13 @@ class TextEditorHandler
             return;
         }
 
+        // A transfer is neutral and typeless: no expense/income switch, no type.
+        if ($scope === 'tx' && $target['transaction']->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
+
+            return;
+        }
+
         $amount = $scope === 'tx'
             ? (float) $target['transaction']->amount
             : (isset($target['draft']['amount']) && is_numeric($target['draft']['amount']) ? (float) $target['draft']['amount'] : null);
@@ -379,6 +386,13 @@ class TextEditorHandler
 
         if ($target === null) {
             $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
+
+            return;
+        }
+
+        // A transfer is neutral and typeless: no expense/income switch, no type.
+        if ($scope === 'tx' && $target['transaction']->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
 
             return;
         }
@@ -426,6 +440,13 @@ class TextEditorHandler
 
         if ($target === null) {
             $this->client->answerCallbackQuery($callbackId, $scope === 'draft' ? TelegramCopy::DRAFT_EXPIRED : TelegramCopy::TRANSACTION_NOT_FOUND);
+
+            return;
+        }
+
+        // A transfer is neutral and typeless: no expense/income switch, no type.
+        if ($scope === 'tx' && $target['transaction']->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
 
             return;
         }
@@ -567,7 +588,10 @@ class TextEditorHandler
             return;
         }
 
-        if (!$hasExplicitSign) {
+        if ($scope === 'tx' && $target['transaction']->isTransfer()) {
+            // A transfer amount is always positive.
+            $amount = abs($amount);
+        } elseif (!$hasExplicitSign) {
             $current = $scope === 'tx'
                 ? (float) $target['transaction']->amount
                 : (isset($target['draft']['amount']) && is_numeric($target['draft']['amount']) ? (float) $target['draft']['amount'] : -1);

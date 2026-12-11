@@ -31,6 +31,11 @@ class UpdateTransactionsAction
 
                 unset($item['id']);
 
+                // A bulk tag change (add/replace tags on a selection) leaves a transfer's from/to links alone.
+                if ($transaction->isTransfer() && ($item['kind'] ?? Transaction::KIND_TRANSFER) === Transaction::KIND_TRANSFER) {
+                    unset($item['tags']);
+                }
+
                 try {
                     $updated->push($this->updateTransaction->execute($user, $transaction, $item));
                 } catch (ValidationException $e) {

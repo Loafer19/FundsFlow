@@ -13,115 +13,122 @@ class DefaultTagsSeeder extends Seeder
             [
                 'title' => 'Income',
                 'emoji' => '💰',
-                'calc_balance' => false,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Salary', 'emoji' => '💼', 'calc_balance' => false],
-                    ['title' => 'Freelance', 'emoji' => '🧑‍💻', 'calc_balance' => false],
-                    ['title' => 'Investments', 'emoji' => '📈', 'calc_balance' => false],
-                    ['title' => 'Gifts', 'emoji' => '🎁', 'calc_balance' => false],
-                    ['title' => 'Other income', 'emoji' => '➕', 'calc_balance' => false],
+                    ['title' => 'Salary', 'emoji' => '💼', 'role' => 'category'],
+                    ['title' => 'Freelance', 'emoji' => '🧑‍💻', 'role' => 'category'],
+                    ['title' => 'Investments', 'emoji' => '📈', 'role' => 'category'],
+                    ['title' => 'Gifts', 'emoji' => '🎁', 'role' => 'category'],
+                    ['title' => 'Other income', 'emoji' => '➕', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Food & dining',
                 'emoji' => '🍔',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Groceries', 'emoji' => '🛒', 'calc_balance' => false],
-                    ['title' => 'Restaurants', 'emoji' => '🍽️', 'calc_balance' => false],
-                    ['title' => 'Coffee', 'emoji' => '☕', 'calc_balance' => false],
-                    ['title' => 'Delivery', 'emoji' => '🛵', 'calc_balance' => false],
+                    ['title' => 'Groceries', 'emoji' => '🛒', 'role' => 'category'],
+                    ['title' => 'Restaurants', 'emoji' => '🍽️', 'role' => 'category'],
+                    ['title' => 'Coffee', 'emoji' => '☕', 'role' => 'category'],
+                    ['title' => 'Delivery', 'emoji' => '🛵', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Housing',
                 'emoji' => '🏠',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Rent / mortgage', 'emoji' => '🔑', 'calc_balance' => false],
-                    ['title' => 'Utilities', 'emoji' => '💡', 'calc_balance' => false],
-                    ['title' => 'Internet', 'emoji' => '🌐', 'calc_balance' => false],
-                    ['title' => 'Home maintenance', 'emoji' => '🔧', 'calc_balance' => false],
+                    ['title' => 'Rent / mortgage', 'emoji' => '🔑', 'role' => 'category'],
+                    ['title' => 'Utilities', 'emoji' => '💡', 'role' => 'category'],
+                    ['title' => 'Internet', 'emoji' => '🌐', 'role' => 'category'],
+                    ['title' => 'Home maintenance', 'emoji' => '🔧', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Transport',
                 'emoji' => '🚗',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Fuel', 'emoji' => '⛽', 'calc_balance' => false],
-                    ['title' => 'Public transit', 'emoji' => '🚌', 'calc_balance' => false],
-                    ['title' => 'Taxi / ride-hail', 'emoji' => '🚕', 'calc_balance' => false],
-                    ['title' => 'Parking', 'emoji' => '🅿️', 'calc_balance' => false],
+                    ['title' => 'Fuel', 'emoji' => '⛽', 'role' => 'category'],
+                    ['title' => 'Public transit', 'emoji' => '🚌', 'role' => 'category'],
+                    ['title' => 'Taxi / ride-hail', 'emoji' => '🚕', 'role' => 'category'],
+                    ['title' => 'Parking', 'emoji' => '🅿️', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Shopping',
                 'emoji' => '🛍️',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Clothes', 'emoji' => '👕', 'calc_balance' => false],
-                    ['title' => 'Electronics', 'emoji' => '📱', 'calc_balance' => false],
-                    ['title' => 'Household', 'emoji' => '🧴', 'calc_balance' => false],
+                    ['title' => 'Clothes', 'emoji' => '👕', 'role' => 'category'],
+                    ['title' => 'Electronics', 'emoji' => '📱', 'role' => 'category'],
+                    ['title' => 'Household', 'emoji' => '🧴', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Bills & subscriptions',
                 'emoji' => '🧾',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Phone', 'emoji' => '📞', 'calc_balance' => false],
-                    ['title' => 'Streaming', 'emoji' => '📺', 'calc_balance' => false],
-                    ['title' => 'Software', 'emoji' => '💻', 'calc_balance' => false],
-                    ['title' => 'Insurance', 'emoji' => '🛡️', 'calc_balance' => false],
+                    ['title' => 'Phone', 'emoji' => '📞', 'role' => 'category'],
+                    ['title' => 'Streaming', 'emoji' => '📺', 'role' => 'category'],
+                    ['title' => 'Software', 'emoji' => '💻', 'role' => 'category'],
+                    ['title' => 'Insurance', 'emoji' => '🛡️', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Entertainment',
                 'emoji' => '🎉',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Movies & events', 'emoji' => '🎬', 'calc_balance' => false],
-                    ['title' => 'Games', 'emoji' => '🎮', 'calc_balance' => false],
-                    ['title' => 'Hobbies', 'emoji' => '🎨', 'calc_balance' => false],
+                    ['title' => 'Movies & events', 'emoji' => '🎬', 'role' => 'category'],
+                    ['title' => 'Games', 'emoji' => '🎮', 'role' => 'category'],
+                    ['title' => 'Hobbies', 'emoji' => '🎨', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Health',
                 'emoji' => '❤️',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Pharmacy', 'emoji' => '💊', 'calc_balance' => false],
-                    ['title' => 'Doctor', 'emoji' => '🩺', 'calc_balance' => false],
-                    ['title' => 'Fitness', 'emoji' => '🏋️', 'calc_balance' => false],
+                    ['title' => 'Pharmacy', 'emoji' => '💊', 'role' => 'category'],
+                    ['title' => 'Doctor', 'emoji' => '🩺', 'role' => 'category'],
+                    ['title' => 'Fitness', 'emoji' => '🏋️', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Personal',
                 'emoji' => '👤',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Education', 'emoji' => '📚', 'calc_balance' => false],
-                    ['title' => 'Care', 'emoji' => '💇', 'calc_balance' => false],
-                    ['title' => 'Pets', 'emoji' => '🐾', 'calc_balance' => false],
+                    ['title' => 'Education', 'emoji' => '📚', 'role' => 'category'],
+                    ['title' => 'Care', 'emoji' => '💇', 'role' => 'category'],
+                    ['title' => 'Pets', 'emoji' => '🐾', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Travel',
                 'emoji' => '✈️',
-                'calc_balance' => true,
+                'role' => 'category',
                 'children' => [
-                    ['title' => 'Flights', 'emoji' => '🛫', 'calc_balance' => false],
-                    ['title' => 'Hotels', 'emoji' => '🏨', 'calc_balance' => false],
-                    ['title' => 'Local transport', 'emoji' => '🗺️', 'calc_balance' => false],
+                    ['title' => 'Flights', 'emoji' => '🛫', 'role' => 'category'],
+                    ['title' => 'Hotels', 'emoji' => '🏨', 'role' => 'category'],
+                    ['title' => 'Local transport', 'emoji' => '🗺️', 'role' => 'category'],
                 ],
             ],
             [
                 'title' => 'Other',
                 'emoji' => '📦',
-                'calc_balance' => false,
+                'role' => 'category',
                 'children' => [],
             ],
+        ];
+
+        // Starter accounts (cards, cash, savings): root tags without children, shown in Balances.
+        $accounts = [
+            ['title' => 'Card', 'emoji' => '💳', 'role' => 'account'],
+            ['title' => 'Cash', 'emoji' => '💵', 'role' => 'account'],
+            ['title' => 'Savings', 'emoji' => '🏦', 'role' => 'account'],
         ];
 
         foreach ($tree as $category) {
@@ -141,5 +148,7 @@ class DefaultTagsSeeder extends Seeder
                 ),
             );
         }
+
+        $user->tags()->createMany($accounts);
     }
 }

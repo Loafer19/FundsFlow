@@ -46,6 +46,8 @@ const contributedBetween = (transactions, tagIds, from, to) => {
         const date = toLocalDateStr(t.at)
 
         if (date < from || date > to) continue
+        // A transfer moves money between accounts; it is not a goal contribution.
+        if (t.kind === 'transfer') continue
         if (!t.tags?.some((tag) => tagIds.has(tag.id))) continue
 
         sum += Number(t.amount)

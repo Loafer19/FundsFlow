@@ -1608,10 +1608,11 @@ class AgentPlanningTools
         $a = $from->toDateString();
         $b = $to->toDateString();
 
+        // Totals and tag breakdowns: transfers between accounts are neither income nor expense.
         return collect($all)->filter(function (Transaction $tx) use ($a, $b): bool {
             $d = $tx->at?->format('Y-m-d');
 
-            return $d !== null && $d >= $a && $d <= $b;
+            return !$tx->isTransfer() && $d !== null && $d >= $a && $d <= $b;
         })->values();
     }
 

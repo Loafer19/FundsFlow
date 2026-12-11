@@ -16,6 +16,10 @@ class RecurringTransactionResource extends JsonResource
             'id' => $this->id,
             'amount' => $this->amount,
             'note' => $this->note,
+            // 'standard' or 'transfer' (amount > 0, generated as transfers from → to).
+            'kind' => $this->kind ?? 'standard',
+            'transfer_from_tag_id' => $this->transferSide('from'),
+            'transfer_to_tag_id' => $this->transferSide('to'),
             'transaction_type_id' => $this->transaction_type_id !== null ? (int) $this->transaction_type_id : null,
             'data' => $this->data ?: (object) [],
             'frequency' => $this->frequency,
@@ -25,5 +29,10 @@ class RecurringTransactionResource extends JsonResource
             'active' => $this->active,
             'tags' => TagResource::collection($this->whenLoaded('tags')),
         ];
+    }
+
+    private function transferSide(string $side): ?int
+    {
+        return $this->kind === 'transfer' && $this->relationLoaded('tags') ? $this->resource->transferTagId($side) : null;
     }
 }

@@ -28,6 +28,7 @@ class CalculateBudgetPeriodSpentAction
 
             $query = Transaction::query()
                 ->where('user_id', $user->id)
+                ->standard()
                 ->onDays($start, $asOf)
                 ->where('amount', '<', 0)
                 ->where('transaction_type_id', $typeId);
@@ -57,8 +58,10 @@ class CalculateBudgetPeriodSpentAction
             return 0.0;
         }
 
+        // Transfers between accounts are not spending.
         $sum = Transaction::query()
             ->where('user_id', $user->id)
+            ->standard()
             ->onDays($start, $asOf)
             ->where('amount', '<', 0)
             ->whereHas('tags', fn ($query) => $query->whereIn('tags.id', $tagIds))

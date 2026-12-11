@@ -113,7 +113,7 @@ watch(groupBy, (value) => {
 const openAdd = () => transactionsStore.openForm()
 const hasPeriodData = computed(
     () =>
-        transactionsStore.filteredByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd).length >
+        transactionsStore.standardByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd).length >
         0,
 )
 
@@ -210,7 +210,7 @@ const getPeriodEnds = (start, end, groupBy) => {
 }
 
 const buildFlow = (currentStart, currentEnd) => {
-    const transactions = transactionsStore.filteredByDateRangeAndTags(currentStart, currentEnd)
+    const transactions = transactionsStore.standardByDateRangeAndTags(currentStart, currentEnd)
 
     const groupTotals = transactions.reduce((acc, t) => {
         const periodEnd = getPeriodEnd(t.at, groupBy.value)
@@ -235,7 +235,7 @@ const previousFlow = computed(() =>
 )
 
 const totals = (start, end) =>
-    transactionsStore.filteredByDateRangeAndTags(start, end).reduce(
+    transactionsStore.standardByDateRangeAndTags(start, end).reduce(
         (acc, t) => {
             t.amount >= 0 ? (acc.income += t.amount) : (acc.expenses += Math.abs(t.amount))
             return acc
@@ -257,7 +257,7 @@ const BUCKET_LABELS = { day: 'Daily avg', week: 'Weekly avg', month: 'Monthly av
 
 const hasPrevious = computed(
     () =>
-        transactionsStore.filteredByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd)
+        transactionsStore.standardByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd)
             .length > 0,
 )
 

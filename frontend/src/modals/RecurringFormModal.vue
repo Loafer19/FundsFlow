@@ -14,8 +14,12 @@
             <form id="recurring_form" ref="formRef" @submit.prevent="handleSubmit">
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Amount</legend>
-                    <AmountField ref="amountField" v-model="form.amount" :max="99_999_999.99" />
+                    <AmountField ref="amountField" v-model="form.amount" v-model:transfer="isTransfer" allow-transfer
+                        :max="99_999_999.99" />
                 </fieldset>
+
+                <TransferAccountsField v-if="isTransfer" v-model:from="form.from_tag_id" v-model:to="form.to_tag_id"
+                    :keep="keptTags" />
 
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Note</legend>
@@ -57,10 +61,12 @@
                     </div>
                 </template>
 
-                <TypeChips :model-value="form.transaction_type_id" @pick="typed.pickType" />
-                <TypeFieldsCard v-if="typedType" v-model:data="form.data" :type="typedType" :auto-fields="autoFields" />
+                <template v-if="!isTransfer">
+                    <TypeChips :model-value="form.transaction_type_id" @pick="typed.pickType" />
+                    <TypeFieldsCard v-if="typedType" v-model:data="form.data" :type="typedType" :auto-fields="autoFields" />
+                </template>
 
-                <CollapseRow :open="tagsOpen" :icon="TagIcon" label="Tags" @toggle="tagsOpen = !tagsOpen">
+                <CollapseRow v-if="!isTransfer" :open="tagsOpen" :icon="TagIcon" label="Tags" @toggle="tagsOpen = !tagsOpen">
                     <template #summary>
                         <template v-if="selectedTags.length">
                             <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
@@ -111,6 +117,7 @@ import DateField from '../components/DateField.vue'
 import DrawerBox from '../components/DrawerBox.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import TagPicker from '../components/TagPicker.vue'
+import TransferAccountsField from '../components/TransferAccountsField.vue'
 import TypeChips from '../components/TypeChips.vue'
 import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { today } from '../services/clock.js'
@@ -122,6 +129,7 @@ import { useRecurringTransactionsStore } from '../services/recurringTransactions
 import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { transferSides } from '../services/transfers.js'
 import { useTypedTransaction } from '../services/typedTransaction.js'
 
 const frequencyOptions = [
@@ -153,6 +161,9 @@ const blank = () => ({
     tags: [],
     transaction_type_id: null,
     data: {},
+    kind: 'standard',
+    from_tag_id: null,
+    to_tag_id: null,
 })
 
 const form = ref(blank())
@@ -168,6 +179,26 @@ const typed = useTypedTransaction(form, amountField)
 const typedType = computed(() => typed.type.value)
 
 const isEdit = computed(() => Boolean(form.value.id))
+
+// Transfer mode: a scheduled move between two account tags (no type, no tags, no sign).
+const keptTags = ref([])
+const isTransfer = computed({
+    get: () => form.value.kind === 'transfer',
+    set: (value) => {
+        form.value.kind = value ? 'transfer' : 'standard'
+        if (!value) return
+        const accounts = form.value.tags.filter((id) => tagsStore.accounts.some((tag) => tag.id === id))
+        if (form.value.from_tag_id == null && accounts[0] !== undefined) form.value.from_tag_id = accounts[0]
+        if (form.value.to_tag_id == null && accounts[1] !== undefined) form.value.to_tag_id = accounts[1]
+    },
+})
+const transferProblem = computed(() => {
+    if (!isTransfer.value) return ''
+    const { from_tag_id: from, to_tag_id: to } = form.value
+    if (from == null || to == null) return 'Pick both accounts'
+    if (from === to) return 'Pick two different accounts'
+    return ''
+})
 
 useTelegramPrimary('recurring_form_modal', {
     text: () => (form.value.id ? 'Update' : 'Save'),
@@ -280,17 +311,23 @@ const signature = () =>
         tags: [...(form.value.tags ?? [])].sort((a, b) => a - b),
         type: form.value.transaction_type_id ?? null,
         data: form.value.data ?? {},
+        kind: form.value.kind,
+        from: form.value.kind === 'transfer' ? (form.value.from_tag_id ?? null) : null,
+        to: form.value.kind === 'transfer' ? (form.value.to_tag_id ?? null) : null,
     })
 
 const snapshot = ref('')
 const dirty = computed(() => snapshot.value !== '' && signature() !== snapshot.value)
 
-const canSave = computed(() => hasAmount.value && endsReady.value && dirty.value && !recurringStore.isLoading)
+const canSave = computed(
+    () => hasAmount.value && endsReady.value && !transferProblem.value && dirty.value && !recurringStore.isLoading,
+)
 
 const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
 const saveTip = computed(() => {
     if (!hasAmount.value) return 'Enter an amount to save'
     if (!endsReady.value) return endMode.value === 'count' ? 'Enter how many times' : 'Pick an end date'
+    if (transferProblem.value) return transferProblem.value
     if (!dirty.value) return 'No changes to save'
     return `${isEdit.value ? 'Update' : 'Save'} (${saveKeys})`
 })
@@ -300,6 +337,7 @@ const resetForm = () => {
     endMode.value = 'none'
     occurrences.value = ''
     original.value = null
+    keptTags.value = []
     typed.load()
     snapshot.value = ''
 }
@@ -308,6 +346,7 @@ const load = (request) => {
     formKey.value += 1
     tagsOpen.value = false
     occurrences.value = ''
+    keptTags.value = []
 
     const rule = request?.rule
     if (rule) {
@@ -325,7 +364,11 @@ const load = (request) => {
             tags: rule.tags.map((tag) => tag.id),
             transaction_type_id: rule.transaction_type_id ?? null,
             data: { ...(rule.data || {}) },
+            kind: rule.kind === 'transfer' ? 'transfer' : 'standard',
+            from_tag_id: rule.kind === 'transfer' ? (transferSides(rule).from?.id ?? null) : null,
+            to_tag_id: rule.kind === 'transfer' ? (transferSides(rule).to?.id ?? null) : null,
         }
+        keptTags.value = rule.tags ?? []
         endMode.value = endsAtValue ? 'date' : 'none'
         typed.load({ amount: rule.amount })
         form.value.data = applyScheduleData(typedType.value, form.value.data, form.value.frequency, nextCharge.value)
@@ -397,15 +440,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 const handleSubmit = async () => {
     if (!canSave.value) return
 
-    const payload = typed.payload({
-        amount: form.value.amount,
+    const schedule = {
         note: form.value.note,
         frequency: form.value.frequency,
         starts_at: form.value.starts_at,
         ends_at: endsAt.value,
-        tags: form.value.tags,
-    })
-    if (payload.transaction_type_id) payload.default_tags = false
+    }
+    let payload
+    if (isTransfer.value) {
+        payload = {
+            ...schedule,
+            amount: Math.abs(Number(form.value.amount)),
+            kind: 'transfer',
+            from_tag_id: form.value.from_tag_id,
+            to_tag_id: form.value.to_tag_id,
+        }
+    } else {
+        payload = typed.payload({ ...schedule, amount: form.value.amount, tags: form.value.tags })
+        if (payload.transaction_type_id) payload.default_tags = false
+        // Turning a recurring transfer back into income/expense.
+        if (isEdit.value && recurringStore.rules.find((rule) => rule.id === form.value.id)?.kind === 'transfer') {
+            payload.kind = 'standard'
+        }
+    }
 
     action.value = 'save'
     let ok
@@ -425,7 +482,7 @@ const handleSubmit = async () => {
 const handleDelete = async () => {
     const name = serviceName(form.value)
     const okConfirm = await askConfirm({
-        title: 'Delete recurring payment?',
+        title: isTransfer.value ? 'Delete recurring transfer?' : 'Delete recurring payment?',
         message: `“${name}” will be deleted. Payments already logged stay. This cannot be undone.`,
         actionLabel: 'Delete',
         danger: true,

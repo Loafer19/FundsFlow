@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TransactionSource;
+use App\Support\TransferData;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,9 +16,21 @@ class Transaction extends Model
 {
     use HasFactory;
 
+    public const KIND_STANDARD = 'standard';
+
+    /** Money moved between two account tags: amount > 0, a 'from' and a 'to' tag link; not income or expense. */
+    public const KIND_TRANSFER = 'transfer';
+
+    public const KINDS = [self::KIND_STANDARD, self::KIND_TRANSFER];
+
+    public const LINK_FROM = 'from';
+
+    public const LINK_TO = 'to';
+
     protected $fillable = [
         'at',
         'amount',
+        'kind',
         'note',
         'source',
         'external_source',
@@ -27,6 +40,10 @@ class Transaction extends Model
         'transaction_type_id',
         'data',
         'location',
+    ];
+
+    protected $attributes = [
+        'kind' => self::KIND_STANDARD,
     ];
 
     protected $casts = [
@@ -54,6 +71,40 @@ class Transaction extends Model
         $query->where('at', '>=', $fromDay . ' 00:00:00')->where('at', '<', $nextDay . ' 00:00:00');
     }
 
+    public function isTransfer(): bool
+    {
+        return $this->kind === self::KIND_TRANSFER;
+    }
+
+    /**
+     * Income and expenses only: everything that is not a transfer. Totals, limits, goals, charts and
+     * reports aggregate through this scope (or isTransfer() on a loaded collection).
+     *
+     * @param Builder<Transaction> $query
+     */
+    public function scopeStandard(Builder $query): void
+    {
+        $query->where('kind', self::KIND_STANDARD);
+    }
+
+    /**
+     * @param Builder<Transaction> $query
+     */
+    public function scopeTransfers(Builder $query): void
+    {
+        $query->where('kind', self::KIND_TRANSFER);
+    }
+
+    /** Tag id on a side of a transfer ('from' / 'to'); null on a standard transaction. */
+    public function transferTagId(string $side): ?int
+    {
+        if (!$this->isTransfer()) {
+            return null;
+        }
+
+        return TransferData::side($this->tags, $side);
+    }
+
     /**
      * @return BelongsTo<User, Transaction>
      */
@@ -67,7 +118,7 @@ class Transaction extends Model
      */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class)->withTrashed();
+        return $this->belongsToMany(Tag::class)->withPivot(['role', 'amount'])->withTrashed();
     }
 
     /**

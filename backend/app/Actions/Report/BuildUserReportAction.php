@@ -134,9 +134,12 @@ class BuildUserReportAction
             $html .= '<table><thead><tr><th>Date</th><th>Note</th><th>Tags</th><th class="r">Amount</th></tr></thead><tbody>';
 
             foreach ($rows->take(self::MAX_TRANSACTION_ROWS) as $tx) {
-                $tags = $tx->tags->map(fn (Tag $t) => trim($t->emoji . ' ' . $t->title))->implode(', ');
+                // A transfer reads "from → to" with a neutral amount.
+                $tags = $tx->isTransfer()
+                    ? $tx->tags->sortBy(fn (Tag $t) => $t->pivot?->role === 'from' ? 0 : 1)->map(fn (Tag $t) => trim($t->emoji . ' ' . $t->title))->implode(' → ')
+                    : $tx->tags->map(fn (Tag $t) => trim($t->emoji . ' ' . $t->title))->implode(', ');
                 $html .= '<tr><td class="nw">' . $e($date($tx->at)) . '</td><td>' . $e((string) ($tx->note ?? '')) . '</td><td>' . $e($tags)
-                    . '</td><td class="r nw ' . ($tx->amount < 0 ? 'neg' : 'pos') . '">' . $e($money((float) $tx->amount)) . '</td></tr>';
+                    . '</td><td class="r nw ' . ($tx->isTransfer() ? '' : ($tx->amount < 0 ? 'neg' : 'pos')) . '">' . $e($money((float) $tx->amount)) . '</td></tr>';
             }
             $html .= '</tbody></table>';
 
@@ -195,6 +198,8 @@ class BuildUserReportAction
      */
     private function totals(Collection $txs): array
     {
+        // A transfer between accounts is neither income nor an expense.
+        $txs = $txs->reject(fn (Transaction $tx) => $tx->isTransfer());
         $income = round((float) $txs->filter(fn (Transaction $tx) => $tx->amount > 0)->sum('amount'), 2);
         $expenses = round((float) $txs->filter(fn (Transaction $tx) => $tx->amount < 0)->sum('amount'), 2);
 
@@ -215,7 +220,7 @@ class BuildUserReportAction
 
         foreach (['current' => $current, 'previous' => $previous] as $side => $txs) {
             foreach ($txs as $tx) {
-                if ($income ? $tx->amount <= 0 : $tx->amount >= 0) {
+                if ($tx->isTransfer() || ($income ? $tx->amount <= 0 : $tx->amount >= 0)) {
                     continue;
                 }
                 $amount = abs((float) $tx->amount);

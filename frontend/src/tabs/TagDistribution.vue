@@ -107,7 +107,7 @@ const { narrow } = useChartTheme()
 
 const hasPeriodData = computed(
     () =>
-        transactionsStore.filteredByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd).length >
+        transactionsStore.standardByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd).length >
         0,
 )
 const viewModeOptions = [
@@ -118,7 +118,7 @@ const viewModeOptions = [
 const totalsFor = (start, end) => {
     let income = 0
     let expenses = 0
-    for (const row of transactionsStore.filteredByDateRangeAndTags(start, end)) {
+    for (const row of transactionsStore.standardByDateRangeAndTags(start, end)) {
         if (row.amount >= 0) income += row.amount
         else expenses += Math.abs(row.amount)
     }
@@ -147,7 +147,7 @@ const calculateTagAmounts = (start, end) => {
         untaggedNegative: { amount: 0, count: 0 },
     }
 
-    transactionsStore.filteredByDateRangeAndTags(start, end).forEach((t) => {
+    transactionsStore.standardByDateRangeAndTags(start, end).forEach((t) => {
         const isPositive = t.amount > 0
         const target = isPositive ? result.positive : result.negative
         const untaggedTarget = isPositive ? result.untaggedPositive : result.untaggedNegative

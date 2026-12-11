@@ -23,6 +23,8 @@ export type TagRecord = {
     title: string
     emoji?: string | null
     calc_balance?: boolean
+    role?: 'category' | 'account'
+    initial_balance?: number | null
     archived_at?: string | null
 }
 
@@ -31,16 +33,35 @@ export type TransactionRecord = {
     at: string
     amount: number
     transaction_type_id?: number | null
-    tags?: { id: number }[] | null
+    kind?: 'standard' | 'transfer'
+    transfer_from_tag_id?: number | null
+    transfer_to_tag_id?: number | null
+    tags?: { id: number; link_role?: 'from' | 'to' | null }[] | null
 }
+
+/** A move between two account tags: not income, not an expense. */
+export const isTransfer = (transaction: TransactionRecord): boolean => transaction.kind === 'transfer'
+
+const transferSide = (transaction: TransactionRecord, side: 'from' | 'to'): number | null => {
+    const id = side === 'from' ? transaction.transfer_from_tag_id : transaction.transfer_to_tag_id
+    if (id != null) return id
+    return transaction.tags?.find((tag) => tag.link_role === side)?.id ?? null
+}
+
+const isAccount = (tag: TagRecord): boolean => (tag.role ? tag.role === 'account' : Boolean(tag.calc_balance))
 
 export type TagBalanceRow = {
     id: number
     parent_id: number | null
     title: string
     emoji: string | null
+    /** All time only (null for a period): the money on the account before its first transaction. */
+    initial_balance: number | null
     income: number
     expense: number
+    transfers_in: number
+    transfers_out: number
+    /** The balance: initial_balance + income + expense + transfers_in - transfers_out. */
     net: number
     transactions: number
 }
@@ -318,7 +339,11 @@ export const filterTransactions = (
 export const flowTotals = (transactions: TransactionRecord[]): FlowTotals => {
     let income = 0
     let expense = 0
+    let count = 0
     for (const transaction of transactions) {
+        // Transfers only move money between accounts.
+        if (isTransfer(transaction)) continue
+        count += 1
         if (transaction.amount > 0) income += transaction.amount
         else expense += transaction.amount
     }
@@ -327,16 +352,17 @@ export const flowTotals = (transactions: TransactionRecord[]): FlowTotals => {
         income: money(income),
         expense: money(expense),
         net: money(income + expense),
-        transactions: transactions.length,
+        transactions: count,
     }
 }
 
-// Same rules as the Analytics "Balances Per Tag" card: only tags with Calculate
-// balance, a parent includes its children, each transaction is counted once per row.
+// Same rules as the Analytics "Balances Per Tag" card: account tags only, a parent includes its
+// children, each transaction is counted once per row. Transfers out of the subtree subtract, into it
+// add (both ends inside cancel); initial_balance counts for all time only (includeInitial).
 export const computeTagBalances = (
     tags: TagRecord[],
     transactions: TransactionRecord[],
-    opts: { tagIds?: number[] } = {},
+    opts: { tagIds?: number[]; includeInitial?: boolean } = {},
 ): TagBalanceRow[] => {
     const grouped = new Map<number, TransactionRecord[]>()
     for (const transaction of transactions) {
@@ -351,20 +377,34 @@ export const computeTagBalances = (
     const rows: TagBalanceRow[] = []
 
     for (const tag of activeTagTree(tags)) {
-        if (!tag.calc_balance) continue
+        if (!isAccount(tag)) continue
         if (wanted && !wanted.has(tag.id)) continue
 
         const seen = new Set<number>()
         let income = 0
         let expense = 0
+        let transfersIn = 0
+        let transfersOut = 0
+        const subtree = descendantIds(tags, tag.id)
 
-        for (const id of descendantIds(tags, tag.id)) {
+        for (const id of subtree) {
             for (const transaction of grouped.get(id) ?? []) {
                 if (seen.has(transaction.id)) continue
                 seen.add(transaction.id)
-                if (transaction.amount > 0) income += transaction.amount
+                if (isTransfer(transaction)) {
+                    const from = transferSide(transaction, 'from')
+                    const to = transferSide(transaction, 'to')
+                    if (from != null && subtree.has(from)) transfersOut += transaction.amount
+                    if (to != null && subtree.has(to)) transfersIn += transaction.amount
+                } else if (transaction.amount > 0) income += transaction.amount
                 else expense += transaction.amount
             }
+        }
+
+        let initial: number | null = null
+        if (opts.includeInitial) {
+            initial = 0
+            for (const id of subtree) initial += Number(tags.find((item) => item.id === id)?.initial_balance) || 0
         }
 
         rows.push({
@@ -372,9 +412,12 @@ export const computeTagBalances = (
             parent_id: tag.parent_id,
             title: tag.title,
             emoji: tag.emoji ?? null,
+            initial_balance: initial === null ? null : money(initial),
             income: money(income),
             expense: money(expense),
-            net: money(income + expense),
+            transfers_in: money(transfersIn),
+            transfers_out: money(transfersOut),
+            net: money((initial ?? 0) + income + expense + transfersIn - transfersOut),
             transactions: seen.size,
         })
     }

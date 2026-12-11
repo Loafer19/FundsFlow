@@ -30,6 +30,22 @@ class NotifyMonobankImportAction
         }
 
         $transaction->loadMissing('tags');
+
+        if ($transaction->isTransfer()) {
+            // An internal Monobank transfer between two linked accounts: ↔️ wording, no tag to pick.
+            $money = $this->support->escapeHtml(UserFormatter::formatMoney($user, $transaction->amount));
+            $route = $this->support->escapeHtml(TelegramSupport::transferRoute($transaction));
+
+            $this->client->sendMessage(
+                $identity->external_id,
+                "↔️ <b>Transfer</b> {$money}\n{$route}",
+                $this->support->postSaveKeyboard($transaction),
+                TelegramSupport::PARSE_HTML,
+            );
+
+            return;
+        }
+
         $merchant = $this->support->escapeHtml($this->truncate((string) ($transaction->note ?: 'Monobank')));
         $money = $this->support->escapeHtml(UserFormatter::formatMoney($user, $transaction->amount));
         $tag = $transaction->tags->first();

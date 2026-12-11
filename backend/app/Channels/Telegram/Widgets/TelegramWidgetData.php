@@ -67,6 +67,7 @@ class TelegramWidgetData
         $from = $now->copy()->startOfMonth()->startOfDay();
         $to = $now->copy()->endOfMonth()->startOfDay();
         $transactions = $user->transactions()
+            ->standard()
             ->with('tags')
             ->onDays($from, $to)
             ->get();
@@ -588,7 +589,9 @@ class TelegramWidgetData
      */
     private function monthTransactions(User $user, CarbonInterface $from, CarbonInterface $to): Collection
     {
+        // Income and expenses only: a transfer between accounts is neither.
         return $user->transactions()
+            ->standard()
             ->with('tags')
             ->onDays($from, $to)
             ->get();
@@ -835,7 +838,7 @@ class TelegramWidgetData
     {
         $counts = [];
         $labels = [];
-        $recent = $user->transactions()->with('tags')->latest('at')->limit(120)->get();
+        $recent = $user->transactions()->standard()->with('tags')->latest('at')->limit(120)->get();
 
         foreach ($recent as $transaction) {
             if ($sign !== null) {

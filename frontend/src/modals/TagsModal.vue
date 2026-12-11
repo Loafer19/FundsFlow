@@ -58,6 +58,10 @@
                                         <template v-else>{{ part.text }}</template>
                                     </template>
                                 </span>
+                                <span v-if="tag.role === 'account'" class="tooltip tooltip-top shrink-0 text-primary"
+                                    data-tip="Account" role="img" aria-label="Account">
+                                    <Wallet :size="14" />
+                                </span>
                                 <span v-if="tag.hasChildren && !isOpen(tag)" class="text-xs text-base-content/40 shrink-0">
                                     {{ tag.childCount }}
                                 </span>
@@ -101,7 +105,7 @@
 </template>
 
 <script setup>
-import { ChevronRight, Plus, Search, Tag } from '@lucide/vue'
+import { ChevronRight, Plus, Search, Tag, Wallet } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
 import ModalHeader from '../components/ModalHeader.vue'

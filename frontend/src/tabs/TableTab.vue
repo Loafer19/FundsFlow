@@ -96,7 +96,12 @@
                                 </td>
                                 <td class="min-w-18">{{ formatDate(transaction.at) }}</td>
                                 <td>
-                                    <div class="badge badge-outline font-semibold"
+                                    <div v-if="isTransfer(transaction)"
+                                        class="badge badge-outline badge-neutral font-semibold gap-1 tooltip tooltip-right"
+                                        data-tip="Transfer">
+                                        <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                    </div>
+                                    <div v-else class="badge badge-outline font-semibold"
                                         :class="[transaction.amount > 0 ? 'badge-success' : 'badge-error']">
                                         {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                     </div>
@@ -105,7 +110,23 @@
                                     <TypeSegments :transaction="transaction" />
                                 </td>
                                 <td>
-                                    <div class="flex flex-wrap gap-2">
+                                    <div v-if="isTransfer(transaction)" class="flex flex-wrap items-center gap-1.5"
+                                        :aria-label="'Transfer ' + transferLabel(transaction)">
+                                        <template v-for="(tag, index) in transferPair(transaction)" :key="index">
+                                            <ArrowLeftRight v-if="index === 1" :size="14" class="text-base-content/50"
+                                                aria-hidden="true" />
+                                            <div v-if="inReport || !tag.id" class="badge badge-soft badge-info px-1 gap-1">
+                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
+                                            </div>
+                                            <button v-else type="button"
+                                                class="badge badge-soft badge-info px-1 gap-1 cursor-pointer transition-colors hover:bg-info/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-info"
+                                                :aria-label="`Open ${tag.title} details`"
+                                                @click.stop="openTagDetail(tag, transaction)">
+                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                    <div v-else class="flex flex-wrap gap-2">
                                         <template v-for="tag in transaction.tags" :key="tag.id">
                                             <div v-if="inReport" class="badge badge-soft badge-info px-1 gap-1">
                                                 <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
@@ -236,6 +257,7 @@
 
 <script setup>
 import {
+    ArrowLeftRight,
     Bot,
     CalendarDays,
     FileText,
@@ -263,6 +285,7 @@ import { getTransactionSourceLabel, parseLocalDate, toLocalDateStr } from '../se
 import { goToImport } from '../services/imports.js'
 import { useTransactionsStore } from '../services/transactions'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { isTransfer, transferLabel, transferSides } from '../services/transfers.js'
 import { typeRows } from '../services/typeFields.js'
 import { patchUiState, readUiState } from '../services/uiState.js'
 
@@ -278,9 +301,16 @@ const typesStore = useTransactionTypesStore()
 
 // Search matches the type name and every field value, not only what the chip shows.
 const typeSearchText = (transaction) => {
+    if (isTransfer(transaction)) return ('transfer ' + transferLabel(transaction)).toLowerCase()
     const type = typesStore.byId(transaction.transaction_type_id)
     if (!type) return ''
     return [type.name, ...typeRows(type, transaction.data).map((row) => row.value)].join(' ').toLowerCase()
+}
+
+// From, then To; a missing side (should not happen) renders as a plain "?" pill.
+const transferPair = (transaction) => {
+    const { from, to } = transferSides(transaction)
+    return [from ?? { title: '?' }, to ?? { title: '?' }]
 }
 
 const typeColor = (transaction) => typesStore.byId(transaction?.transaction_type_id)?.color
@@ -384,7 +414,9 @@ const totals = computed(() => {
     let income = 0
     let expenses = 0
 
-    for (const { amount } of filteredTransactions.value) {
+    for (const { amount, kind } of filteredTransactions.value) {
+        // A transfer only moves money between accounts.
+        if (kind === 'transfer') continue
         if (amount > 0) income += amount
         else expenses += amount
     }
@@ -420,7 +452,7 @@ const averages = computed(() => {
     let expenseCount = 0
 
     for (const transaction of filteredTransactions.value) {
-        if (transaction.amount >= 0) continue
+        if (transaction.amount >= 0 || isTransfer(transaction)) continue
         expenseCount += 1
         const day = toLocalDateStr(transaction.at)
         byDay.set(day, (byDay.get(day) ?? 0) - transaction.amount)

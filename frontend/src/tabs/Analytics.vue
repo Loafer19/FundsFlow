@@ -219,7 +219,7 @@
                         </span>
                     </div>
                     <p v-if="!balancesByTags.length" class="text-sm text-base-content/60 py-2">
-                        No tags with "Calculate balance" enabled
+                        No account tags yet. Set a tag's role to Account to see its balance here.
                     </p>
                 </div>
             </div>
@@ -253,6 +253,7 @@ import { useRecurringTransactionsStore } from '../services/recurringTransactions
 import { useTagsStore } from '../services/tags.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
+import { balanceDelta, isTransfer, withoutTransfers } from '../services/transfers.js'
 
 const emit = defineEmits(['jump-to-list'])
 
@@ -353,12 +354,17 @@ const periodWord = computed(() => {
     return 'period'
 })
 
+// Transfers only move money between accounts: no income, expenses or net.
 const filteredTransactions = computed(() =>
-    transactionsStore.filteredByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd),
+    withoutTransfers(
+        transactionsStore.filteredByDateRangeAndTags(props.dateRange.currentStart, props.dateRange.currentEnd),
+    ),
 )
 
 const previousTransactions = computed(() =>
-    transactionsStore.filteredByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd),
+    withoutTransfers(
+        transactionsStore.filteredByDateRangeAndTags(props.dateRange.previousStart, props.dateRange.previousEnd),
+    ),
 )
 
 const previousToDate = computed(() => {
@@ -545,7 +551,7 @@ const forecast = computed(() => {
     let scheduledExpenses = 0
     let scheduledCount = 0
     for (const rule of recurringStore.rules) {
-        if (!rule.active || !transactionsStore.matchesTagFilter(rule)) continue
+        if (!rule.active || isTransfer(rule) || !transactionsStore.matchesTagFilter(rule)) continue
         // From today: a rule due today whose transaction is not created yet still has next_run_at = today.
         const count = projectOccurrences(rule, elapsedEnd, end).length
         if (!count) continue
@@ -693,14 +699,23 @@ const balancesByTags = computed(() => {
     const rows = tagsStore.forBalances().map((tag) => {
         const ids = tagsStore.descendantIds(tag.id)
         const seen = new Set()
-        let balance = 0
 
-        for (const id of ids) {
+        const idSet = new Set(ids)
+        const linked = []
+
+        for (const id of idSet) {
             for (const transaction of grouped.get(id) || []) {
                 if (seen.has(transaction.id)) continue
                 seen.add(transaction.id)
-                balance += transaction.amount
+                linked.push(transaction)
             }
+        }
+
+        // Standard rows add their amount, transfers out subtract, transfers in add; the starting
+        // balance belongs to all time only.
+        let balance = balanceDelta(linked, idSet)
+        if (balancesScope.value !== 'period') {
+            for (const id of idSet) balance += Number(tagsStore.tags.find((t) => t.id === id)?.initial_balance) || 0
         }
 
         return { ...tag, balance, txns: seen.size }

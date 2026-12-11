@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Transaction;
 use App\Support\TransactionBulkRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,6 +29,10 @@ class TransactionBulkStoreRequest extends FormRequest
             'transactions.*.data' => 'nullable|array',
             'transactions.*.add_options' => 'sometimes|boolean',
             'transactions.*.note' => 'nullable|string|max:255',
+            // 'transfer' moves money between two account tags (from_tag_id → to_tag_id, amount > 0); see TransferData.
+            'transactions.*.kind' => ['sometimes', Rule::in(Transaction::KINDS)],
+            'transactions.*.from_tag_id' => 'sometimes|nullable|integer',
+            'transactions.*.to_tag_id' => 'sometimes|nullable|integer',
             'transactions.*.tags' => 'nullable|array',
             'transactions.*.tags.*' => [
                 'integer',

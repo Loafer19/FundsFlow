@@ -366,6 +366,14 @@ final class FormatReader
             if (!is_array($tx)) {
                 continue;
             }
+
+            // An exported transfer between accounts is not income or an expense: the import preview has no
+            // way to recreate its two sides, so it is left out rather than added as +amount.
+            if (($tx['kind'] ?? null) === 'transfer') {
+                $skipped[] = ['line' => $line, 'reason' => 'transfer between accounts'];
+
+                continue;
+            }
             $at = null;
 
             if (is_string($tx['at'] ?? null)) {

@@ -356,7 +356,6 @@ class MenuHandler
             'title' => $title,
             'emoji' => $emoji,
             'parent_id' => $parentId,
-            'calc_balance' => true,
         ]);
 
         $this->client->sendMessage($chatId, "✅ Tag created: {$tag->emoji} {$tag->title}");

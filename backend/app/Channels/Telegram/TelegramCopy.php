@@ -12,6 +12,8 @@ final class TelegramCopy
 {
     public const TRANSACTION_NOT_FOUND = 'Transaction not found';
 
+    public const TRANSFER_NO_TAGS = 'A transfer has no tags or type. Change its accounts in the app';
+
     public const ACCOUNT_BLOCKED = 'Account blocked';
 
     public const NOT_LINKED = "Your account isn't linked yet. Send /start to get started";

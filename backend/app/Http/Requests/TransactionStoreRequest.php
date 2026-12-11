@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Transaction;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,6 +27,10 @@ class TransactionStoreRequest extends FormRequest
             // A type whose computed field fills the amount may leave it out (TransactionTypeData).
             'amount' => ($this->isMethod('PATCH') ? 'sometimes' : 'required_without:transaction_type_id') . '|nullable|numeric|not_in:0',
             'note' => 'nullable|string|max:255',
+            // 'transfer' moves money between two account tags (from_tag_id → to_tag_id, amount > 0); see TransferData.
+            'kind' => ['sometimes', Rule::in(Transaction::KINDS)],
+            'from_tag_id' => 'sometimes|nullable|integer',
+            'to_tag_id' => 'sometimes|nullable|integer',
             'transaction_type_id' => 'nullable|integer',
             'data' => 'nullable|array',
             // Where it happened (set from Telegram; the web drawer can only clear it).

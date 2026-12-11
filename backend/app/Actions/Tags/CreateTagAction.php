@@ -4,6 +4,7 @@ namespace App\Actions\Tags;
 
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\TagRoleData;
 use Illuminate\Support\Facades\Gate;
 
 class CreateTagAction
@@ -15,6 +16,6 @@ class CreateTagAction
     {
         Gate::forUser($user)->authorize('create', Tag::class);
 
-        return $user->tags()->create($data);
+        return $user->tags()->create(TagRoleData::normalize($data));
     }
 }

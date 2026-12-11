@@ -54,7 +54,9 @@ class RichCards
     public static function monthSummary(User $user, bool $pinned = false): array
     {
         $now = $user->nowInTimezone();
+        // Transfers between accounts are neither income nor expense.
         $transactions = $user->transactions()
+            ->standard()
             ->with('tags')
             ->onDays($now->copy()->startOfMonth()->startOfDay(), $now->copy()->endOfMonth()->startOfDay())
             ->get();

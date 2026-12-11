@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RecurringFrequency;
+use App\Support\TransferData;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ class RecurringTransaction extends Model
 
     protected $fillable = [
         'amount',
+        'kind',
         'note',
         'transaction_type_id',
         'data',
@@ -22,6 +24,10 @@ class RecurringTransaction extends Model
         'next_run_at',
         'ends_at',
         'active',
+    ];
+
+    protected $attributes = [
+        'kind' => Transaction::KIND_STANDARD,
     ];
 
     protected $casts = [
@@ -33,6 +39,17 @@ class RecurringTransaction extends Model
         'active' => 'boolean',
         'data' => 'array',
     ];
+
+    public function isTransfer(): bool
+    {
+        return $this->kind === Transaction::KIND_TRANSFER;
+    }
+
+    /** Tag id on a side of a recurring transfer ('from' / 'to'); null on a standard rule. */
+    public function transferTagId(string $side): ?int
+    {
+        return $this->isTransfer() ? TransferData::side($this->tags, $side) : null;
+    }
 
     /**
      * @return BelongsTo<User, $this>
@@ -47,7 +64,7 @@ class RecurringTransaction extends Model
      */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class)->withTrashed();
+        return $this->belongsToMany(Tag::class)->withPivot('role')->withTrashed();
     }
 
     /**

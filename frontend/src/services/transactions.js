@@ -49,6 +49,10 @@ export const useTransactionsStore = defineStore('transactions', {
         filteredByDateRangeAndTags() {
             return (start, end) => this.filteredByDateRange(start, end).filter(this.matchesTagFilter)
         },
+        // Income and expenses only: totals and charts skip transfers between accounts.
+        standardByDateRangeAndTags() {
+            return (start, end) => this.filteredByDateRangeAndTags(start, end).filter((t) => t.kind !== 'transfer')
+        },
         groupedByTags: (state) => () =>
             state.transactions.reduce((map, t) => {
                 let i = 0
@@ -131,7 +135,7 @@ export const useTransactionsStore = defineStore('transactions', {
                     markOnboardingDone()
                 }
 
-                toasts.success('Transaction created!')
+                toasts.success(raw.kind === 'transfer' ? 'Transfer created!' : 'Transaction created!')
 
                 return true
             } catch (error) {
@@ -241,7 +245,7 @@ export const useTransactionsStore = defineStore('transactions', {
 
                 this.mergeTransaction({ ...response.data, attachments })
 
-                toasts.success('Transaction updated!')
+                toasts.success(response.data.kind === 'transfer' ? 'Transfer updated!' : 'Transaction updated!')
 
                 return true
             } catch (error) {
@@ -259,10 +263,11 @@ export const useTransactionsStore = defineStore('transactions', {
             try {
                 await api.delete('/transactions/' + id)
 
+                const wasTransfer = this.transactions.find((t) => t.id === id)?.kind === 'transfer'
                 this.transactions = this.transactions.filter((t) => t.id !== id)
                 this.persist()
 
-                toasts.info('Transaction deleted!')
+                toasts.info(wasTransfer ? 'Transfer deleted!' : 'Transaction deleted!')
 
                 return true
             } catch (error) {

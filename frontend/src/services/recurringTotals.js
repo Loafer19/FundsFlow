@@ -1,3 +1,5 @@
+import { isTransfer, transferLabel } from './transfers.js'
+
 /** Convert a rule amount into a monthly equivalent (expenses stay negative until the caller takes abs). */
 export const monthlyFactor = (frequency) => {
     switch (frequency) {
@@ -49,7 +51,7 @@ export const scheduleAutoFields = (type, frequency, nextRunAt) => {
 export const serviceName = (rule) => {
     const service = String(rule?.data?.service ?? '').trim()
     const note = String(rule?.note ?? '').trim()
-    return service || note || 'Untitled'
+    return service || note || (isTransfer(rule) ? transferLabel(rule) : 'Untitled')
 }
 
 /**

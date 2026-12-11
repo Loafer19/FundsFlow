@@ -404,6 +404,13 @@ class CallbackHandler
             return;
         }
 
+        // A transfer's tags are its two accounts: changed in the app, not from the picker.
+        if ($transaction->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
+
+            return;
+        }
+
         $ids = $transaction->tags->pluck('id')->all();
         $ids = in_array($tagId, $ids, true)
             ? array_values(array_diff($ids, [$tagId]))
@@ -425,6 +432,13 @@ class CallbackHandler
             return;
         }
 
+        // A transfer's tags are its two accounts: changed in the app, not from the picker.
+        if ($transaction->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
+
+            return;
+        }
+
         $this->client->answerCallbackQuery($callbackId);
         $this->renderTagPicker($user, $chatId, $messageId, $transaction, $page);
     }
@@ -435,6 +449,13 @@ class CallbackHandler
 
         if (!$transaction) {
             $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
+
+            return;
+        }
+
+        // A transfer's tags are its two accounts: changed in the app, not from the picker.
+        if ($transaction->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
 
             return;
         }
@@ -690,6 +711,13 @@ class CallbackHandler
 
         if (!$transaction) {
             $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSACTION_NOT_FOUND);
+
+            return;
+        }
+
+        // A transfer's tags are its two accounts: changed in the app, not from the picker.
+        if ($transaction->isTransfer()) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::TRANSFER_NO_TAGS);
 
             return;
         }

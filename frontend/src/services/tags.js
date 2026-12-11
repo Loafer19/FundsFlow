@@ -20,7 +20,9 @@ export const useTagsStore = defineStore('tags', {
         active: (state) => state.tags.filter((tag) => !tag.archived_at),
         archived: (state) => state.tags.filter((tag) => tag.archived_at).sort((a, b) => a.title.localeCompare(b.title)),
         list: (state) => () => state.buildTagsList(state.tags.filter((tag) => !tag.archived_at)),
-        forBalances: (state) => () => state.list().filter((tag) => tag.calc_balance),
+        // Account tags (cards, cash, jars): a balance row in Analytics, the ends of a transfer.
+        forBalances: (state) => () => state.list().filter((tag) => tag.role === 'account'),
+        accounts: (state) => state.list().filter((tag) => tag.role === 'account'),
         descendantIds: (state) => (rootId) => {
             const ids = new Set([rootId])
             let grew = true
@@ -83,7 +85,7 @@ export const useTagsStore = defineStore('tags', {
                     title: set.title,
                     emoji: set.emoji,
                     parent_id: null,
-                    calc_balance: false,
+                    role: 'category',
                 })
                 this.tags.push({ ...parent, transactions_count: 0 })
 
@@ -92,7 +94,7 @@ export const useTagsStore = defineStore('tags', {
                         title: child.title,
                         emoji: child.emoji,
                         parent_id: parent.id,
-                        calc_balance: false,
+                        role: 'category',
                     })
                     this.tags.push({ ...data, transactions_count: 0 })
                 }
@@ -112,9 +114,17 @@ export const useTagsStore = defineStore('tags', {
         },
 
         normalizePayload(raw) {
+            const { calc_balance: _legacy, ...rest } = raw
+            const role = rest.role === 'account' ? 'account' : 'category'
+            const initial =
+                rest.initial_balance === '' || rest.initial_balance == null ? null : Number(rest.initial_balance)
+
             return {
-                ...raw,
-                parent_id: raw.parent_id === '' || raw.parent_id == null ? null : raw.parent_id,
+                ...rest,
+                parent_id: rest.parent_id === '' || rest.parent_id == null ? null : rest.parent_id,
+                role,
+                // Only an account starts from a balance.
+                initial_balance: role === 'account' && Number.isFinite(initial) ? initial : null,
             }
         },
 
@@ -250,6 +260,8 @@ const copiedTag = (tag, fresh) =>
               title: fresh.title,
               emoji: fresh.emoji,
               parent_id: fresh.parent_id,
+              role: fresh.role,
+              initial_balance: fresh.initial_balance ?? null,
               calc_balance: fresh.calc_balance,
               archived_at: fresh.archived_at ?? null,
           }

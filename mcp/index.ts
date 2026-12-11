@@ -334,7 +334,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'list_tags',
         {
             title: 'List tags',
-            description: 'List tags for the account, including archived ones (archived_at set). Archived tags stay on old transactions but should not be added to new ones.',
+            description: 'List tags for the account, including archived ones (archived_at set). Archived tags stay on old transactions but should not be added to new ones. role is category or account; accounts (cards, cash, jars) have initial_balance and are the ends of transfers.',
             inputSchema: {},
         },
         async () => textResult(unwrapList(await api(token, '/tags'))),
@@ -344,11 +344,12 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'create_tag',
         {
             title: 'Create tag',
-            description: 'Create a tag. emoji is required (can be a single emoji character).',
+            description: 'Create a tag. emoji is required (can be a single emoji character). role: category (default; what money is for) or account (a card, cash or a jar: has a balance and can send/receive transfers). initial_balance (accounts only, may be negative) is the money on it before its first transaction.',
             inputSchema: {
                 title: z.string().max(255),
                 emoji: z.string().max(255),
-                calc_balance: z.boolean().default(true),
+                role: z.enum(['category', 'account']).default('category'),
+                initial_balance: z.number().nullable().optional().describe('Accounts only; signed'),
                 parent_id: z.number().int().nullable().optional(),
             },
         },
@@ -359,7 +360,8 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                     body: JSON.stringify({
                         title: args.title,
                         emoji: args.emoji,
-                        calc_balance: args.calc_balance,
+                        role: args.role,
+                        initial_balance: args.role === 'account' ? (args.initial_balance ?? null) : null,
                         parent_id: args.parent_id ?? null,
                     }),
                 }),
@@ -370,12 +372,13 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'update_tag',
         {
             title: 'Update tag',
-            description: 'Update a tag by id. Only the fields you pass change; parent_id: omit to keep, null makes it a top-level tag.',
+            description: 'Update a tag by id. Only the fields you pass change; parent_id: omit to keep, null makes it a top-level tag. role category|account; initial_balance (accounts only, null clears; switching to category clears it).',
             inputSchema: {
                 id: z.number().int(),
                 title: z.string().max(255).optional(),
                 emoji: z.string().max(255).optional(),
-                calc_balance: z.boolean().optional(),
+                role: z.enum(['category', 'account']).optional(),
+                initial_balance: z.number().nullable().optional(),
                 parent_id: z.number().int().nullable().optional(),
             },
         },
@@ -563,7 +566,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Balances per tag',
             description:
-                'The Analytics "Balances Per Tag" card: each tag with "Calculate balance" enabled, a parent including its children (each transaction counted once). Returns income, expense (signed, expenses negative), net and transaction count. Default is all time, like the card; pass period or from/to (YYYY-MM-DD) for a range. Optional type (name or id) and tag_ids (which rows to include). include_zero (default true) keeps tags with a zero net.',
+                'The Analytics "Balances Per Tag" card: each account tag (role "account"), a parent including its children (each transaction counted once). Returns income, expense (signed, expenses negative), transfers_in, transfers_out, initial_balance (all time only), net = the balance (initial_balance + income + expense + transfers_in - transfers_out) and transaction count. Default is all time, like the card; pass period or from/to (YYYY-MM-DD) for a range. Optional type (name or id) and tag_ids (which rows to include). include_zero (default true) keeps tags with a zero net.',
             inputSchema: {
                 period: z.enum(PERIOD_PRESETS).optional().describe('Ignored when from/to are set.'),
                 from: isoDate().optional(),
@@ -585,7 +588,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                 to: range?.to,
                 typeId: type != null ? resolveTypeId(types, type) : undefined,
             })
-            let rows = computeTagBalances(tags, scoped, { tagIds: tag_ids })
+            let rows = computeTagBalances(tags, scoped, { tagIds: tag_ids, includeInitial: !range })
             if (include_zero === false) rows = rows.filter((row) => row.net !== 0 || row.transactions > 0)
 
             return textResult({
@@ -604,7 +607,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Period summary',
             description:
-                'Income, expense (signed, expenses negative), net and transaction count for a period (default this_month, or from/to YYYY-MM-DD), optionally vs the previous period. Optional type (name or id) and tag_ids (a parent includes its children). This is the Analytics period totals, not a chart.',
+                'Income, expense (signed, expenses negative), net and transaction count for a period (default this_month, or from/to YYYY-MM-DD), optionally vs the previous period. Optional type (name or id) and tag_ids (a parent includes its children). Transfers between accounts are not counted. This is the Analytics period totals, not a chart.',
             inputSchema: {
                 period: z.enum(PERIOD_PRESETS).optional().describe('Default this_month. Ignored when from/to are set.'),
                 from: isoDate().optional(),
@@ -720,12 +723,33 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         add_options: z.boolean().optional().describe('Unknown select values become new options instead of an error'),
     }
 
+    // Transfers move money between two account tags (role "account"): one row, amount > 0, no tags or type.
+    const transferInput = {
+        kind: z.enum(['standard', 'transfer']).optional().describe('transfer = move money between two account tags (from_tag_id → to_tag_id, positive amount, no tags/type). Default standard'),
+        from_tag_id: z.number().int().optional().describe('transfer only: the account tag the money leaves'),
+        to_tag_id: z.number().int().optional().describe('transfer only: the account tag the money arrives on'),
+    }
+
+    // A transfer sends only its own fields; a standard row never carries from/to.
+    const transferBody = (row: {
+        kind?: 'standard' | 'transfer'
+        amount?: number
+        from_tag_id?: number
+        to_tag_id?: number
+    }): Record<string, unknown> | null => {
+        if (row.kind !== 'transfer') return null
+        if (row.amount == null) throw new Error('A transfer needs an amount (positive).')
+        if (row.from_tag_id == null || row.to_tag_id == null) throw new Error('A transfer needs from_tag_id and to_tag_id (account tags).')
+        return { kind: 'transfer', amount: Math.abs(row.amount), from_tag_id: row.from_tag_id, to_tag_id: row.to_tag_id }
+    }
+
     const transactionInputSchema = {
         amount: signedAmount(TX_AMOUNT_MAX).optional().describe('Signed; may be omitted when the type has a computed field that fills the amount (then an expense)'),
         at: isoDate().describe('Date, YYYY-MM-DD'),
         note: z.string().max(255).optional(),
         tags: z.array(z.number().int()).optional().describe('Tag ids (list_tags). Omit for none'),
         ...transactionTypeInput,
+        ...transferInput,
     }
     // Update variant: every field optional (the API treats PATCH as partial); null clears the type.
     const transactionUpdateFields = {
@@ -743,26 +767,30 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         {
             title: 'Create transaction',
             description:
-                'Create a transaction. Amount is signed: negative expense, positive income. Date YYYY-MM-DD. Source will be recorded as mcp. For many rows prefer create_transactions.',
+                'Create a transaction. Amount is signed: negative expense, positive income. Date YYYY-MM-DD. Source will be recorded as mcp. For many rows prefer create_transactions. A move between two of the user\'s own accounts (card → cash, card → savings jar) is a transfer: kind "transfer", a positive amount, from_tag_id and to_tag_id (account tags from list_tags, role "account"), no tags or type; transfers are not income or expenses.',
             inputSchema: transactionInputSchema,
         },
-        async ({ amount, at, note, tags, transaction_type_id, data, add_options }) =>
-            textResult(
+        async ({ amount, at, note, tags, transaction_type_id, data, add_options, kind, from_tag_id, to_tag_id }) => {
+            const transfer = transferBody({ kind, amount, from_tag_id, to_tag_id })
+            return textResult(
                 await api(token, '/transactions', {
                     method: 'POST',
                     body: JSON.stringify(
-                        compactPayload({
-                            amount,
-                            at,
-                            note,
-                            tags: tags ?? [],
-                            transaction_type_id,
-                            data,
-                            add_options,
-                        }),
+                        transfer
+                            ? compactPayload({ ...transfer, at, note })
+                            : compactPayload({
+                                  amount,
+                                  at,
+                                  note,
+                                  tags: tags ?? [],
+                                  transaction_type_id,
+                                  data,
+                                  add_options,
+                              }),
                     ),
                 }),
-            ),
+            )
+        },
     )
 
     server.registerTool(
@@ -780,6 +808,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                             note: z.string().max(255).optional(),
                             tags: z.array(z.number().int()).optional(),
                             ...transactionTypeInput,
+                            ...transferInput,
                         }),
                     )
                     .min(1)
@@ -792,8 +821,10 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                     method: 'POST',
 
                     body: JSON.stringify({
-                        transactions: transactions.map((row) =>
-                            compactPayload({
+                        transactions: transactions.map((row) => {
+                            const transfer = transferBody(row)
+                            if (transfer) return compactPayload({ ...transfer, at: row.at, note: row.note })
+                            return compactPayload({
                                 amount: row.amount,
                                 at: row.at,
                                 note: row.note,
@@ -801,8 +832,8 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                                 transaction_type_id: row.transaction_type_id,
                                 data: row.data,
                                 add_options: row.add_options,
-                            }),
-                        ),
+                            })
+                        }),
                     }),
                 }),
             ),
@@ -812,10 +843,11 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'update_transaction',
         {
             title: 'Update transaction',
-            description: 'Update a transaction by id. Only the fields you pass change; tags: omit to keep, [] to clear. For many rows prefer update_transactions.',
+            description: 'Update a transaction by id. Only the fields you pass change; tags: omit to keep, [] to clear. For many rows prefer update_transactions. Transfers (kind "transfer"): change at, note, a positive amount, from_tag_id or to_tag_id; tags and type do not apply. kind "transfer" with from_tag_id/to_tag_id turns a row into a transfer; kind "standard" with a signed amount turns a transfer back into income/expense.',
             inputSchema: {
                 id: z.number().int(),
                 ...transactionUpdateFields,
+                ...transferInput,
             },
         },
         async ({ id, ...fields }) =>
@@ -1162,7 +1194,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
         'create_recurring',
         {
             title: 'Create recurring',
-            description: 'Create a recurring rule. frequency: daily|weekly|monthly|yearly. Optional transaction_type_id and data (Period and Next charge are filled from the schedule when the type has those fields).',
+            description: 'Create a recurring rule. frequency: daily|weekly|monthly|yearly. Optional transaction_type_id and data (Period and Next charge are filled from the schedule when the type has those fields). A recurring transfer between two account tags: kind "transfer", positive amount, from_tag_id, to_tag_id (no tags/type).',
             inputSchema: {
                 amount: signedAmount(RULE_AMOUNT_MAX),
                 frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
@@ -1172,22 +1204,30 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                 active: z.boolean().optional(),
                 tags: z.array(z.number().int()).optional(),
                 ...transactionTypeInput,
+                ...transferInput,
             },
         },
-        async (args) =>
-            textResult(
+        async (args) => {
+            const transfer = transferBody(args)
+            const { kind: _kind, from_tag_id: _from, to_tag_id: _to, ...standard } = args
+            return textResult(
                 await api(token, '/recurring-transactions', {
                     method: 'POST',
                     body: JSON.stringify(
-                        compactPayload({
-                            ...args,
-                            note: args.note,
-                            ends_at: args.ends_at,
-                            tags: args.tags ?? [],
-                        }),
+                        transfer
+                            ? compactPayload({
+                                  ...transfer,
+                                  frequency: args.frequency,
+                                  starts_at: args.starts_at,
+                                  note: args.note,
+                                  ends_at: args.ends_at,
+                                  active: args.active,
+                              })
+                            : compactPayload({ ...standard, tags: args.tags ?? [] }),
                     ),
                 }),
-            ),
+            )
+        },
     )
 
     server.registerTool(
@@ -1206,6 +1246,7 @@ function createServer(token: string | null, onTool?: (name: string) => void) {
                 tags: z.array(z.number().int()).optional(),
                 ...transactionTypeInput,
                 transaction_type_id: transactionTypeInput.transaction_type_id.describe('Transaction type id (list_transaction_types); null clears it'),
+                ...transferInput,
             },
         },
         async ({ id, ...args }) =>

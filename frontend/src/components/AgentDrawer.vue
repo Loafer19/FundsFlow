@@ -167,7 +167,7 @@
                                             <span class="text-base-content/50" aria-hidden="true">→</span>
                                         </template>
                                         <span class="badge font-semibold tabular-nums"
-                                            :class="item.card.amount > 0 ? 'badge-success' : 'badge-error'">
+                                            :class="item.card.kind === 'transfer' ? 'badge-neutral' : item.card.amount > 0 ? 'badge-success' : 'badge-error'">
                                             {{ item.card.amount_formatted }}
                                         </span>
                                     </p>
@@ -517,6 +517,11 @@ const cardRows = (card) => {
         })
     // No 🏷 in front of a tag that has its own emoji ("💼 Salary · 🅱️ PUMB"), as in Telegram.
     const tagIcon = /^\p{Extended_Pictographic}/u.test(card.tags?.[0] ?? '') ? '' : '🏷 '
+    // A transfer: "↔️ 💳 Mono Black → 💵 Cash" instead of tags.
+    if (card.kind === 'transfer') {
+        rows.push({ key: 'route', icon: '↔️ ', value: card.route, before: before.route })
+        return rows
+    }
     rows.push({
         key: 'tags',
         icon: tagIcon,

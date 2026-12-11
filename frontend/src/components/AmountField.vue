@@ -1,13 +1,19 @@
 <template>
     <div class="flex flex-col gap-2 mb-4">
         <div v-if="signed" class="join w-full">
-            <button type="button" class="btn join-item" :class="isIncome ? 'btn-success' : 'btn-ghost'"
-                aria-label="Income" :aria-pressed="isIncome" @click="setType(true)">
+            <button type="button" class="btn join-item" :class="[allowTransfer && 'flex-1', mode === 'income' ? 'btn-success' : 'btn-ghost']"
+                aria-label="Income" :aria-pressed="mode === 'income'" @click="setType(true)">
                 Income
             </button>
-            <button type="button" class="btn join-item" :class="!isIncome ? 'btn-error' : 'btn-ghost'"
-                aria-label="Expense" :aria-pressed="!isIncome" @click="setType(false)">
+            <button type="button" class="btn join-item" :class="[allowTransfer && 'flex-1', mode === 'expense' ? 'btn-error' : 'btn-ghost']"
+                aria-label="Expense" :aria-pressed="mode === 'expense'" @click="setType(false)">
                 Expense
+            </button>
+            <button v-if="allowTransfer" type="button" class="btn join-item flex-1 gap-1"
+                :class="mode === 'transfer' ? 'btn-neutral' : 'btn-ghost'" aria-label="Transfer"
+                :aria-pressed="mode === 'transfer'" @click="setTransfer">
+                <ArrowLeftRight :size="16" aria-hidden="true" />
+                Transfer
             </button>
         </div>
 
@@ -16,7 +22,7 @@
         <input ref="input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" :required="required"
             :placeholder="placeholder" :aria-label="label" :value="display" :autofocus="autofocus"
             :aria-invalid="Boolean(shownError)" :aria-describedby="hintId" class="input w-full font-semibold"
-            :class="[signed ? (isIncome ? 'input-success text-success' : 'input-error text-error') : '', { 'bg-base-200': linked }]"
+            :class="[mode === 'income' ? 'input-success text-success' : mode === 'expense' ? 'input-error text-error' : '', { 'bg-base-200': linked }]"
             @input="onInput" @blur="onBlur" />
 
         <p v-if="shownError" :id="hintId" class="text-error text-sm -mt-1">{{ shownError }}</p>
@@ -27,6 +33,7 @@
 </template>
 
 <script setup>
+import { ArrowLeftRight } from '@lucide/vue'
 import { computed, ref, useId, watch, watchEffect } from 'vue'
 import { localeSeparators, parseAmountInput, toEditableAmount } from '../services/amountInput.js'
 import { formatMoney } from '../services/formatters.js'
@@ -47,11 +54,22 @@ const props = defineProps({
     linked: { type: Boolean, default: false },
     /** Show the value with thousands separators once it is not being edited (budgets, goals). */
     grouped: { type: Boolean, default: false },
+    /** A third "Transfer" button (transactions, recurring): v-model:transfer, amount always positive. */
+    allowTransfer: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['manual'])
 
 const model = defineModel({ type: [Number, String], default: '' })
+const transfer = defineModel('transfer', { type: Boolean, default: false })
+
+// A transfer is neutral: no sign, no green/red.
+const isTransferMode = computed(() => props.allowTransfer && transfer.value)
+const mode = computed(() => {
+    if (isTransferMode.value) return 'transfer'
+    if (!props.signed) return null
+    return isIncome.value ? 'income' : 'expense'
+})
 
 const input = ref(null)
 const isIncome = ref(false)
@@ -83,10 +101,11 @@ const preview = computed(() => (parsed.value.expression && !error.value ? format
 // Native form validation blocks submit with our message.
 watchEffect(() => input.value?.setCustomValidity(error.value ?? ''))
 
-const emitModel = () => {
+// asTransfer: the mode just picked (a v-model update reaches the prop only after the parent re-renders).
+const emitModel = (asTransfer = isTransferMode.value) => {
     const result = parsed.value
     const valid = !result.empty && result.value !== null && !error.value
-    const signedValue = props.signed && !isIncome.value ? -result.value : result.value
+    const signedValue = props.signed && !asTransfer && !isIncome.value ? -result.value : result.value
 
     lastEmitted = valid ? signedValue : ''
     model.value = lastEmitted
@@ -132,10 +151,18 @@ watch(
 )
 
 const setType = (income) => {
-    if (isIncome.value !== income) haptic.select()
+    if (isIncome.value !== income || isTransferMode.value) haptic.select()
 
     isIncome.value = income
-    emitModel()
+    transfer.value = false
+    emitModel(false)
+}
+
+const setTransfer = () => {
+    if (isTransferMode.value) return
+    haptic.select()
+    transfer.value = true
+    emitModel(true)
 }
 
 const onInput = (event) => {
@@ -147,7 +174,7 @@ const onInput = (event) => {
     if (lead) {
         const income = lead[1] === '+'
 
-        if (props.signed && isIncome.value !== income) {
+        if (props.signed && !isTransferMode.value && isIncome.value !== income) {
             isIncome.value = income
             haptic.select()
         }
