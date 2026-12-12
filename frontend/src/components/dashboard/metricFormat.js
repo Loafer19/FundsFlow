@@ -45,3 +45,21 @@ export const signedValue = (value, unit) => {
 }
 
 export const costText = (cost, unit) => (cost ? `${metricNumber(cost.per_unit)} / ${unit}` : '')
+
+// A small picture per kind of unit (a tracker has no icon of its own); falls back to its tag's emoji.
+const UNIT_EMOJI = {
+    kwh: '⚡',
+    'm³': '💧',
+    m3: '💧',
+    km: '🚗',
+    mi: '🚗',
+    l: '⛽',
+    h: '⏱️',
+    kg: '⚖️',
+    $: '📈',
+    '€': '📈',
+    '₴': '📈',
+}
+
+export const trackerEmoji = (tracker) =>
+    UNIT_EMOJI[String(tracker.unit ?? '').toLowerCase()] ?? tracker.tag?.emoji ?? ''

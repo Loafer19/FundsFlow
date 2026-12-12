@@ -88,6 +88,10 @@
                                 :tags="splitTags" :total="Math.abs(Number(transaction.amount) || 0)" />
                         </CollapseRow>
 
+                        <MetricReadingsField v-if="showMetrics" v-model="metricValues" :tags="splitTags" :trackers="metricTrackers"
+                            :date="metricDate" :total="Math.abs(Number(transaction.amount) || 0)"
+                            :splits="splitActive ? transaction.splits : null" />
+
                         <CollapseRow v-if="transaction.location" :open="openSections.place" :icon="MapPin" label="Place"
                             :summary="transaction.location.title || 'Pinned location'" filled @toggle="toggleSection('place')">
                             <div class="flex min-w-0 items-center gap-2 rounded-lg border border-base-300 bg-base-200/40 px-2 py-1.5">
@@ -175,6 +179,7 @@ import AttachmentField from '../components/AttachmentField.vue'
 import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
 import DrawerBox from '../components/DrawerBox.vue'
+import MetricReadingsField from '../components/MetricReadingsField.vue'
 import QuickAddExpress from '../components/QuickAddExpress.vue'
 import SplitAmountsField from '../components/SplitAmountsField.vue'
 import TagPicker from '../components/TagPicker.vue'
@@ -186,18 +191,22 @@ import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { formatMoney, toLocalDateStr } from '../services/formatters.js'
+import { useMetricTrackersStore } from '../services/metricTrackers.js'
 import { defaultAccountId, frequentTags, NARROW_QUERY, rememberAccount, useMediaQuery } from '../services/quickAdd.js'
 import { feeTag, splitParts, splitProblem, transferFee, transferReceived } from '../services/splits.js'
 import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
+import toasts from '../services/toasts.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { transferSides } from '../services/transfers.js'
+import { parseReading, trackersForTags } from '../services/txMetrics.js'
 import { useTypedTransaction } from '../services/typedTransaction.js'
 
 const transactionsStore = useTransactionsStore()
 const typesStore = useTransactionTypesStore()
 const tagsStore = useTagsStore()
+const metricsStore = useMetricTrackersStore()
 
 const dialogRef = ref(null)
 const formRef = ref(null)
@@ -255,7 +264,13 @@ const toggleQuickTag = (id) => {
     const tags = transaction.value.tags
     transaction.value.tags = tags.includes(id) ? tags.filter((tagId) => tagId !== id) : [...tags, id]
 }
-const moreSummary = computed(() => (isTransfer.value ? '(note, files)' : '(note, split, type, files)'))
+const moreSummary = computed(() =>
+    isTransfer.value
+        ? '(note, files)'
+        : metricTrackers.value.length
+          ? '(note, split, type, readings, files)'
+          : '(note, split, type, files)',
+)
 
 // Transfer mode: money moves between two account tags; no type, no tags, no sign.
 const keptTags = ref([])
@@ -301,6 +316,38 @@ const splitIssue = computed(() =>
         ? splitProblem(transaction.value.splits, splitTags.value, Math.abs(Number(transaction.value.amount) || 0))
         : '',
 )
+
+// Metric readings: trackers linked to the picked tags get a reading input; blank ones log nothing. The values
+// are logged after the transaction is saved, dated with it.
+const metricValues = ref({})
+const showMetrics = computed(() => !isTransfer.value && splitTags.value.length > 0)
+const metricTrackers = computed(() =>
+    showMetrics.value
+        ? trackersForTags(
+              metricsStore.trackers,
+              splitTags.value.map((tag) => tag.id),
+              tagsStore.tags,
+          )
+        : [],
+)
+const metricDate = computed(() => toLocalDateStr(transaction.value.at))
+watch(
+    showMetrics,
+    (shown) => {
+        if (shown && !metricsStore.loaded && !metricsStore.isLoading) metricsStore.load()
+    },
+    { immediate: true },
+)
+// Typed readings of the trackers that are shown: [{ tracker, value }] (value NaN = not a number).
+const metricEntries = computed(() =>
+    metricTrackers.value
+        .map((tracker) => ({ tracker, value: parseReading(metricValues.value[tracker.id]) }))
+        .filter((entry) => entry.value !== null),
+)
+const metricIssue = computed(() => {
+    const bad = metricEntries.value.find((entry) => Number.isNaN(entry.value))
+    return bad ? `Enter a number for ${bad.tracker.title}` : ''
+})
 
 // Transfer extras: a fee on top of the amount sent and/or a different received amount (exchange).
 const keptFeeTag = ref(null)
@@ -395,13 +442,23 @@ const signature = () =>
         fee: transaction.value.kind === 'transfer' ? feePayload() : null,
         location: transaction.value.location ? [transaction.value.location.lat, transaction.value.location.lng] : null,
         pending: pendingFiles.value.map((file) => `${file.name}:${file.size}`),
+        readings: metricEntries.value.map((entry) => [
+            entry.tracker.id,
+            String(metricValues.value[entry.tracker.id]).trim(),
+        ]),
     })
 
 const snapshot = ref('')
 const dirty = computed(() => snapshot.value !== '' && signature() !== snapshot.value)
 
 const canSave = computed(
-    () => hasAmount.value && dirty.value && !transferProblem.value && !splitIssue.value && !transactionsStore.isLoading,
+    () =>
+        hasAmount.value &&
+        dirty.value &&
+        !transferProblem.value &&
+        !splitIssue.value &&
+        !metricIssue.value &&
+        !transactionsStore.isLoading,
 )
 
 const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
@@ -409,6 +466,7 @@ const saveTip = computed(() => {
     if (!hasAmount.value) return 'Enter an amount to save'
     if (transferProblem.value) return transferProblem.value
     if (splitIssue.value) return splitIssue.value
+    if (metricIssue.value) return metricIssue.value
     if (!dirty.value) return 'No changes to save'
     return `${isEdit.value ? 'Update' : 'Save'} (${saveKeys})`
 })
@@ -421,6 +479,7 @@ const removeLocation = () => {
 }
 
 const resetForm = () => {
+    metricValues.value = {}
     transaction.value = blank()
     pendingFiles.value = []
     goalHint.value = ''
@@ -447,6 +506,7 @@ const feePayload = () => {
 }
 
 const load = (request) => {
+    metricValues.value = {}
     goalHint.value = ''
     typeTouched.value = false
     autoType.value = null
@@ -607,6 +667,7 @@ const handleSubmit = async () => {
         } else {
             ok = await transactionsStore.create(payload, pendingFiles.value)
         }
+        if (ok && !isTransfer.value) await logReadings(metricDate.value)
     } finally {
         action.value = null
     }
@@ -617,6 +678,20 @@ const handleSubmit = async () => {
 
     snapshot.value = signature()
     dialogRef.value?.close()
+}
+
+// Each typed reading becomes a reading of its tracker, dated with the transaction. One that is already
+// logged for that day with the same value is not added twice (re-saving an edit stays safe).
+const logReadings = async (date) => {
+    let logged = 0
+
+    for (const { tracker, value } of metricEntries.value) {
+        if (Number.isNaN(value)) continue
+        if (tracker.readings?.some((row) => row.recorded_at === date && Number(row.value) === value)) continue
+        if (await metricsStore.addReading(tracker.id, { value, recorded_at: date }, { quiet: true })) logged++
+    }
+
+    if (logged) toasts.success(logged === 1 ? 'Reading logged!' : `${logged} readings logged!`)
 }
 
 const handleDelete = async () => {

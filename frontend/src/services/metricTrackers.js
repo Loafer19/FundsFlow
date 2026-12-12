@@ -113,7 +113,8 @@ export const useMetricTrackersStore = defineStore('metricTrackers', {
             }
         },
 
-        async addReading(id, payload) {
+        // quiet: the caller (Add Transaction) shows one toast for all its readings.
+        async addReading(id, payload, { quiet = false } = {}) {
             this.isSaving = true
 
             try {
@@ -122,7 +123,7 @@ export const useMetricTrackersStore = defineStore('metricTrackers', {
                 })
                 this.upsert(data.tracker)
                 this.applyCards(data.cards)
-                toasts.success('Reading added!')
+                if (!quiet) toasts.success('Reading added!')
 
                 return true
             } catch (error) {
