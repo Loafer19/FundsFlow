@@ -173,6 +173,7 @@ export const transactionSourceLabels = {
     mcp: 'MCP',
     monobank: 'Bank: Monobank',
     import: 'File import',
+    webhook: 'Wallet webhook',
 }
 
 export const getTransactionSourceLabel = (source) => transactionSourceLabels[source] ?? transactionSourceLabels.web

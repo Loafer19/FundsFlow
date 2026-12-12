@@ -179,6 +179,7 @@ class AgentDashboardTools
             'stat' => isset($data['fields'])
                 ? ['fields' => array_map(static fn (array $f): array => array_intersect_key($f, array_flip(['key', 'label', 'unit', 'value', 'previous', 'change_pct'])), $data['fields'])]
                 : array_intersect_key($data, array_flip(['value', 'previous', 'change_pct'])),
+            DashboardCardConfig::TRACKER => array_intersect_key($data, array_flip(['value', 'date', 'previous', 'change', 'reading', 'cost'])),
             'chart' => ['bucket' => $data['bucket'] ?? null, 'series' => array_map(static fn (array $s): array => ['label' => $s['label'], 'total' => $s['total']], $data['series'] ?? [])],
             default => ['slices' => array_map(static fn (array $s): array => ['label' => $s['label'], 'total' => $s['total'], 'share' => $s['share']], $data['slices'] ?? [])],
         };
@@ -190,7 +191,7 @@ class AgentDashboardTools
             'label' => $card['label'],
             'config' => $card['config'],
             'count' => $data['count'] ?? 0,
-            'unit' => $data['unit'] ?? null,
+            'unit' => $data['unit'] ?? ($data['tracker']['unit'] ?? null),
             ...$numbers,
         ];
     }

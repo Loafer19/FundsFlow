@@ -2,7 +2,9 @@
 
 namespace App\Actions\Dashboard;
 
+use App\Actions\Metrics\MetricTrackerData;
 use App\Actions\TransactionTypes\AnalyzeTransactionTypeAction;
+use App\Models\MetricTracker;
 use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\TransactionType;
@@ -23,7 +25,10 @@ use Illuminate\Support\Collection;
  */
 class DashboardCardData
 {
-    public function __construct(private readonly AnalyzeTransactionTypeAction $analyze) {}
+    public function __construct(
+        private readonly AnalyzeTransactionTypeAction $analyze,
+        private readonly MetricTrackerData $trackers,
+    ) {}
 
     /**
      * @param array<string, mixed> $config normalized (DashboardCardConfig::normalize)
@@ -31,6 +36,12 @@ class DashboardCardData
      */
     public function build(User $user, string $kind, array $config, PeriodRange $range): array
     {
+        if (DashboardCardConfig::isTracker($kind)) {
+            $tracker = MetricTracker::query()->where('user_id', $user->id)->with(['readings', 'tag'])->find((int) ($config['tracker_id'] ?? 0));
+
+            return $tracker ? $this->trackers->build($user, $tracker, $range) : ['label' => 'Metric tracker', 'tracker' => null, 'series' => []];
+        }
+
         $type = $config['type_id'] ? $user->transactionTypes()->withTrashed()->find($config['type_id']) : null;
         $tree = TagTree::for($user);
         $accounts = $this->accountIds($user);

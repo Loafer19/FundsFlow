@@ -93,7 +93,7 @@ class SendWeeklyDigestAction
 
             if ($budget->isGoal()) {
                 $g = $this->goalProgress->execute($budget, $user);
-                $goals[] = $label . ' — ' . $money($g['saved']) . ' / ' . $money($g['target'])
+                $goals[] = $label . ' — ' . GoalSummary::headline($user, $g)
                     . ' (' . $g['percent'] . '%) · ' . GoalSummary::statusLabel($g['status']);
 
                 continue;
@@ -176,7 +176,7 @@ class SendWeeklyDigestAction
                     'behind', 'overdue' => 'ov',
                     default => '',
                 };
-                $goals[] = [$label, (int) $g['percent'], $money($g['saved']) . ' / ' . $money($g['target']), $goalBar, GoalSummary::statusLabel($g['status'])];
+                $goals[] = [$label, (int) $g['percent'], GoalSummary::headline($user, $g), $goalBar, GoalSummary::statusLabel($g['status'])];
 
                 continue;
             }

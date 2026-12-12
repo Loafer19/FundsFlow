@@ -50,6 +50,7 @@ class LinkMonobankJarGoalAction
         $byTitle = $jar->title
             ? $user->budgets()
                 ->where('type', BudgetType::Goal->value)
+                ->where('goal_type', 'savings')
                 ->whereNull('monobank_jar_id')
                 ->whereRaw('LOWER(title) = ?', [mb_strtolower($jar->title)])
                 ->first()

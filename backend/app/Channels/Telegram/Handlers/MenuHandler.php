@@ -483,11 +483,10 @@ class MenuHandler
     {
         $progress = $this->goalProgress->execute($budget, $user);
         $ratio = $progress['target'] > 0 ? min(1.0, $progress['saved'] / $progress['target']) : 0.0;
-        $money = fn (float $v): string => RichCards::esc(UserFormatter::formatMoney($user, $v));
 
         return '<tr><td>' . ($progress['status'] === 'completed' ? '🟢 ' : '') . '<b>' . RichCards::esc($label) . '</b></td>'
             . '<td><code>' . RichCards::bar($ratio, 8) . '</code> ' . $progress['percent'] . '%</td>'
-            . '<td>' . $money($progress['saved']) . ' / ' . $money($progress['target']) . '<br><i>' . RichCards::esc(GoalSummary::statusLabel($progress['status'])) . '</i></td></tr>';
+            . '<td>' . RichCards::esc(GoalSummary::headline($user, $progress)) . '<br><i>' . RichCards::esc(GoalSummary::statusLabel($progress['status'])) . '</i></td></tr>';
     }
 
     /**

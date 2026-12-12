@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BudgetType;
+use App\Enums\GoalType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,8 @@ class Budget extends Model
     protected $fillable = [
         'title',
         'type',
+        'goal_type',
+        'goal_config',
         'target_date',
         'start_amount',
         'anchor_date',
@@ -35,10 +38,13 @@ class Budget extends Model
 
     protected $attributes = [
         'type' => 'limit',
+        'goal_type' => 'savings',
     ];
 
     protected $casts = [
         'type' => BudgetType::class,
+        'goal_type' => GoalType::class,
+        'goal_config' => 'array',
         'target_date' => 'date',
         'start_amount' => 'decimal:2',
         'anchor_date' => 'date',
@@ -50,6 +56,27 @@ class Budget extends Model
     public function isGoal(): bool
     {
         return $this->type === BudgetType::Goal;
+    }
+
+    /** Kind of goal (classic savings for limits and rows from before goal types). */
+    public function goalType(): GoalType
+    {
+        return $this->goal_type instanceof GoalType ? $this->goal_type : (GoalType::tryFrom((string) $this->goal_type) ?? GoalType::Savings);
+    }
+
+    public function isSavingsGoal(): bool
+    {
+        return $this->isGoal() && $this->goalType() === GoalType::Savings;
+    }
+
+    /**
+     * Per-kind settings with defaults filled (empty for classic savings goals).
+     *
+     * @return array<string, mixed>
+     */
+    public function goalConfig(): array
+    {
+        return $this->goalType()->normalizeConfig(is_array($this->goal_config) ? $this->goal_config : []) ?? [];
     }
 
     /** Progress comes from a monobank jar balance (live or last known after unlink). */
@@ -118,6 +145,7 @@ class Budget extends Model
         return $this->title
             ?: $period?->tags->map(fn (Tag $tag) => trim($tag->emoji . ' ' . $tag->title))->filter()->implode(', ')
             ?: ($period?->scopeLabel() ?: null)
+            ?: ($this->isGoal() && !$this->isSavingsGoal() ? $this->goalType()->label() . ' goal' : null)
             ?: ($this->isGoal() ? 'Goal #' : 'Limit #') . $this->id;
     }
 

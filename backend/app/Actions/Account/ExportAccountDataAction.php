@@ -2,6 +2,7 @@
 
 namespace App\Actions\Account;
 
+use App\Actions\Metrics\MetricTrackerData;
 use App\Http\Resources\BudgetResource;
 use App\Http\Resources\RecurringTransactionResource;
 use App\Http\Resources\TagResource;
@@ -56,6 +57,15 @@ class ExportAccountDataAction
             'recurring_transactions' => RecurringTransactionResource::collection(
                 $user->recurringTransactions,
             )->resolve(),
+            // Readings & snapshots trackers with every reading (oldest first).
+            'metric_trackers' => $user->metricTrackers()->with('readings')->get()->map(fn ($tracker) => [
+                'id' => (int) $tracker->id,
+                'title' => $tracker->title,
+                'unit' => $tracker->unit,
+                'mode' => $tracker->mode,
+                'tag_id' => $tracker->tag_id,
+                'readings' => MetricTrackerData::history($tracker->readings),
+            ])->values()->all(),
         ];
     }
 }

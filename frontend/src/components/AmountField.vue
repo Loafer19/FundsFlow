@@ -1,16 +1,15 @@
 <template>
     <div class="flex flex-col gap-2 mb-4">
-        <div v-if="signed" class="join w-full">
-            <button type="button" class="btn join-item" :class="[allowTransfer && 'flex-1', mode === 'income' ? 'btn-success' : 'btn-ghost']"
-                aria-label="Income" :aria-pressed="mode === 'income'" @click="setType(true)">
-                Income
-            </button>
-            <button type="button" class="btn join-item" :class="[allowTransfer && 'flex-1', mode === 'expense' ? 'btn-error' : 'btn-ghost']"
-                aria-label="Expense" :aria-pressed="mode === 'expense'" @click="setType(false)">
-                Expense
+        <div v-if="signed" class="join w-full" :class="express && 'rounded-field bg-base-200 p-1'">
+            <!-- Express (phones): Expense first, the usual case. -->
+            <button v-for="side in sides" :key="side" type="button" class="btn join-item"
+                :class="[allowTransfer && 'flex-1', express && 'border-0 shadow-none', sideClass(side)]"
+                :aria-label="side === 'income' ? 'Income' : 'Expense'" :aria-pressed="mode === side"
+                @click="setType(side === 'income')">
+                {{ side === 'income' ? 'Income' : 'Expense' }}
             </button>
             <button v-if="allowTransfer" type="button" class="btn join-item flex-1 gap-1"
-                :class="mode === 'transfer' ? 'btn-neutral' : 'btn-ghost'" aria-label="Transfer"
+                :class="[express && 'border-0 shadow-none', mode === 'transfer' ? (express ? 'btn-primary' : 'btn-neutral') : 'btn-ghost']" aria-label="Transfer"
                 :aria-pressed="mode === 'transfer'" @click="setTransfer">
                 <ArrowLeftRight :size="16" aria-hidden="true" />
                 Transfer
@@ -19,11 +18,18 @@
 
         <!-- type="text" + inputmode="decimal": a decimal keypad on phones, and we parse
              "1 500,50" / "120+35" ourselves instead of the browser silently dropping it. -->
-        <input ref="input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" :required="required"
-            :placeholder="placeholder" :aria-label="label" :value="display" :autofocus="autofocus"
-            :aria-invalid="Boolean(shownError)" :aria-describedby="hintId" class="input w-full font-semibold"
-            :class="[mode === 'income' ? 'input-success text-success' : mode === 'expense' ? 'input-error text-error' : '', { 'bg-base-200': linked }]"
-            @input="onInput" @blur="onBlur" />
+        <!-- Express: one big centred amount between its sign and the currency symbol. -->
+        <component :is="express ? 'label' : 'div'" :class="express ? expressBoxClass : 'contents'">
+            <span v-if="express && sign" class="shrink-0 text-3xl font-bold leading-none"
+                :class="mode === 'income' ? 'text-success' : 'text-error'" aria-hidden="true">{{ sign }}</span>
+            <input ref="input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" :required="required"
+                :placeholder="express ? '0' : placeholder" :aria-label="label" :value="display" :autofocus="autofocus"
+                :aria-invalid="Boolean(shownError)" :aria-describedby="hintId"
+                :class="express ? 'min-w-0 grow text-center text-4xl font-bold tabular-nums' : ['input w-full font-semibold', mode === 'income' ? 'input-success text-success' : mode === 'expense' ? 'input-error text-error' : '', { 'bg-base-200': linked }]"
+                @input="onInput" @blur="onBlur" />
+            <span v-if="express && currency" class="shrink-0 text-3xl font-bold leading-none text-base-content/70"
+                aria-hidden="true">{{ currency }}</span>
+        </component>
 
         <p v-if="shownError" :id="hintId" class="text-error text-sm -mt-1">{{ shownError }}</p>
         <p v-else-if="preview" :id="hintId" class="text-base-content/60 text-sm -mt-1">= {{ preview }}</p>
@@ -56,6 +62,10 @@ const props = defineProps({
     grouped: { type: Boolean, default: false },
     /** A third "Transfer" button (transactions, recurring): v-model:transfer, amount always positive. */
     allowTransfer: { type: Boolean, default: false },
+    /** Phones' quick add: Expense first, a large centred amount with its sign and currency symbol. */
+    express: { type: Boolean, default: false },
+    /** Shown after the amount in express mode. */
+    currency: { type: String, default: '₴' },
 })
 
 const emit = defineEmits(['manual'])
@@ -70,6 +80,23 @@ const mode = computed(() => {
     if (!props.signed) return null
     return isIncome.value ? 'income' : 'expense'
 })
+
+const sides = computed(() => (props.express ? ['expense', 'income'] : ['income', 'expense']))
+const sideClass = (side) => {
+    if (mode.value !== side) return 'btn-ghost'
+    if (props.express) return 'btn-primary'
+    return side === 'income' ? 'btn-success' : 'btn-error'
+}
+const sign = computed(() => {
+    if (mode.value === 'income') return '+'
+    if (mode.value === 'expense') return '−'
+    return ''
+})
+const expressBoxClass = computed(() => [
+    'input input-xl h-16 w-full gap-1 px-4 focus-within:outline-2',
+    mode.value === 'income' ? 'input-success' : 'input-primary',
+    { 'bg-base-200': props.linked },
+])
 
 const input = ref(null)
 const isIncome = ref(false)

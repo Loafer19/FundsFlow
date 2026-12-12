@@ -22,6 +22,8 @@ class TagResource extends JsonResource
             'initial_balance' => $this->initial_balance !== null ? (float) $this->initial_balance : null,
             // Legacy alias of role === 'account' for older clients.
             'calc_balance' => $this->role === 'account',
+            // Type selected on a new transaction when this tag is picked first (null = none).
+            'default_transaction_type_id' => $this->default_transaction_type_id !== null ? (int) $this->default_transaction_type_id : null,
             // On a transaction or recurring rule: the link's role ('from' / 'to' side of a transfer, 'fee' for a
             // transfer fee's category, null otherwise) and its positive amount (a split part, the total that left /
             // arrived, the fee; null when the whole amount applies, see TagSplits). Not the tag's own role above.

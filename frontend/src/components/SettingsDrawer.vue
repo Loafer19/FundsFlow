@@ -318,6 +318,10 @@
                     <div class="mb-4">
                         <BankSync :key="bankKey" />
                     </div>
+
+                    <div class="mb-4">
+                        <WalletWebhook :key="bankKey" />
+                    </div>
                         </template>
 
                         <template v-else-if="activeSection === 'data'">
@@ -476,6 +480,7 @@ import toasts from '../services/toasts'
 import { useTransactionsStore } from '../services/transactions'
 import BankSync from './BankSync.vue'
 import SupportRequests from './SupportRequests.vue'
+import WalletWebhook from './WalletWebhook.vue'
 
 const authStore = useAuthStore()
 
@@ -487,7 +492,12 @@ const sections = [
         hint: 'Name, login, password, linked accounts and account deletion',
         icon: markRaw(UserRound),
     },
-    { id: 'connections', title: 'Connections', hint: 'Telegram, MCP, Monobank and AI quota', icon: markRaw(Cable) },
+    {
+        id: 'connections',
+        title: 'Connections',
+        hint: 'Telegram, MCP, Monobank, wallet webhook and AI quota',
+        icon: markRaw(Cable),
+    },
     {
         id: 'data',
         title: 'Data & reports',

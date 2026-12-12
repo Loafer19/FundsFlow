@@ -125,6 +125,15 @@ export const useTagsStore = defineStore('tags', {
                 role,
                 // Only an account starts from a balance.
                 initial_balance: role === 'account' && Number.isFinite(initial) ? initial : null,
+                // Type picked on a new transaction with this tag (null = none); left out when not given.
+                ...('default_transaction_type_id' in rest
+                    ? {
+                          default_transaction_type_id:
+                              rest.default_transaction_type_id === '' || rest.default_transaction_type_id == null
+                                  ? null
+                                  : Number(rest.default_transaction_type_id),
+                      }
+                    : {}),
             }
         },
 
@@ -262,6 +271,7 @@ const copiedTag = (tag, fresh) =>
               parent_id: fresh.parent_id,
               role: fresh.role,
               initial_balance: fresh.initial_balance ?? null,
+              default_transaction_type_id: fresh.default_transaction_type_id ?? null,
               calc_balance: fresh.calc_balance,
               archived_at: fresh.archived_at ?? null,
           }

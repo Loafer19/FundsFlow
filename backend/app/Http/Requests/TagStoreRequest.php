@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Tag;
+use App\Models\TransactionType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -44,6 +45,13 @@ class TagStoreRequest extends FormRequest
             'calc_balance' => 'sometimes|boolean',
             // Only an account keeps it (CreateTagAction / UpdateTagAction clear it on a category).
             'initial_balance' => 'sometimes|nullable|numeric|between:-9999999999999.99,9999999999999.99',
+            // One of the user's own transaction types (an archived one only when the tag already has it).
+            'default_transaction_type_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('transaction_types', 'id')->where('user_id', $this->user()->id),
+            ],
         ];
     }
 
@@ -51,6 +59,7 @@ class TagStoreRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $tag = $this->route('tag');
+            $this->checkDefaultType($validator, $tag instanceof Tag ? $tag : null);
             $parentId = $this->input('parent_id');
 
             if (!$tag instanceof Tag || $parentId === null || $parentId === '') {
@@ -79,5 +88,28 @@ class TagStoreRequest extends FormRequest
                     ->value('parent_id');
             }
         });
+    }
+
+    /** An archived type can stay on a tag that already has it, but cannot be newly picked. */
+    private function checkDefaultType(Validator $validator, ?Tag $tag): void
+    {
+        $typeId = $this->input('default_transaction_type_id');
+
+        if ($typeId === null || $typeId === '' || $validator->errors()->has('default_transaction_type_id')) {
+            return;
+        }
+
+        if ($tag !== null && (int) $tag->default_transaction_type_id === (int) $typeId) {
+            return;
+        }
+
+        $archived = TransactionType::onlyTrashed()
+            ->where('user_id', $this->user()->id)
+            ->whereKey((int) $typeId)
+            ->exists();
+
+        if ($archived) {
+            $validator->errors()->add('default_transaction_type_id', 'This type is archived. Pick an active type.');
+        }
     }
 }

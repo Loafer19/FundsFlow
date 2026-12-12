@@ -5,7 +5,7 @@
 
     <template v-else>
         <template v-if="goals.length">
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
+            <div v-if="goalSummary.savings" class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
                 <StatCard label="Total saved" :current="goalSummary.saved" :previous="null" :compare="false"
                     :note="'of ' + formatMoney(goalSummary.target)" icon="savings" />
                 <StatCard label="Left to save" :current="goalSummary.remaining" :previous="null" :compare="false"
@@ -20,7 +20,7 @@
             </p>
 
             <div class="flex items-center justify-between gap-2 mb-2">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60">Savings goals</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60">Goals</h3>
                 <button type="button" class="btn btn-primary btn-sm report-hide" aria-label="Add Budget or Goal"
                     @click="openAdd">
                     <Plus :size="20" />
@@ -110,13 +110,16 @@ const completedGoalCards = computed(() => goalCards.value.filter(({ progress }) 
 const completedOpen = ref(null)
 
 const goalSummary = computed(() => {
-    const sum = { saved: 0, target: 0, remaining: 0, completed: 0, monthlyNeed: 0 }
+    const sum = { saved: 0, target: 0, remaining: 0, completed: 0, monthlyNeed: 0, savings: 0 }
 
     for (const { progress } of goalCards.value) {
+        if (progress.completed) sum.completed++
+        // Money totals: classic savings goals only (runway months, streak days and rates are other units).
+        if (progress.kind && progress.kind !== 'savings') continue
+        sum.savings++
         sum.saved += progress.saved
         sum.target += progress.target
         sum.remaining += progress.remaining
-        if (progress.completed) sum.completed++
         if (progress.requiredAmount && progress.status !== 'paused') {
             sum.monthlyNeed +=
                 progress.requiredPer === 'week' ? (progress.requiredAmount * 30.4375) / 7 : progress.requiredAmount

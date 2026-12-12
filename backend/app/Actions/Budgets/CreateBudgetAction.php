@@ -4,6 +4,7 @@ namespace App\Actions\Budgets;
 
 use App\Enums\BudgetLength;
 use App\Enums\BudgetType;
+use App\Enums\GoalType;
 use App\Models\Budget;
 use App\Models\User;
 use App\Support\BudgetScope;
@@ -29,12 +30,17 @@ class CreateBudgetAction
             ? TagIds::forSync($user, is_array($data['tag_ids'] ?? null) ? $data['tag_ids'] : [])
             : [];
 
-        if ($scope === null && $tagIds === []) {
+        $goalType = $type === BudgetType::Goal
+            ? (GoalType::tryFrom((string) ($data['goal_type'] ?? '')) ?? GoalType::Savings)
+            : null;
+
+        // Runway (all accounts by default), debt and savings-rate goals may link no tags.
+        if ($scope === null && $tagIds === [] && ($goalType === null || $goalType->requiresTags())) {
             throw ValidationException::withMessages(['tag_ids' => 'Pick at least one existing tag.']);
         }
 
         if ($type === BudgetType::Goal) {
-            return $this->createGoal($user, $data, $tagIds);
+            return $this->createGoal($user, $data, $goalType === GoalType::SavingsRate ? [] : $tagIds, $goalType ?? GoalType::Savings);
         }
 
         // Default: calendar weeks/months/years (anchor null) from the start of the current
@@ -73,22 +79,29 @@ class CreateBudgetAction
     /**
      * A goal is one budget row (deadline, start amount) with a single open
      * period from start_date (default today): amount = target, tags = contribution tags. The
-     * period length is a stored placeholder that goals ignore.
+     * period length is a stored placeholder that goals ignore. Expanded kinds keep their settings in
+     * goal_config and mirror their headline target (months, days, percent) in the period amount.
      *
      * @param array<string, mixed> $data
      * @param list<int> $tagIds
      */
-    private function createGoal(User $user, array $data, array $tagIds): Budget
+    private function createGoal(User $user, array $data, array $tagIds, GoalType $goalType): Budget
     {
+        $config = $goalType->normalizeConfig(is_array($data['goal_config'] ?? null) ? $data['goal_config'] : []);
+        $key = $goalType->targetKey();
+        $classicDates = in_array($goalType, [GoalType::Savings, GoalType::Debt], true);
+
         $budget = $user->budgets()->create([
             'title' => $data['title'] ?? null,
             'type' => BudgetType::Goal,
-            'target_date' => $data['target_date'] ?? null,
-            'start_amount' => $data['start_amount'] ?? null,
+            'goal_type' => $goalType,
+            'goal_config' => $config,
+            'target_date' => $classicDates ? ($data['target_date'] ?? null) : null,
+            'start_amount' => $goalType === GoalType::Savings ? ($data['start_amount'] ?? null) : null,
         ]);
 
         $period = $budget->periods()->create([
-            'amount' => $data['amount'],
+            'amount' => $key !== null ? $config[$key] : $data['amount'],
             'length' => BudgetLength::Month->value,
             'starts_at' => $data['start_date'] ?? $user->todayDateString(),
             'ends_at' => null,

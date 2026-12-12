@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\MetricTracker;
 use App\Models\Tag;
 use App\Models\TransactionType;
 use App\Models\User;
@@ -25,6 +26,12 @@ use Illuminate\Validation\ValidationException;
 final class DashboardCardConfig
 {
     public const KINDS = ['stat', 'chart', 'pie'];
+
+    /**
+     * A metric tracker's card (readings & snapshots the user logs by hand, see App\Models\MetricTracker).
+     * Its config is {tracker_id}; it is created with its tracker (MetricTrackers::create) and only changes size.
+     */
+    public const TRACKER = 'metric_tracker';
 
     /**
      * Built-in Analytics widgets, in their default order. Their numbers are computed in the app;
@@ -52,7 +59,7 @@ final class DashboardCardConfig
 
     public const SIZES = ['S', 'M', 'L'];
 
-    public const DEFAULT_SIZES = ['stat' => 'S', 'chart' => 'M', 'pie' => 'M'];
+    public const DEFAULT_SIZES = ['stat' => 'S', 'chart' => 'M', 'pie' => 'M', self::TRACKER => 'M'];
 
     public const AGGS = ['sum', 'avg', 'count', 'min', 'max'];
 
@@ -91,14 +98,19 @@ final class DashboardCardConfig
         return in_array($kind, self::BUILTINS, true);
     }
 
+    public static function isTracker(string $kind): bool
+    {
+        return $kind === self::TRACKER;
+    }
+
     /**
-     * A custom kind (stat|chart|pie and their aliases) or a built-in widget kind.
+     * A custom kind (stat|chart|pie and their aliases), a built-in widget kind or a metric tracker.
      */
     public static function anyKind(mixed $raw): string
     {
         $kind = strtolower(trim((string) $raw));
 
-        return self::isBuiltin($kind) ? $kind : self::kind($raw);
+        return self::isBuiltin($kind) || self::isTracker($kind) ? $kind : self::kind($raw);
     }
 
     public static function size(mixed $raw, string $kind): string
@@ -190,6 +202,12 @@ final class DashboardCardConfig
     {
         if (self::isBuiltin($kind)) {
             return self::BUILTIN_LABELS[$kind];
+        }
+
+        if (self::isTracker($kind)) {
+            $title = MetricTracker::query()->where('user_id', $user->id)->whereKey((int) ($config['tracker_id'] ?? 0))->value('title');
+
+            return $title !== null ? (string) $title : 'Metric tracker';
         }
 
         if (($config['title'] ?? null) !== null && $config['title'] !== '') {

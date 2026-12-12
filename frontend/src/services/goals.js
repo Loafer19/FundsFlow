@@ -1,4 +1,5 @@
 import { nowDateStr, parseLocalDate, toLocalDateStr } from './formatters.js'
+import { goalKindOf, goalKindProgress } from './goalKinds.js'
 import { tagShare } from './splits.js'
 import { useTagsStore } from './tags.js'
 
@@ -62,6 +63,9 @@ const contributedBetween = (transactions, tagIds, from, to) => {
  * @param {string} [today]  Y-m-d in the user's timezone
  */
 export const goalProgress = (budget, transactions, today = nowDateStr()) => {
+    // Runway, streak, debt and savings-rate goals: services/goalKinds.js.
+    if (goalKindOf(budget) !== 'savings') return goalKindProgress(budget, transactions, today)
+
     const periods = budget.periods ?? []
     const current = periods.find((period) => period.active) ?? null
     const latest = current ?? periods[0] ?? null
@@ -151,6 +155,7 @@ export const goalProgress = (budget, transactions, today = nowDateStr()) => {
         expectedAmount,
         expectedPercent,
         tags: latest?.tags ?? [],
+        kind: 'savings',
     }
 }
 
@@ -161,6 +166,8 @@ export const goalStatusLabel = (status) =>
         on_track: 'On track',
         behind: 'Behind',
         in_progress: 'In progress',
+        broken: 'Streak broken',
+        no_data: 'No data yet',
     })[status] ?? status
 
 export { formatMonthYear } from './formatters.js'

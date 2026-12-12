@@ -10,6 +10,7 @@ enum TransactionSource: string
     case Mcp = 'mcp';
     case Monobank = 'monobank';
     case Import = 'import';
+    case Webhook = 'webhook';
 
     public function label(): string
     {
@@ -20,6 +21,7 @@ enum TransactionSource: string
             self::Mcp => 'MCP / AI clients',
             self::Monobank => 'Monobank',
             self::Import => 'File import',
+            self::Webhook => 'Wallet webhook',
         };
     }
 
@@ -33,6 +35,7 @@ enum TransactionSource: string
             self::Mcp => '#10b981',
             self::Monobank => '#f97316',
             self::Import => '#ec4899',
+            self::Webhook => '#14b8a6',
         };
     }
 

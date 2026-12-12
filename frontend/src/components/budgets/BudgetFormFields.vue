@@ -12,7 +12,26 @@
         </button>
     </div>
 
-    <div v-if="goal && !form.id && !form.title?.trim()" class="mb-3">
+    <template v-if="goal">
+        <div class="mb-1.5 text-xs font-semibold">Goal type</div>
+        <div v-if="!form.id" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-4" role="radiogroup" aria-label="Goal type">
+            <button v-for="option in kindOptions" :key="option.value" type="button" role="radio"
+                class="btn h-auto min-h-0 flex-col gap-1 px-1 py-2 text-xs font-medium goal-kind"
+                :class="kind === option.value ? 'btn-primary' : 'btn-soft'" :aria-checked="kind === option.value"
+                :title="option.hint" @click="setKind(option.value)">
+                <component :is="option.icon" :size="18" />
+                {{ option.label }}
+            </button>
+        </div>
+        <div v-else class="mb-4">
+            <span class="badge badge-soft badge-primary gap-1">
+                <component :is="kindIcon" :size="14" />
+                {{ kindLabel }}
+            </span>
+        </div>
+    </template>
+
+    <div v-if="goal && kind === 'savings' && !form.id && !form.title?.trim()" class="mb-3">
         <div class="mb-1.5 text-xs font-semibold">Start from</div>
         <div class="flex flex-wrap gap-1.5">
             <button v-for="template in GOAL_TEMPLATES" :key="template.title" type="button" class="btn btn-sm btn-soft"
@@ -23,12 +42,16 @@
     </div>
 
     <div class="mb-1.5 text-xs font-semibold">{{ goal ? 'Name' : 'Title (optional)' }}</div>
-    <input type="text" v-model="form.title" :placeholder="goal ? 'Goal name, e.g. 🛟 Emergency fund' : 'Title (optional)'"
+    <input type="text" v-model="form.title" :placeholder="goal ? namePlaceholder : 'Title (optional)'"
         aria-label="Title" class="input w-full mb-4" maxlength="255" autofocus />
 
-    <div class="mb-1.5 text-xs font-semibold">{{ goal ? 'Target amount' : 'Amount' }}</div>
-    <AmountField v-model="form.amount" :signed="false" :max="99_999_999.99" :autofocus="false" grouped
-        :placeholder="goal ? 'Target amount' : 'Amount'" :label="goal ? 'Target amount' : 'Amount'" />
+    <template v-if="!goal || kind === 'savings' || kind === 'debt'">
+        <div class="mb-1.5 text-xs font-semibold">{{ amountLabel }}</div>
+        <AmountField v-model="form.amount" :signed="false" :max="99_999_999.99" :autofocus="false" grouped
+            :placeholder="amountLabel" :label="amountLabel" />
+    </template>
+
+    <GoalKindFields v-if="goal && kind !== 'savings'" v-model="form" />
 
     <div v-if="!goal" class="mb-3">
         <div class="mb-1.5 text-xs font-semibold">Frequency</div>
@@ -36,14 +59,14 @@
     </div>
 
     <!-- One row of two fields for both types, so switching Limit/Goal swaps fields in place. -->
-    <div class="grid grid-cols-2 gap-3" :class="goal ? 'mb-4' : 'mb-1'">
+    <div v-if="!goal || kind !== 'runway' && kind !== 'savings_rate'" class="grid grid-cols-2 gap-3" :class="goal ? 'mb-4' : 'mb-1'">
         <div class="min-w-0">
             <label :for="startId" class="mb-1.5 text-xs font-semibold">Start date</label>
             <DateField v-model="form.start_date" :input-id="startId" aria-label="Start date"
                 :min="goal ? '' : (form.start_min || '')" :max="goal ? startMax : today"
                 @update:model-value="form.start_auto = false" />
         </div>
-        <div v-if="goal" class="min-w-0">
+        <div v-if="goal && (kind === 'savings' || kind === 'debt')" class="min-w-0">
             <div class="mb-1.5 text-xs font-semibold">Deadline (optional)</div>
             <DateField v-model="form.target_date" clearable aria-label="Deadline" placeholder="No deadline"
                 :min="deadlineMin || ''" />
@@ -61,7 +84,8 @@
         </template>
     </p>
 
-    <template v-if="jarLinked">
+    <template v-if="goal && (kind === 'runway' || kind === 'savings_rate')"></template>
+    <template v-else-if="jarLinked">
         <p class="text-sm text-base-content/70 mb-4">
             <span class="badge badge-sm badge-outline mr-1 align-middle">{{ jarLinked.linked ? 'Mono jar' : 'Unlinked jar' }}</span>
             Progress follows the jar balance in monobank. You can still set a target and a deadline.
@@ -125,7 +149,9 @@
                     </button>
                 </span>
             </div>
-            <p v-else class="text-xs text-base-content/70 mb-2">Pick at least one tag to save.</p>
+            <p v-else class="text-xs text-base-content/70 mb-2">
+                {{ goal && kind === 'debt' ? 'Optional: pick a loan category or the account you pay it off to.' : 'Pick at least one tag to save.' }}
+            </p>
             <details class="rounded-box border border-base-300 mb-4">
                 <summary class="cursor-pointer px-3 py-2 text-sm">
                     {{ selectedTags.length ? 'Change tags' : 'Choose tags' }}
@@ -137,7 +163,7 @@
         </template>
     </template>
 
-    <details v-if="goal && !jarLinked" class="mb-2" :open="showMore" @toggle="showMore = $event.target.open">
+    <details v-if="goal && kind === 'savings' && !jarLinked" class="mb-2" :open="showMore" @toggle="showMore = $event.target.open">
         <summary class="text-sm text-base-content/60 cursor-pointer mb-2 rounded-field px-1 -mx-1 py-0.5 hover:bg-base-200">More options</summary>
         <label class="block">
             <span class="mb-1.5 text-xs font-semibold">Already saved</span>
@@ -148,9 +174,10 @@
 </template>
 
 <script setup>
-import { Gauge, Info, Target, X } from '@lucide/vue'
+import { Flame, Gauge, Info, Landmark, LifeBuoy, Percent, Target, X } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
 import { nowDateStr, parseLocalDate } from '../../services/formatters.js'
+import { GOAL_KINDS } from '../../services/goalKinds.js'
 import { bucketBounds } from '../../services/limits.js'
 import { useTagsStore } from '../../services/tags.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
@@ -158,6 +185,7 @@ import AmountField from '../AmountField.vue'
 import DateField from '../DateField.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 import TagPicker from '../TagPicker.vue'
+import GoalKindFields from './GoalKindFields.vue'
 
 defineProps({
     // Edit modal: a limit cannot turn into a goal or back (the API keeps the type).
@@ -205,6 +233,35 @@ const limitByOptions = [
 ]
 
 const goal = computed(() => form.value.type === 'goal')
+
+const KIND_ICONS = { savings: Target, runway: LifeBuoy, streak: Flame, debt: Landmark, savings_rate: Percent }
+const kindOptions = GOAL_KINDS.map((option) => ({ ...option, icon: KIND_ICONS[option.value] }))
+const kind = computed(() => form.value.goal_type || 'savings')
+const kindIcon = computed(() => KIND_ICONS[kind.value] ?? Target)
+const kindLabel = computed(() => GOAL_KINDS.find((option) => option.value === kind.value)?.label ?? 'Savings')
+
+const setKind = (value) => {
+    if (form.value.goal_type === value) return
+    // Tags do not carry over: accounts, watched categories and contribution tags mean different things.
+    form.value.goal_type = value
+    form.value.tag_ids = []
+}
+
+const namePlaceholder = computed(
+    () =>
+        ({
+            savings: 'Goal name, e.g. 🏖 Vacation',
+            runway: 'Goal name, e.g. 🛟 Emergency fund',
+            streak: 'Goal name, e.g. ☕ No cafe for 2 weeks',
+            debt: 'Goal name, e.g. 🏦 Car loan',
+            savings_rate: 'Goal name, e.g. 📈 Save a quarter',
+        })[kind.value],
+)
+
+const amountLabel = computed(() => {
+    if (!goal.value) return 'Amount'
+    return kind.value === 'debt' ? 'Debt amount' : 'Target amount'
+})
 const jarLinked = computed(() => form.value.monobank_jar ?? null)
 const today = computed(() => nowDateStr())
 
@@ -302,9 +359,13 @@ const resetText = computed(() => {
 })
 
 const tagsHint = computed(() =>
-    goal.value
-        ? 'Transactions with these tags since the start date count: expenses (transfers into savings) add to the goal, income (withdrawals) takes from it'
-        : 'Spending on these tags counts toward the limit',
+    goal.value && kind.value === 'streak'
+        ? 'Spending on these tags (and their child tags) counts against the daily cap'
+        : goal.value && kind.value === 'debt'
+          ? 'Expenses on these categories and transfers into these accounts count as payments'
+          : goal.value
+            ? 'Transactions with these tags since the start date count: expenses (transfers into savings) add to the goal, income (withdrawals) takes from it'
+            : 'Spending on these tags counts toward the limit',
 )
 
 const scopeHint = computed(() => {

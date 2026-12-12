@@ -5,7 +5,7 @@
                 <LayoutGrid :size="22" class="text-primary shrink-0" />
                 My cards
                 <span class="tooltip tooltip-bottom before:max-w-52 sm:before:max-w-64 font-normal text-sm"
-                    data-tip="Built-in widgets and your own cards. Numbers follow the date range above. Drag the handle to reorder; ⋮ resizes or removes a card, Add card brings it back.">
+                    data-tip="Built-in widgets, your own cards and metric trackers. Numbers follow the date range above. Drag the handle to reorder; ⋮ resizes or removes a card, Add card brings it back.">
                     <Info :size="16" class="opacity-60" />
                 </span>
             </h2>
@@ -46,6 +46,8 @@
             <div v-for="card in shown" :key="card.key" :data-card-key="card.key" class="min-w-0" :class="span(card)">
                 <BuiltinCard v-if="card.builtin" :card="card" :dragging="dragKey === card.key"
                     @drag-start="startDrag(card, $event)" @resize="resize(card, $event)" @remove="remove(card)" />
+                <MetricTrackerCard v-else-if="card.kind === 'metric_tracker'" :card="card" :dragging="dragKey === card.key"
+                    @drag-start="startDrag(card, $event)" @resize="resize(card, $event)" />
                 <DashboardCard v-else :card="card" :dragging="dragKey === card.key"
                     @drag-start="startDrag(card, $event)" @resize="resize(card, $event)"
                     @edit="store.openEditor(card)" @delete="remove(card)" />
@@ -53,6 +55,7 @@
         </TransitionGroup>
 
         <CardEditorModal v-if="store.editorOpen" />
+        <MetricTrackerDrawer v-if="trackersStore.drawerId != null" :key="trackersStore.drawerId" />
     </section>
 </template>
 
@@ -61,14 +64,17 @@ import { ChartLine, ChartPie, Hash, Info, LayoutGrid, Plus, RotateCcw } from '@l
 import { computed, defineAsyncComponent, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { askConfirm } from '../../services/confirmDialog.js'
 import { useDashboardCardsStore } from '../../services/dashboardCards.js'
+import { useMetricTrackersStore } from '../../services/metricTrackers.js'
 import { useTransactionsStore } from '../../services/transactions.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
 import { ANALYTICS } from '../analytics/useAnalytics.js'
 import BuiltinCard from './BuiltinCard.vue'
 import DashboardCard from './DashboardCard.vue'
+import MetricTrackerCard from './MetricTrackerCard.vue'
 import { cardSuggestions } from './suggestions.js'
 
 const CardEditorModal = defineAsyncComponent(() => import('./CardEditorModal.vue'))
+const MetricTrackerDrawer = defineAsyncComponent(() => import('./MetricTrackerDrawer.vue'))
 
 const props = defineProps({
     from: { type: String, required: true },
@@ -80,12 +86,14 @@ const SPAN = { S: 'col-span-1', M: 'col-span-2', L: 'col-span-2 lg:col-span-4' }
 // Wide content does not fit half a phone screen: a list of every number field, or a built-in widget
 // set to S, is full width there and S from sm up.
 const span = (card) =>
-    card.size === 'S' && (card.builtin || (card.kind === 'stat' && card.config?.metric === 'fields'))
+    card.size === 'S' &&
+    (card.builtin || card.kind === 'metric_tracker' || (card.kind === 'stat' && card.config?.metric === 'fields'))
         ? 'col-span-2 sm:col-span-1'
         : (SPAN[card.size] ?? SPAN.M)
 const KIND_ICONS = { stat: Hash, chart: ChartLine, pie: ChartPie }
 
 const store = useDashboardCardsStore()
+const trackersStore = useMetricTrackersStore()
 const typesStore = useTransactionTypesStore()
 const transactionsStore = useTransactionsStore()
 // Which built-in widgets have something to show for this range (Forecast only in a running period…).

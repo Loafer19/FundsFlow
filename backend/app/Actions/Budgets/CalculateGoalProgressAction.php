@@ -53,6 +53,11 @@ class CalculateGoalProgressAction
      */
     public function execute(Budget $budget, User $user, ?Carbon $asOf = null): array
     {
+        // Runway, streak, debt and savings-rate goals have their own rules (same result keys + extras).
+        if ($budget->isGoal() && !$budget->isSavingsGoal()) {
+            return app(CalculateExpandedGoalProgressAction::class)->execute($budget, $user, $asOf);
+        }
+
         $budget->loadMissing('periods.tags');
         $periods = $budget->periods;
 
@@ -116,6 +121,7 @@ class CalculateGoalProgressAction
         };
 
         return [
+            'goal_type' => 'savings',
             'target' => $target,
             'start_amount' => $startAmount,
             'contributed' => round($contributed, 2) + 0.0,

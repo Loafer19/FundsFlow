@@ -69,6 +69,19 @@
             :class="currentBalance < 0 ? 'text-error' : ''">{{ formatMoney(currentBalance) }}</span>
     </div>
 
+    <label class="mb-4 block">
+        <span class="mb-1.5 block text-xs font-semibold">Default type</span>
+        <select v-model="defaultType" aria-label="Default type" class="select w-full">
+            <option :value="null">None</option>
+            <option v-for="type in typeOptions" :key="type.id" :value="type.id">
+                {{ type.emoji }} {{ type.name }}{{ type.archived_at ? ' (archived)' : '' }}
+            </option>
+        </select>
+        <span class="mt-1.5 block text-xs text-base-content/60">
+            Auto-select this type when you pick this tag on a new transaction.
+        </span>
+    </label>
+
     <label v-if="role === 'account'" class="mb-4 block">
         <span class="mb-1.5 block text-xs font-semibold">Initial balance</span>
         <input v-model="initialBalance" type="number" step="0.01" inputmode="decimal" placeholder="0"
@@ -86,6 +99,7 @@ import { computed, ref } from 'vue'
 import { formatMoney } from '../../services/formatters.js'
 import { useTagsStore } from '../../services/tags.js'
 import { useTransactionsStore } from '../../services/transactions.js'
+import { useTransactionTypesStore } from '../../services/transactionTypes.js'
 import { balanceDelta } from '../../services/transfers.js'
 import LazyEmojiPicker from '../LazyEmojiPicker.js'
 import SegmentedControl from '../SegmentedControl.vue'
@@ -99,6 +113,19 @@ defineProps({
 const form = defineModel({ type: Object, required: true })
 const tagsStore = useTagsStore()
 const transactionsStore = useTransactionsStore()
+const typesStore = useTransactionTypesStore()
+
+// Active types, plus an archived one this tag already has (so it still shows as picked).
+const typeOptions = computed(() => {
+    const current = typesStore.byId(form.value.default_transaction_type_id)
+    return current?.archived_at ? [...typesStore.active, current] : typesStore.active
+})
+const defaultType = computed({
+    get: () => form.value.default_transaction_type_id ?? null,
+    set: (value) => {
+        form.value.default_transaction_type_id = value == null ? null : Number(value)
+    },
+})
 
 // Read-only all-time balance, computed like Analytics “Balances Per Tag”:
 // initial balance + standard transactions + transfers in − transfers out, including sub-tags.

@@ -3,6 +3,7 @@
 namespace App\Actions\Budgets;
 
 use App\Enums\BudgetLength;
+use App\Enums\GoalType;
 use App\Models\Budget;
 use App\Models\BudgetPeriod;
 use App\Models\User;
@@ -22,6 +23,20 @@ class UpdateBudgetAction
         Gate::forUser($user)->authorize('update', $budget);
 
         $current = $budget->currentPeriod ?? $budget->periods()->latest('id')->first();
+
+        // Expanded goal kinds: settings merge into the stored goal_config; a headline target kept there
+        // (months, days, percent) is mirrored in the period amount.
+        if ($budget->isGoal() && !$budget->isSavingsGoal()) {
+            $kind = $budget->goalType();
+            $data['goal_config'] = $kind->normalizeConfig(
+                is_array($data['goal_config'] ?? null) ? $data['goal_config'] : [],
+                is_array($budget->goal_config) ? $budget->goal_config : [],
+            );
+
+            if ($kind->targetKey() !== null) {
+                $data['amount'] = $data['goal_config'][$kind->targetKey()];
+            }
+        }
 
         // A partial update (PATCH) leaves amount and length out: keep the stored ones.
         $data['amount'] ??= $current ? (float) $current->amount : null;
@@ -47,7 +62,10 @@ class UpdateBudgetAction
                 ->sort()
                 ->values();
 
-        if ($scope === null && $newTagIds->isEmpty() && !$budget->isMonobankJar()) {
+        if ($budget->isGoal() && $budget->goalType() === GoalType::SavingsRate) {
+            $newTagIds = collect();
+        } elseif ($scope === null && $newTagIds->isEmpty() && !$budget->isMonobankJar()
+            && (!$budget->isGoal() || $budget->goalType()->requiresTags())) {
             throw ValidationException::withMessages(['tag_ids' => 'Pick at least one existing tag.']);
         }
 
@@ -72,7 +90,13 @@ class UpdateBudgetAction
      */
     private function updateGoal(User $user, Budget $budget, array $data, array $tagIds): Budget
     {
-        $budget->fill(array_intersect_key($data, array_flip(['target_date', 'start_amount'])));
+        $kind = $budget->goalType();
+        $fields = match ($kind) {
+            GoalType::Savings => ['target_date', 'start_amount'],
+            GoalType::Debt => ['target_date', 'goal_config'],
+            default => ['goal_config'],
+        };
+        $budget->fill(array_intersect_key($data, array_flip($fields)));
         $budget->save();
 
         $current = $budget->currentPeriod;

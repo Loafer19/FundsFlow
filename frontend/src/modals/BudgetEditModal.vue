@@ -1,7 +1,7 @@
 <template>
     <dialog id="budgets_edit_modal" class="modal modal-end" aria-labelledby="budgets_edit_modal_title">
         <DrawerBox title-id="budgets_edit_modal_title" :icon="form.type === 'goal' ? Target : PiggyBank">
-            <template #title>{{ form.type === 'goal' ? 'Edit Savings Goal' : 'Edit Budget' }}</template>
+            <template #title>{{ form.type === 'goal' ? goalTitle('Edit', form.goal_type) : 'Edit Budget' }}</template>
 
             <form id="budgets_edit_modal_form" ref="formRef" @submit.prevent="handleSubmit">
                 <BudgetFormFields v-model="form" type-locked />
@@ -31,7 +31,7 @@ import { PiggyBank, Save, Target } from '@lucide/vue'
 import { ref, watch } from 'vue'
 import BudgetFormFields from '../components/budgets/BudgetFormFields.vue'
 import DrawerBox from '../components/DrawerBox.vue'
-import { budgetPayload, isBudgetFormValid } from '../services/budgetPayload.js'
+import { budgetPayload, goalTitle, isBudgetFormValid } from '../services/budgetPayload.js'
 import { useBudgetsStore } from '../services/budgets.js'
 import { nowDateStr } from '../services/formatters.js'
 import { chainStart } from '../services/limits.js'
@@ -81,6 +81,13 @@ watch(
         form.value = {
             id: budget.id,
             type: goal ? 'goal' : 'limit',
+            goal_type: goal ? (budget.goal_type ?? 'savings') : 'savings',
+            target_months: budget.goal_config?.target_months ?? 6,
+            lookback_months: budget.goal_config?.lookback_months ?? 3,
+            target_days: budget.goal_config?.target_days ?? 14,
+            daily_limit: budget.goal_config?.daily_limit ?? 0,
+            initial_paid: budget.goal_config?.initial_paid || '',
+            target_rate: budget.goal_config?.target_rate ?? 20,
             title: budget.title ?? '',
             amount: current.amount,
             length: current.length ?? 'month',

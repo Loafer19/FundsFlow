@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardCardController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LandingVisitController;
+use App\Http\Controllers\MetricTrackerController;
 use App\Http\Controllers\MonobankController;
 use App\Http\Controllers\MonobankWebhookController;
 use App\Http\Controllers\RecurringTransactionController;
@@ -19,6 +20,8 @@ use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Http\Controllers\TransactionAttachmentController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TransactionTypeController;
+use App\Http\Controllers\WalletWebhookController;
+use App\Http\Controllers\WalletWebhookIngestController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -59,6 +62,14 @@ Route::get('/webhooks/monobank/{uuid}', [MonobankWebhookController::class, 'chal
 Route::post('/webhooks/monobank/{uuid}', [MonobankWebhookController::class, 'handle'])
     ->where('uuid', '[0-9a-fA-F-]{36}')
     ->middleware('throttle:60,1,mono-webhook:');
+
+// Personal wallet webhook (Apple Pay via iOS Shortcuts, Google Wallet via MacroDroid / Tasker). Token in
+// Authorization: Bearer / X-Webhook-Token, or in the path for apps that can't set headers.
+Route::post('/webhooks/wallet', [WalletWebhookIngestController::class, 'handle'])
+    ->middleware('throttle:60,1,wallet-webhook:');
+Route::post('/webhooks/wallet/{token}', [WalletWebhookIngestController::class, 'handle'])
+    ->where('token', '[A-Za-z0-9_\\-]{8,200}')
+    ->middleware('throttle:60,1,wallet-webhook:');
 
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/bootstrap', BootstrapController::class);
@@ -113,6 +124,18 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/dashboard-cards/{card}', [DashboardCardController::class, 'destroy'])->where('card', '[0-9]+|[a-z_]+')
         ->middleware('throttle:60,1,dash-cards:');
 
+    // Readings & snapshots trackers ("My cards" → Metric tracker); changes return the card for from/to.
+    Route::get('/metric-trackers', [MetricTrackerController::class, 'index']);
+    Route::post('/metric-trackers', [MetricTrackerController::class, 'store'])->middleware('throttle:60,1,metric-trackers:');
+    Route::match(['put', 'patch'], '/metric-trackers/{tracker}', [MetricTrackerController::class, 'update'])->whereNumber('tracker')
+        ->middleware('throttle:60,1,metric-trackers:');
+    Route::delete('/metric-trackers/{tracker}', [MetricTrackerController::class, 'destroy'])->whereNumber('tracker')
+        ->middleware('throttle:60,1,metric-trackers:');
+    Route::post('/metric-trackers/{tracker}/readings', [MetricTrackerController::class, 'storeReading'])->whereNumber('tracker')
+        ->middleware('throttle:120,1,metric-readings:');
+    Route::delete('/metric-trackers/{tracker}/readings/{reading}', [MetricTrackerController::class, 'destroyReading'])
+        ->whereNumber('tracker')->whereNumber('reading')->middleware('throttle:120,1,metric-readings:');
+
     Route::post('/budgets/{budget}/pause', [BudgetController::class, 'pause']);
     Route::post('/budgets/{budget}/resume', [BudgetController::class, 'resume']);
     Route::apiResource('recurring-transactions', RecurringTransactionController::class)
@@ -144,6 +167,15 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/monobank/sync', [MonobankController::class, 'sync'])
         ->middleware('throttle:6,1,mono-sync:');
     Route::delete('/monobank', [MonobankController::class, 'destroy']);
+
+    Route::get('/wallet-webhook', [WalletWebhookController::class, 'show']);
+    Route::post('/wallet-webhook/token', [WalletWebhookController::class, 'token'])
+        ->middleware('throttle:10,1,wallet-webhook-token:');
+    Route::patch('/wallet-webhook', [WalletWebhookController::class, 'update'])
+        ->middleware('throttle:60,1,wallet-webhook-settings:');
+    Route::delete('/wallet-webhook', [WalletWebhookController::class, 'destroy']);
+    Route::post('/wallet-webhook/test', [WalletWebhookController::class, 'test'])
+        ->middleware('throttle:10,1,wallet-webhook-test:');
 
     Route::get('/imports', [ImportController::class, 'index']);
     Route::get('/imports/{import}', [ImportController::class, 'show'])

@@ -179,6 +179,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     }
 
     /**
+     * @return HasMany<MetricTracker, User>
+     */
+    public function metricTrackers(): HasMany
+    {
+        return $this->hasMany(MetricTracker::class)->orderBy('id');
+    }
+
+    /**
      * @return HasMany<Identity, $this>
      */
     /**

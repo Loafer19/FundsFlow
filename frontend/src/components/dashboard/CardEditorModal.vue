@@ -24,8 +24,17 @@
                 </p>
             </section>
 
-            <h3 v-if="!editing" class="text-xs uppercase tracking-wide text-base-content/60 mb-2">Custom card</h3>
-            <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 min-w-0">
+            <div v-if="!editing" class="mb-3 flex flex-wrap items-center gap-2 min-w-0">
+                <h3 class="text-xs uppercase tracking-wide text-base-content/60">New</h3>
+                <div class="join" role="radiogroup" aria-label="What to add">
+                    <button v-for="option in SECTIONS" :key="option.value" type="button" role="radio"
+                        class="join-item btn btn-sm" :class="section === option.value ? 'btn-primary' : 'btn-ghost border-base-300'"
+                        :aria-checked="section === option.value" @click="section = option.value">
+                        <component :is="option.icon" :size="14" /> {{ option.label }}
+                    </button>
+                </div>
+            </div>
+            <div v-if="section === 'card'" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 min-w-0">
                 <form class="flex flex-col gap-3 min-w-0" @submit.prevent="save">
                     <div v-if="!editing && ideas.length" class="flex flex-wrap gap-1.5">
                         <button v-for="idea in ideas" :key="idea.key" type="button"
@@ -187,6 +196,48 @@
                     <p class="text-xs text-base-content/50">The period follows the Analytics date range.</p>
                 </div>
             </div>
+
+            <!-- Metric tracker: readings (meter) or values (snapshot) logged by hand, with its own card. -->
+            <div v-else class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 min-w-0">
+                <form class="flex flex-col gap-3 min-w-0" aria-label="Metric tracker" @submit.prevent="createTracker">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button v-for="preset in TRACKER_PRESETS" :key="preset.key" type="button" class="btn btn-xs btn-soft"
+                            @click="applyPreset(preset)">
+                            {{ preset.label }}
+                        </button>
+                    </div>
+                    <TrackerSettingsFields v-model="tracker" sm list-id="tracker-editor-units" />
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-base-content/70">Size</span>
+                        <div class="join" role="radiogroup" aria-label="Tracker card size">
+                            <button v-for="size in ['S', 'M', 'L']" :key="size" type="button" role="radio"
+                                class="join-item btn btn-sm w-11" :class="tracker.size === size ? 'btn-primary' : 'btn-ghost border-base-300'"
+                                :aria-checked="tracker.size === size" @click="tracker.size = size">
+                                {{ size }}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-action mt-1">
+                        <button type="submit" class="btn btn-primary tg-primary" :disabled="!canCreateTracker">
+                            <span v-if="trackersStore.isSaving" class="loading loading-spinner"></span>
+                            <Save v-else :size="18" />
+                            Create tracker
+                        </button>
+                    </div>
+                </form>
+
+                <div class="flex flex-col gap-2 min-w-0 order-first md:order-none">
+                    <div class="text-xs uppercase tracking-wide text-base-content/60">Preview · example data</div>
+                    <div class="rounded-box bg-base-200/60 p-3 min-w-0 grid grid-cols-2">
+                        <div class="min-w-0 transition-opacity duration-200" :class="tracker.size === 'S' ? 'col-span-1' : 'col-span-2'">
+                            <MetricTrackerCard :card="trackerPreview" preview />
+                        </div>
+                    </div>
+                    <p class="text-xs text-base-content/50">
+                        Log readings with the card's + button. Its numbers follow the Analytics date range.
+                    </p>
+                </div>
+            </div>
         </div>
         <form method="dialog" class="modal-backdrop">
             <button>close</button>
@@ -195,10 +246,11 @@
 </template>
 
 <script setup>
-import { ChartColumn, ChartLine, ChartPie, Filter, Hash, LayoutGrid, Plus, Save, Tag, X } from '@lucide/vue'
+import { ChartColumn, ChartLine, ChartPie, Filter, Gauge, Hash, LayoutGrid, Plus, Save, Tag, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDashboardCardsStore } from '../../services/dashboardCards.js'
 import { apiErrorMessage } from '../../services/formatters.js'
+import { useMetricTrackersStore } from '../../services/metricTrackers.js'
 import { useTagsStore } from '../../services/tags.js'
 import { useTransactionsStore } from '../../services/transactions.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
@@ -208,7 +260,10 @@ import PopoverMenu from '../PopoverMenu.vue'
 import TagPicker from '../TagPicker.vue'
 import DashboardCard from './DashboardCard.vue'
 import { dmy } from './format.js'
+import MetricTrackerCard from './MetricTrackerCard.vue'
+import { TRACKER_PRESETS } from './metricFormat.js'
 import { cardSuggestions } from './suggestions.js'
+import TrackerSettingsFields from './TrackerSettingsFields.vue'
 
 const KINDS = [
     { value: 'stat', label: 'Stat', icon: Hash },
@@ -231,6 +286,7 @@ const NUMERIC = ['number', 'rating', 'duration', 'computed']
 const SPLITTABLE = ['select', 'text', 'boolean']
 
 const store = useDashboardCardsStore()
+const trackersStore = useMetricTrackersStore()
 const typesStore = useTransactionTypesStore()
 const tagsStore = useTagsStore()
 const transactionsStore = useTransactionsStore()
@@ -444,6 +500,73 @@ const hiddenBuiltins = computed(() => store.hiddenBuiltins.map(builtinMeta).filt
 
 const addBuiltin = async (kind) => {
     if (await store.addBuiltin(kind)) dialogRef.value?.close()
+}
+
+// What "+ Add card" creates: a custom stat / chart / pie card, or a metric tracker with its card.
+const SECTIONS = [
+    { value: 'card', label: 'Custom card', icon: LayoutGrid },
+    { value: 'tracker', label: 'Metric tracker', icon: Gauge },
+]
+const section = ref(!editing && store.draft?.section === 'tracker' ? 'tracker' : 'card')
+
+const tracker = ref({ title: '', unit: '', mode: 'meter', tag_id: null, size: 'M' })
+const canCreateTracker = computed(
+    () => tracker.value.title.trim() !== '' && tracker.value.unit.trim() !== '' && !trackersStore.isSaving,
+)
+const applyPreset = (preset) => {
+    tracker.value = { ...tracker.value, title: preset.title, unit: preset.unit, mode: preset.mode }
+}
+
+// Example numbers, so the preview shows how the card reads in each mode.
+const trackerPreview = computed(() => {
+    const t = tracker.value
+    const meter = t.mode === 'meter'
+    const values = meter ? [286, 312, 298, 274, 251] : [10000, 10800, 11450, 11900, 12500]
+    const dates = ['2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01']
+    const last = values.at(-1)
+    const before = values.at(-2)
+    return {
+        id: 0,
+        kind: 'metric_tracker',
+        size: t.size,
+        config: {},
+        label: t.title || 'Metric tracker',
+        data: {
+            tracker: {
+                id: 0,
+                title: t.title.trim() || 'Metric tracker',
+                unit: t.unit.trim() || 'units',
+                mode: t.mode,
+                tag: null,
+            },
+            value: last,
+            date: dates.at(-1),
+            from: dates.at(-2),
+            previous: before,
+            previous_date: dates.at(-2),
+            change: last - before,
+            change_pct: Math.round(((last - before) / before) * 1000) / 10,
+            reading: meter ? { value: 12560, date: dates.at(-1) } : null,
+            cost:
+                meter && t.tag_id
+                    ? { per_unit: 4.32, spent: 1084.32, units: last, from: '2026-11-02', to: '2026-12-01' }
+                    : null,
+            series: dates.map((date, i) => ({ date, value: values[i] })),
+        },
+    }
+})
+
+const createTracker = async () => {
+    if (!canCreateTracker.value) return
+    const t = tracker.value
+    const created = await trackersStore.create({
+        title: t.title.trim(),
+        unit: t.unit.trim(),
+        mode: t.mode,
+        tag_id: t.tag_id ?? null,
+        size: t.size,
+    })
+    if (created) dialogRef.value?.close()
 }
 
 const save = async () => {

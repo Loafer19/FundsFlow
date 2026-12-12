@@ -10,7 +10,7 @@
                 <div class="flex items-start gap-2 min-w-0">
                     <span class="shrink-0 rounded-lg p-1.5"
                         :class="progress.completed ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary'">
-                        <Target :size="18" />
+                        <component :is="kindIcon" :size="18" />
                     </span>
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 pt-0.5">
                         <h3 class="card-title min-w-0 line-clamp-2 break-words">{{ name }}</h3>
@@ -25,6 +25,10 @@
                     @edit="$emit('edit', budget)" @view-tags="$emit('view-tags', progress.tags)" />
             </div>
 
+            <GoalKindBody v-if="kind !== 'savings'" :budget="budget" :progress="progress"
+                @view-tags="$emit('view-tags', $event)" />
+
+            <template v-else>
             <div v-if="(budget.title && progress.tags.length) || budget.monobank_jar" class="flex items-center gap-1.5 flex-wrap">
                 <template v-if="budget.title">
                     <button v-for="tag in progress.tags" :key="tag.id" type="button"
@@ -108,17 +112,20 @@
                     Add contribution
                 </button>
             </div>
+            </template>
         </div>
     </div>
 </template>
 
 <script setup>
-import { PartyPopper, Plus, Target, TrendingUp } from '@lucide/vue'
+import { Flame, Landmark, LifeBuoy, PartyPopper, Percent, Plus, Target, TrendingUp } from '@lucide/vue'
 import { computed, inject } from 'vue'
 import { formatDate, formatMoney, formatMonthYear } from '../../services/formatters.js'
+import { goalKindLabel } from '../../services/goalKinds.js'
 import { goalStatusLabel } from '../../services/goals.js'
 import { useTransactionsStore } from '../../services/transactions.js'
 import BudgetMenu from './BudgetMenu.vue'
+import GoalKindBody from './GoalKindBody.vue'
 
 const props = defineProps({
     budget: { type: Object, required: true },
@@ -133,12 +140,18 @@ const inReport = inject('inReport', false)
 
 const active = computed(() => props.budget.periods.some((period) => period.active))
 
+const kind = computed(() => props.progress.kind ?? 'savings')
+
+const kindIcon = computed(
+    () => ({ runway: LifeBuoy, streak: Flame, debt: Landmark, savings_rate: Percent })[kind.value] ?? Target,
+)
+
 // Untitled goals are named after their tags.
 const name = computed(
     () =>
         props.budget.title ||
-        props.progress.tags.map((tag) => `${tag.emoji} ${tag.title}`).join(' · ') ||
-        'Savings goal',
+        (kind.value === 'savings' ? props.progress.tags.map((tag) => `${tag.emoji} ${tag.title}`).join(' · ') : '') ||
+        (kind.value === 'savings' ? 'Savings goal' : `${goalKindLabel(kind.value)} goal`),
 )
 
 const statusBadge = computed(
@@ -149,6 +162,8 @@ const statusBadge = computed(
             behind: 'badge-warning badge-outline',
             paused: 'badge-ghost',
             in_progress: 'badge-primary badge-outline',
+            broken: 'badge-warning badge-outline',
+            no_data: 'badge-ghost',
         })[props.progress.status] ?? 'badge-ghost',
 )
 

@@ -29,6 +29,9 @@ class BudgetResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'type' => ($this->type ?? BudgetType::Limit)->value,
+            // Goals only: savings | runway | streak | debt | savings_rate, and that kind's settings.
+            'goal_type' => $this->when($isGoal, fn () => $this->resource->goalType()->value),
+            'goal_config' => $this->when($isGoal, fn () => $this->resource->isSavingsGoal() ? null : $this->resource->goalConfig()),
             'start_date' => $isGoal ? $this->resource->goalStartDate() : null,
             'target_date' => $this->target_date?->toDateString(),
             'start_amount' => $this->start_amount === null ? null : (float) $this->start_amount,

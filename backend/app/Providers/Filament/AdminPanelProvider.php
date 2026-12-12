@@ -59,6 +59,7 @@ class AdminPanelProvider extends PanelProvider
                 'mcp' => Color::Emerald,
                 'monobank' => Color::Orange,
                 'import' => Color::Pink,
+                'webhook' => Color::Teal,
             ])
             ->darkMode(true)
             ->defaultThemeMode(ThemeMode::Dark)

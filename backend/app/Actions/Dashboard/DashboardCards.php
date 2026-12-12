@@ -3,6 +3,7 @@
 namespace App\Actions\Dashboard;
 
 use App\Models\DashboardCard;
+use App\Models\MetricTracker;
 use App\Models\User;
 use App\Support\DashboardCardConfig;
 use App\Support\PeriodRange;
@@ -59,6 +60,17 @@ class DashboardCards
             return $this->addBuiltin($user, $kind, $input['size'] ?? null);
         }
 
+        if (DashboardCardConfig::isTracker($kind)) {
+            $trackerId = (int) (($input['config'] ?? [])['tracker_id'] ?? $input['tracker_id'] ?? 0);
+            $tracker = $user->metricTrackers()->find($trackerId);
+
+            if (!$tracker) {
+                throw ValidationException::withMessages(['tracker_id' => 'Unknown tracker!']);
+            }
+
+            return $this->addTrackerCard($user, $tracker, $input['size'] ?? null);
+        }
+
         $config = DashboardCardConfig::normalize($user, $kind, $this->configInput($input));
         $size = DashboardCardConfig::size($input['size'] ?? null, $kind);
 
@@ -74,6 +86,31 @@ class DashboardCards
             return $user->dashboardCards()->create([
                 'kind' => $kind,
                 'config' => $config,
+                'size' => $size,
+                'position' => $cards->isEmpty() ? 0 : (int) $cards->max('position') + 1,
+            ]);
+        });
+    }
+
+    /**
+     * The card of a metric tracker, at the end (one card per tracker).
+     */
+    public function addTrackerCard(User $user, MetricTracker $tracker, mixed $size = null): DashboardCard
+    {
+        $size = DashboardCardConfig::size($size, DashboardCardConfig::TRACKER);
+
+        return DB::transaction(function () use ($user, $tracker, $size): DashboardCard {
+            $cards = $user->dashboardCards()->lockForUpdate()->get(['id', 'kind', 'config', 'position']);
+            $taken = $cards->contains(fn (DashboardCard $c): bool => DashboardCardConfig::isTracker($c->kind)
+                && (int) ($c->config['tracker_id'] ?? 0) === (int) $tracker->id);
+
+            if ($taken) {
+                throw ValidationException::withMessages(['tracker_id' => $tracker->title . ' is already on Analytics!']);
+            }
+
+            return $user->dashboardCards()->create([
+                'kind' => DashboardCardConfig::TRACKER,
+                'config' => ['tracker_id' => (int) $tracker->id],
                 'size' => $size,
                 'position' => $cards->isEmpty() ? 0 : (int) $cards->max('position') + 1,
             ]);
@@ -121,6 +158,20 @@ class DashboardCards
             return $card;
         }
 
+        // A tracker card only changes its size (the tracker itself: PATCH /metric-trackers/{id}).
+        if (DashboardCardConfig::isTracker($card->kind)) {
+            if (array_key_exists('kind', $input) && strtolower(trim((string) $input['kind'])) !== $card->kind) {
+                throw ValidationException::withMessages(['kind' => 'A tracker card cannot change its kind!']);
+            }
+
+            if (array_key_exists('size', $input)) {
+                $card->size = DashboardCardConfig::size($input['size'], $card->kind);
+                $card->save();
+            }
+
+            return $card;
+        }
+
         $kind = array_key_exists('kind', $input) ? DashboardCardConfig::kind($input['kind']) : $card->kind;
         $configInput = $this->configInput($input);
 
@@ -138,10 +189,27 @@ class DashboardCards
         return $card;
     }
 
+    /**
+     * Removing a tracker's card deletes the tracker and its readings too (the card is its only place).
+     */
     public function delete(DashboardCard $card): void
     {
         if (DashboardCardConfig::isBuiltin($card->kind)) {
             $this->materialize($card->user);
+        }
+
+        if (DashboardCardConfig::isTracker($card->kind)) {
+            DB::transaction(function () use ($card): void {
+                $tracker = MetricTracker::query()->where('user_id', $card->user_id)->find((int) ($card->config['tracker_id'] ?? 0));
+                $card->delete();
+
+                if ($tracker) {
+                    $tracker->readings()->delete();
+                    $tracker->delete();
+                }
+            });
+
+            return;
         }
 
         $card->delete();

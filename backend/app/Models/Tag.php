@@ -32,6 +32,7 @@ class Tag extends Model
         'emoji',
         'role',
         'initial_balance',
+        'default_transaction_type_id',
     ];
 
     protected $attributes = [
@@ -40,6 +41,7 @@ class Tag extends Model
 
     protected $casts = [
         'initial_balance' => 'decimal:2',
+        'default_transaction_type_id' => 'integer',
     ];
 
     public function isAccount(): bool
@@ -53,6 +55,16 @@ class Tag extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Type picked on a new transaction when this tag is chosen (and no type was chosen yet).
+     *
+     * @return BelongsTo<TransactionType, Tag>
+     */
+    public function defaultTransactionType(): BelongsTo
+    {
+        return $this->belongsTo(TransactionType::class, 'default_transaction_type_id')->withTrashed();
     }
 
     /**

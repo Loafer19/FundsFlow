@@ -64,6 +64,7 @@ const blank = (parentId = null) => ({
     emoji: randomEmoji(),
     role: 'category',
     initial_balance: null,
+    default_transaction_type_id: null,
 })
 
 const form = ref(blank())
@@ -77,6 +78,7 @@ const signature = (value) =>
         value.emoji,
         value.role,
         value.initial_balance === '' || value.initial_balance == null ? null : Number(value.initial_balance),
+        value.default_transaction_type_id ?? null,
     ])
 const snapshot = ref(signature(form.value))
 const dirty = computed(() => signature(form.value) !== snapshot.value)
@@ -99,6 +101,7 @@ const load = (tag, parentId) => {
               emoji: tag.emoji,
               role: tag.role === 'account' ? 'account' : 'category',
               initial_balance: tag.initial_balance ?? null,
+              default_transaction_type_id: tag.default_transaction_type_id ?? null,
           }
         : blank(parentId)
     snapshot.value = signature(form.value)

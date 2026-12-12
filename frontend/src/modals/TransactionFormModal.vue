@@ -12,21 +12,26 @@
             </template>
 
             <form id="transaction_form" ref="formRef" @submit.prevent="handleSubmit">
-                <fieldset class="fieldset py-0">
+                <fieldset v-if="!express" class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Date</legend>
                     <DateChips v-model="transaction.at" />
                 </fieldset>
 
                 <fieldset class="fieldset py-0">
-                    <legend class="fieldset-legend pb-1">Amount</legend>
+                    <legend class="fieldset-legend pb-1" :class="express && 'sr-only'">Amount</legend>
                     <AmountField ref="amountField" v-model="transaction.amount" v-model:transfer="isTransfer" allow-transfer
-                        :linked="!isTransfer && typed.isLinked.value" @manual="typed.onManualAmount">
+                        :express="express" :linked="!isTransfer && typed.isLinked.value" @manual="typed.onManualAmount">
                         <template v-if="!isTransfer" #hint>
                             <TypeAmountHint :hint="typed.hint.value" @reset="typed.resetAmount" />
                         </template>
                     </AmountField>
                     <p v-if="goalHint && !isTransfer" class="text-xs text-base-content/60 -mt-3 mb-4">{{ goalHint }}</p>
                 </fieldset>
+
+                <!-- Phones, new transaction: frequent category tiles, account + date pills; the rest folds into "More details". -->
+                <QuickAddExpress v-if="express" :tags="quickTags" :selected="transaction.tags" :accounts="tagsStore.accounts"
+                    :account-id="expressAccountId" :date="transaction.at" :transfer="isTransfer" @toggle-tag="toggleQuickTag"
+                    @update:account-id="pickExpressAccount" @update:date="transaction.at = $event" />
 
                 <TransferAccountsField v-if="isTransfer" v-model:from="transaction.from_tag_id"
                     v-model:to="transaction.to_tag_id" :keep="keptTags" />
@@ -40,70 +45,83 @@
                         :keep-fee-tag="keptFeeTag" />
                 </CollapseRow>
 
-                <fieldset class="fieldset py-0">
-                    <legend class="fieldset-legend pb-1">Note</legend>
-                    <input type="text" v-model="transaction.note" placeholder="Anything worth remembering…" aria-label="Note"
-                        class="input w-full mb-4" maxlength="255" />
-                </fieldset>
+                <button v-if="express" type="button"
+                    class="mb-3 flex min-h-10 w-full items-center gap-2 rounded-box border border-dashed border-base-300 px-3 py-2 text-left hover:bg-base-200/70"
+                    :aria-expanded="moreOpen" aria-controls="transaction_more_details" @click="moreOpen = !moreOpen">
+                    <Ellipsis :size="16" class="shrink-0 opacity-60" />
+                    <span class="shrink-0 text-sm font-semibold">More details</span>
+                    <span v-if="!moreOpen" class="min-w-0 truncate text-xs text-base-content/50">{{ moreSummary }}</span>
+                    <ChevronDown :size="16" class="ml-auto shrink-0 opacity-50 transition-transform duration-200"
+                        :class="moreOpen ? 'rotate-180' : ''" />
+                </button>
 
-                <template v-if="!isTransfer">
-                    <TypeChips :model-value="transaction.transaction_type_id" @pick="typed.pickType" />
+                <div v-show="!express || moreOpen" id="transaction_more_details">
+                    <fieldset class="fieldset py-0">
+                        <legend class="fieldset-legend pb-1">Note</legend>
+                        <input type="text" v-model="transaction.note" placeholder="Anything worth remembering…" aria-label="Note"
+                            class="input w-full mb-4" maxlength="255" />
+                    </fieldset>
 
-                    <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
-                </template>
+                    <template v-if="!isTransfer">
+                        <TypeChips :model-value="transaction.transaction_type_id" @pick="pickTypeManually" />
+                        <p v-if="autoTypeNote" class="-mt-2 mb-3 text-xs text-base-content/60" role="status">{{ autoTypeNote }}</p>
 
-                <div class="flex flex-col gap-3">
-                    <CollapseRow v-if="!isTransfer" :open="openSections.tags" :icon="TagIcon" label="Tags" @toggle="toggleSection('tags')">
-                        <template #summary>
-                            <template v-if="selectedTags.length">
-                                <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
-                                    <span>{{ tag.emoji }}</span>{{ tag.title }}
-                                    <span v-if="splitActive && transaction.splits[tag.id] > 0" class="tabular-nums opacity-70">
-                                        {{ formatMoney(transaction.splits[tag.id]) }}
+                        <TypeFieldsCard :type="typed.type.value" v-model:data="transaction.data" />
+                    </template>
+
+                    <div class="flex flex-col gap-3">
+                        <CollapseRow v-if="!isTransfer" :open="openSections.tags" :icon="TagIcon" label="Tags" @toggle="toggleSection('tags')">
+                            <template #summary>
+                                <template v-if="selectedTags.length">
+                                    <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
+                                        <span>{{ tag.emoji }}</span>{{ tag.title }}
+                                        <span v-if="splitActive && transaction.splits[tag.id] > 0" class="tabular-nums opacity-70">
+                                            {{ formatMoney(transaction.splits[tag.id]) }}
+                                        </span>
                                     </span>
-                                </span>
+                                </template>
+                                <span v-else class="text-sm text-base-content/50">Add tags</span>
                             </template>
-                            <span v-else class="text-sm text-base-content/50">Add tags</span>
-                        </template>
-                        <TagPicker :key="formKey" v-model="transaction.tags" compact bare />
-                        <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
-                        <SplitAmountsField v-model="transaction.splits" v-model:enabled="transaction.split_on"
-                            :tags="splitTags" :total="Math.abs(Number(transaction.amount) || 0)" />
-                    </CollapseRow>
+                            <TagPicker :key="formKey" v-model="transaction.tags" compact bare />
+                            <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
+                            <SplitAmountsField v-model="transaction.splits" v-model:enabled="transaction.split_on"
+                                :tags="splitTags" :total="Math.abs(Number(transaction.amount) || 0)" />
+                        </CollapseRow>
 
-                    <CollapseRow v-if="transaction.location" :open="openSections.place" :icon="MapPin" label="Place"
-                        :summary="transaction.location.title || 'Pinned location'" filled @toggle="toggleSection('place')">
-                        <div class="flex min-w-0 items-center gap-2 rounded-lg border border-base-300 bg-base-200/40 px-2 py-1.5">
-                            <MapPin :size="16" class="shrink-0 text-base-content/60" />
-                            <div class="min-w-0 flex-1">
-                                <div class="truncate text-sm">{{ transaction.location.title || 'Pinned location' }}</div>
-                                <div class="truncate text-[10px] text-base-content/50">
-                                    {{ transaction.location.address || coords(transaction.location) }}
+                        <CollapseRow v-if="transaction.location" :open="openSections.place" :icon="MapPin" label="Place"
+                            :summary="transaction.location.title || 'Pinned location'" filled @toggle="toggleSection('place')">
+                            <div class="flex min-w-0 items-center gap-2 rounded-lg border border-base-300 bg-base-200/40 px-2 py-1.5">
+                                <MapPin :size="16" class="shrink-0 text-base-content/60" />
+                                <div class="min-w-0 flex-1">
+                                    <div class="truncate text-sm">{{ transaction.location.title || 'Pinned location' }}</div>
+                                    <div class="truncate text-[10px] text-base-content/50">
+                                        {{ transaction.location.address || coords(transaction.location) }}
+                                    </div>
+                                </div>
+                                <div class="tooltip tooltip-left" data-tip="Open in Google Maps">
+                                    <a :href="mapUrl(transaction.location)" target="_blank" rel="noopener"
+                                        class="btn btn-ghost btn-xs btn-square" aria-label="Open in Google Maps">
+                                        <ExternalLink :size="14" />
+                                    </a>
+                                </div>
+                                <div class="tooltip tooltip-left" data-tip="Remove place">
+                                    <button type="button" class="btn btn-ghost btn-xs btn-square text-error"
+                                        :disabled="Boolean(transactionsStore.isLoading)" aria-label="Remove place"
+                                        @click="removeLocation">
+                                        <X :size="14" />
+                                    </button>
                                 </div>
                             </div>
-                            <div class="tooltip tooltip-left" data-tip="Open in Google Maps">
-                                <a :href="mapUrl(transaction.location)" target="_blank" rel="noopener"
-                                    class="btn btn-ghost btn-xs btn-square" aria-label="Open in Google Maps">
-                                    <ExternalLink :size="14" />
-                                </a>
-                            </div>
-                            <div class="tooltip tooltip-left" data-tip="Remove place">
-                                <button type="button" class="btn btn-ghost btn-xs btn-square text-error"
-                                    :disabled="Boolean(transactionsStore.isLoading)" aria-label="Remove place"
-                                    @click="removeLocation">
-                                    <X :size="14" />
-                                </button>
-                            </div>
-                        </div>
-                    </CollapseRow>
+                        </CollapseRow>
 
-                    <CollapseRow :open="openSections.files" :icon="Paperclip" label="Attachments" :summary="fileSummary"
-                        :filled="fileCount > 0" @toggle="toggleSection('files')">
-                        <AttachmentField v-if="isEdit" bare :transaction-id="transaction.id" :attachments="liveAttachments"
-                            :busy="Boolean(transactionsStore.isLoading)" />
-                        <AttachmentField v-else bare v-model:pending="pendingFiles"
-                            :busy="Boolean(transactionsStore.isLoading)" />
-                    </CollapseRow>
+                        <CollapseRow :open="openSections.files" :icon="Paperclip" label="Attachments" :summary="fileSummary"
+                            :filled="fileCount > 0" @toggle="toggleSection('files')">
+                            <AttachmentField v-if="isEdit" bare :transaction-id="transaction.id" :attachments="liveAttachments"
+                                :busy="Boolean(transactionsStore.isLoading)" />
+                            <AttachmentField v-else bare v-model:pending="pendingFiles"
+                                :busy="Boolean(transactionsStore.isLoading)" />
+                        </CollapseRow>
+                    </div>
                 </div>
             </form>
 
@@ -114,13 +132,15 @@
                     <Trash2 v-else :size="18" />
                     Delete
                 </button>
-                <p v-else-if="!hasAmount" class="mr-auto text-xs text-base-content/60" role="status">
+                <p v-else-if="!hasAmount && !express" class="mr-auto text-xs text-base-content/60" role="status">
                     Enter an amount to save.
                 </p>
-                <span v-else class="mr-auto"></span>
+                <span v-else-if="!express" class="mr-auto"></span>
                 <button type="button" class="btn btn-outline border-base-300" @click="requestClose">Cancel</button>
-                <div class="tooltip tooltip-top" :data-tip="saveTip">
-                    <button type="submit" form="transaction_form" class="btn btn-primary tg-primary" :disabled="!canSave">
+                <!-- Express: Save fills the row, right under the thumb. -->
+                <div class="tooltip tooltip-top" :class="express && 'min-w-0 flex-1'" :data-tip="saveTip">
+                    <button type="submit" form="transaction_form" class="btn btn-primary tg-primary"
+                        :class="express && 'btn-block'" :disabled="!canSave">
                         <span v-if="action === 'save'" class="loading loading-spinner loading-sm"></span>
                         <Save v-else :size="20" />
                         {{ isEdit ? 'Update' : 'Save' }}
@@ -136,7 +156,9 @@
 
 <script setup>
 import {
+    ChevronDown,
     CirclePlus,
+    Ellipsis,
     ExternalLink,
     MapPin,
     Paperclip,
@@ -153,6 +175,7 @@ import AttachmentField from '../components/AttachmentField.vue'
 import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
 import DrawerBox from '../components/DrawerBox.vue'
+import QuickAddExpress from '../components/QuickAddExpress.vue'
 import SplitAmountsField from '../components/SplitAmountsField.vue'
 import TagPicker from '../components/TagPicker.vue'
 import TransferAccountsField from '../components/TransferAccountsField.vue'
@@ -163,6 +186,7 @@ import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { formatMoney, toLocalDateStr } from '../services/formatters.js'
+import { defaultAccountId, frequentTags, NARROW_QUERY, rememberAccount, useMediaQuery } from '../services/quickAdd.js'
 import { feeTag, splitParts, splitProblem, transferFee, transferReceived } from '../services/splits.js'
 import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
@@ -213,6 +237,25 @@ useTelegramPrimary('transaction_form_modal', {
 })
 
 const isEdit = computed(() => Boolean(transaction.value.id))
+
+// Express quick add (phones, new transactions): big amount, frequent category tiles, account + date
+// pills; note, tags, split, type and files fold into "More details". Desktop and editing keep the full form.
+const narrow = useMediaQuery(NARROW_QUERY)
+const express = computed(() => narrow.value && !isEdit.value)
+const moreOpen = ref(false)
+const accountIdSet = computed(() => new Set(tagsStore.accounts.map((tag) => tag.id)))
+const quickTags = computed(() => frequentTags(transactionsStore.transactions, tagsStore.list()))
+const expressAccountId = computed(() => transaction.value.tags.find((id) => accountIdSet.value.has(id)) ?? null)
+const pickExpressAccount = (id) => {
+    const rest = transaction.value.tags.filter((tagId) => !accountIdSet.value.has(tagId))
+    transaction.value.tags = id == null ? rest : [...rest, id]
+}
+// A tile works like picking the tag in the tree (so a tag's default type follows, see below).
+const toggleQuickTag = (id) => {
+    const tags = transaction.value.tags
+    transaction.value.tags = tags.includes(id) ? tags.filter((tagId) => tagId !== id) : [...tags, id]
+}
+const moreSummary = computed(() => (isTransfer.value ? '(note, files)' : '(note, split, type, files)'))
 
 // Transfer mode: money moves between two account tags; no type, no tags, no sign.
 const keptTags = ref([])
@@ -285,6 +328,50 @@ const fileSummary = computed(() =>
     fileCount.value ? `${fileCount.value} file${fileCount.value === 1 ? '' : 's'}` : 'Add receipts or photos',
 )
 
+// A tag's default type: picking such a tag on a new income/expense selects its type (and shows its
+// fields) while no type was chosen by hand. A type the user picks or clears stays as they left it.
+const typeTouched = ref(false)
+const autoType = ref(null)
+const pickTypeManually = (id) => {
+    typeTouched.value = true
+    autoType.value = null
+    typed.pickType(id)
+}
+const autoTypeNote = computed(() => {
+    const auto = autoType.value
+    if (!auto || transaction.value.transaction_type_id !== auto.typeId) return ''
+    const tag = tagById(auto.tagId)
+    const type = typesStore.byId(auto.typeId)
+    if (!tag || !type) return ''
+    return `${type.name} type from the ${tag.emoji ?? ''} ${tag.title} tag`.replace(/\s+/g, ' ')
+})
+watch(
+    () => transaction.value.tags.slice(),
+    (now, before = []) => {
+        if (isEdit.value || isTransfer.value || typeTouched.value) return
+        const auto = autoType.value
+        // The tag that brought its type was removed again: the type goes with it.
+        if (auto && !now.includes(auto.tagId) && transaction.value.transaction_type_id === auto.typeId) {
+            autoType.value = null
+            typed.pickType(null)
+            return
+        }
+        if (transaction.value.transaction_type_id != null) return
+        for (const id of now.filter((tagId) => !before.includes(tagId))) {
+            const type = typesStore.byId(tagById(id)?.default_transaction_type_id)
+            if (!type || type.archived_at) continue
+            typed.pickType(type.id)
+            autoType.value = { tagId: id, typeId: type.id }
+            return
+        }
+    },
+)
+
+// A tag that brought its default type opens "More details", so the type's fields are in view.
+watch(autoType, (auto) => {
+    if (auto && express.value) moreOpen.value = true
+})
+
 const defaultTagNote = computed(() => {
     const type = typed.type.value
     const ids = (type?.default_tag_ids ?? []).filter((id) => transaction.value.tags.includes(id))
@@ -340,6 +427,8 @@ const resetForm = () => {
     locationRemoved.value = false
     keptTags.value = []
     keptFeeTag.value = null
+    typeTouched.value = false
+    autoType.value = null
     typed.load()
     snapshot.value = ''
 }
@@ -359,12 +448,15 @@ const feePayload = () => {
 
 const load = (request) => {
     goalHint.value = ''
+    typeTouched.value = false
+    autoType.value = null
     locationRemoved.value = false
     pendingFiles.value = []
     formKey.value += 1
     keptTags.value = []
     keptFeeTag.value = null
     closeSections()
+    moreOpen.value = false
 
     if (request?.transaction) {
         const row = request.transaction
@@ -401,6 +493,12 @@ const load = (request) => {
     } else {
         transaction.value = { ...blank(), at: request?.at || today.value }
         typed.load()
+    }
+
+    // Express starts on the account used last (part of the untouched form, so it doesn't count as an edit).
+    if (!request?.transaction && narrow.value && expressAccountId.value == null) {
+        const accountId = defaultAccountId(tagsStore.accounts, transactionsStore.transactions)
+        if (accountId != null) transaction.value.tags = [...transaction.value.tags, accountId]
     }
 
     snapshot.value = signature()
@@ -515,6 +613,7 @@ const handleSubmit = async () => {
 
     if (!ok) return
     if (payload.add_options) typesStore.fetch()
+    if (!isTransfer.value && expressAccountId.value != null) rememberAccount(expressAccountId.value)
 
     snapshot.value = signature()
     dialogRef.value?.close()
