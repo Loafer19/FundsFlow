@@ -1,18 +1,19 @@
 ---
-title: Budgets
-description: Set spending limits and savings goals per tag in FundsFlow, pause and resume them, and review history.
+title: Goals & Limits
+description: Set spending limits and goals in FundsFlow — savings, runway, streak, debt payoff, and savings rate — pause and resume them, and review history.
 ---
 
-The **Budgets** tab holds two kinds of budgets:
+**Goals & Limits** (in the sidebar under **Plan**) holds two kinds of budgets:
 
 - a **limit** — a spending limit for one or more tags that repeats **weekly**, **monthly**, or **yearly**;
-- a **savings goal** — a target amount you save toward, optionally by a deadline.
+- a **goal** — a **savings** target you save toward (optionally by a deadline), or one of the
+  [other goal types](#other-goal-types): runway, streak, debt payoff, or savings rate.
 
 Both are built on tags, so there is nothing extra to log: tag your transactions as usual.
 
 ## Create a limit
 
-On the **Budgets** tab click **Add Budget or Goal** and keep **Limit** selected:
+Click **+ New** and keep **Spending Limit** selected:
 
 - **Title** — optional; without it the budget is labelled by its tags' emojis, or by its type / field name.
 - **Limit by** — choose **Tags**, **Type**, or **Field**:
@@ -47,7 +48,7 @@ show the same figures.
 
 ## Create a savings goal
 
-Click **Add Budget or Goal** and switch to **Goal**:
+Click **+ New** and pick **Savings**:
 
 - **Goal name** — e.g. “🛟 Emergency fund”. Optional; without it the goal is labelled by its tags' emojis.
 - **Target amount** — how much you want to have saved.
@@ -87,6 +88,19 @@ the projected date use that balance. See [Jars as savings goals](/docs/help/mono
 
 A completed goal gets a **Completed** badge and stays on the list until you delete it — it is never removed
 automatically. The summary above the goals shows the total saved, what is left, and how many goals are complete.
+
+## Other goal types
+
+**+ New** offers four more goal types. Each card shows the figures that matter for it:
+
+- **Runway** — how many months your chosen accounts would last at your usual spending (the average of the last few
+  months, transfers excluded), against a target such as 6 months.
+- **Streak** — days in a row under a daily cap on chosen categories (a cap of 0 means no spending at all), toward a
+  target number of days. The card shows the current and best streak.
+- **Debt payoff** — pay down a loan: the amount, the tags your payments go to, a start date, an optional deadline,
+  and what you **already paid** before. The card shows percent paid, what is left, and an estimated payoff date.
+- **Savings rate** — the share of income you keep each month (income minus expenses, transfers excluded) against a
+  target percentage, with a month-by-month record.
 
 ## Pause, resume, edit
 

@@ -1,7 +1,10 @@
 ---
 import { Image } from 'astro:assets'
+import dashboardDark from '../assets/app-dashboard-dark.webp'
+import dashboardLight from '../assets/app-dashboard-light.webp'
 import logo from '../assets/logo.png'
 import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME, VERSION } from '../config'
+import ThemedShot from './ThemedShot.astro'
 ---
 
 <section class="relative overflow-hidden" aria-labelledby="hero-title">
@@ -10,7 +13,7 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME, VERSI
         aria-hidden="true"
     >
     </div>
-    <div class="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
+    <div class="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-16 lg:pb-12">
         <div class="min-w-0">
             <a
                 href={docs('whats-new/')}
@@ -24,7 +27,7 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME, VERSI
                 Track your money in seconds — on the web, in Telegram, or with your&nbsp;AI.
             </h1>
             <p class="mt-6 max-w-xl text-lg text-base-content/80 text-pretty">
-                FundsFlow is a personal finance tracker with tags, budgets, and recurring payments. Send
+                FundsFlow is a personal finance tracker with accounts, tags, goals, and recurring payments. Send
                 <code class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-[0.95em]">-350 groceries</code> to the bot, snap a
                 receipt, or just ask the assistant where your money went.
             </p>
@@ -100,4 +103,21 @@ import { APP_URL, DOCS_URL, docs, TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME, VERSI
             </div>
         </div>
     </div>
+
+    <!-- The 3.0 desktop workspace: a real web app screenshot with demo data (light/dark by prefers-color-scheme). -->
+    <figure class="relative mx-auto max-w-6xl px-4 pb-6 sm:px-6 lg:pb-8">
+        <div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-2xl">
+            <ThemedShot
+                light={dashboardLight}
+                dark={dashboardDark}
+                widths={[640, 1104, 1600, 2208]}
+                sizes="(min-width: 1152px) 1104px, calc(100vw - 2rem)"
+                loading="eager"
+                alt="FundsFlow 3.0 web app Dashboard for December 2026: a sidebar with Add Transaction, Dashboard, Transactions, Calendar, Insights, Plan and Library; income, expenses, net, savings rate, transaction count and average daily expense compared with the previous month; and My cards with an end-of-month forecast, insights, and Electricity and Car odometer metric trackers"
+            />
+        </div>
+        <figcaption class="mt-3 text-center text-sm text-base-content/60">
+            FundsFlow 3.0: the new sidebar workspace and Dashboard (demo data)
+        </figcaption>
+    </figure>
 </section>

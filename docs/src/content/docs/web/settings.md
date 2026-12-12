@@ -3,7 +3,7 @@ title: Settings
 description: Appearance, account, connections (Telegram, MCP, monobank), data import and export, reports, and support requests in FundsFlow.
 ---
 
-Open **Settings** (⚙️) in the header. It opens as a side panel with five sections.
+Open **Settings** at the bottom of the sidebar (on a phone, **More → Settings**). It opens as a side panel with five sections.
 
 ## Appearance
 
@@ -33,6 +33,10 @@ Changes apply right away and sync to your account a moment after you stop clicki
   ([details](/docs/telegram/overview/#link-telegram-to-an-existing-account)); **Unlink** disconnects it (same rule as
   Google and GitHub: another way to sign in must remain).
 - **MCP** — generate a personal token for AI clients. The date it was created is shown next to it. See [MCP](/docs/ai/connect-clients/#personal-token).
+- **Wallet webhook** — a personal URL for logging Apple Pay (iOS **Shortcuts**) and Google Wallet (**MacroDroid** or
+  **Tasker** on Android) payments automatically, from any bank. Pick a default account, optionally
+  **Auto-match category from past merchants**, and use **Send test transaction** to check the setup; **Rotate
+  token** replaces the URL. Step-by-step instructions are on the same screen.
 - **AI assists today** — used / limit and the reset time for the [daily AI limit](/docs/telegram/ai-assistant/#daily-ai-limit), shared
   by the Telegram bot and the web [AI assistant](/docs/web/assistant/).
 - **Monobank** — connect a personal token so new transactions are imported automatically. Only UAH cards
@@ -42,7 +46,7 @@ Changes apply right away and sync to your account a moment after you stop clicki
 
 ## Data & reports
 
-- **Manage Tags** and **Manage Types** — open the [tags](/docs/web/tags/) and [transaction types](/docs/web/types/)
+- **Tags & Accounts** and **Manage Types** — open the [tags and accounts](/docs/web/tags/) and [transaction types](/docs/web/types/)
   editors.
 - **Import statement** — opens the [import page](/docs/web/import/) to check a bank file before anything is saved.
 - **Report** — pick the sections and **Download PDF** or **Send to Telegram**. See [Reports](/docs/web/reports/).

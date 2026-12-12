@@ -30,8 +30,8 @@ bun run preview
 - CSS is emitted as an external file (`inlineStylesheets: 'never'`) and there are no `style=""` attributes, so a strict
   CSP needs no `unsafe-inline`. `application/ld+json` is a data block, not executed. The mobile menu's tiny script is inlined
   by Astro; the Docker build hashes it into the CSP together with the others (`LANDING_SCRIPT_HASHES`).
-- Product visuals: the Assistant section and the Features gallery use real web app screenshots with demo data (`src/assets/app-*-{light,dark}.webp`, rendered by `ThemedShot.astro`, which picks the variant by `prefers-color-scheme`). The Hero Telegram chat is an HTML/CSS replica of the bot's `/month` rich card (`RichCards::monthSummary`) with demo numbers.
+- Product visuals: the Hero (the 3.0 Dashboard with the sidebar), the New in 3.0 section (phone quick add), the Features gallery (Goals & Limits, Transactions, Calendar, My cards) and the Assistant section use real web app screenshots with demo data (`src/assets/app-*-{light,dark}.webp`; desktop shots at 2x, side shots are the 1024×686 main column), rendered by `ThemedShot.astro`, which picks the variant by `prefers-color-scheme`. The Hero Telegram chat is an HTML/CSS replica of the bot's `/month` rich card (`RichCards::monthSummary`) with demo numbers.
 - FAQ copy is condensed from `docs/src/content/docs/help/faq.md`; keep in sync.
-- `public/og-share.png` (1200×630, also in `frontend/public`; rename it when the banner changes so link previews refresh), `favicon-32.png`, `apple-touch-icon.png` and `src/assets/logo.png` are copies from `frontend/public`.
+- `public/og-3.0.png` (1200×630, also in `frontend/public`; rename it when the banner changes so link previews refresh), `favicon-32.png`, `apple-touch-icon.png` and `src/assets/logo.png` are copies from `frontend/public`.
 - No `robots.txt` here: robots is per host, so the app's `frontend/public/robots.txt` lists the landing sitemap
   (`/landing/sitemap-index.xml`). Add one if the landing gets its own domain.

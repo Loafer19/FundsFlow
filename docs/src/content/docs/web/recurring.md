@@ -5,7 +5,7 @@ description: Automate rent, salary, and subscriptions with FundsFlow recurring r
 
 Recurring rules add transactions automatically — rent, salary, subscriptions.
 
-Open **Recurring** (🔁) from the header, then **Add Recurring**:
+Open **Recurring** in the sidebar (under **Plan**; on a phone, **More → Recurring**), then **Add Recurring**:
 
 - **Amount** (income or expense), **tags**, and an optional **note**.
 - **Frequency** — **Daily**, **Weekly**, **Monthly**, or **Yearly**.
@@ -23,7 +23,7 @@ Each generated transaction copies the type and field values. **Next charge** on 
 that occurrence; the rule's Next charge then moves to the following date.
 
 Active expense rules also appear as a **Recurring** card on the
-[Analytics](/docs/web/tabs/#analytics) dashboard (hidden when there are none): a monthly and yearly total,
+[Dashboard](/docs/web/tabs/#dashboard) (hidden when there are none): a monthly and yearly total,
 the next charge, and a bar per type. **View all** opens this list; click a type on the card to filter it.
 
 ## When transactions are created

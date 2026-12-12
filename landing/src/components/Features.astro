@@ -1,41 +1,49 @@
 ---
-import analyticsDark from '../assets/app-analytics-dark.webp'
-import analyticsLight from '../assets/app-analytics-light.webp'
-import budgetsDark from '../assets/app-budgets-dark.webp'
-import budgetsLight from '../assets/app-budgets-light.webp'
 import calendarDark from '../assets/app-calendar-dark.webp'
 import calendarLight from '../assets/app-calendar-light.webp'
+import cardsDark from '../assets/app-cards-dark.webp'
+import cardsLight from '../assets/app-cards-light.webp'
+import goalsDark from '../assets/app-goals-dark.webp'
+import goalsLight from '../assets/app-goals-light.webp'
+import transactionsDark from '../assets/app-transactions-dark.webp'
+import transactionsLight from '../assets/app-transactions-light.webp'
 import { docs } from '../config'
 import ThemedShot from './ThemedShot.astro'
 
 const sideSizes = '(min-width: 1152px) 542px, (min-width: 1024px) calc(50vw - 2.5rem), calc(100vw - 2rem)'
 const shots = [
     {
-        light: budgetsLight,
-        dark: budgetsDark,
-        caption: 'Budgets: savings goals and spending limits with pace and days left',
-        alt: 'FundsFlow Budgets tab: totals for savings goals, Emergency fund at 54% and Japan trip at 30% with monthly amounts needed, and spending limits for Groceries at 92% (near limit) and Transport at 37%',
+        light: goalsLight,
+        dark: goalsDark,
+        caption: 'Goals & Limits: savings rate, streak, debt payoff, runway, and savings goals side by side',
+        alt: 'FundsFlow Goals & Limits page with a + New button, totals for saved and left to save, and goal cards: Save a quarter at a 45.3% savings rate against 25% with a month-by-month record, No cafes for 2 weeks at 9 of 14 days, Car loan 56% paid with an estimated payoff date, and Emergency fund at 3.1 of 6 months of runway',
+    },
+    {
+        light: transactionsLight,
+        dark: transactionsDark,
+        caption: 'Transactions: accounts on every row, a split receipt, and transfers with a fee',
+        alt: 'FundsFlow Transactions table for December 2026: expenses and income tagged with the Mono Black or Cash account, an Epicentr receipt split into Groceries 640 and Home 850, and an ATM withdrawal transfer of 5 000 from Mono Black to Cash with a 20 fee',
     },
     {
         light: calendarLight,
         dark: calendarDark,
-        caption: 'Calendar: every day of the month, today’s transactions, and upcoming payments',
-        alt: 'FundsFlow Calendar tab for October 2026: income, expenses, and net cards, a month grid with daily amounts and planned payments, today’s transactions, and upcoming iCloud, gym, rent, and Netflix payments',
+        caption: 'Calendar: every day of the month, the picked day’s transactions, and upcoming payments',
+        alt: 'FundsFlow Calendar for November 2026: income, expenses, and net cards, a month grid with daily amounts and transfers, the transactions of 1 November, and upcoming iCloud, gym, and rent payments',
+    },
+    {
+        light: cardsLight,
+        dark: cardsDark,
+        caption: 'My cards: metric trackers with cost per unit, and account balances',
+        alt: 'FundsFlow Dashboard cards: Electricity and Car odometer metric trackers with monthly usage bars, 225 kWh at a cost of 10,89 per kWh and 1 185 km at 1,31 per km, Balances Per Tag for the Cash, Mono Black and Savings accounts, and the tops of the Top spending tags and Recurring cards',
     },
 ]
 
 const features = [
     {
         icon: '🧾',
-        title: 'Receipt photos & albums',
-        text: 'Send a photo without an amount and AI vision drafts the total, date, note, and tags for you to confirm. Albums become one transaction or several.',
+        title: 'Receipts & voice',
+        text: 'Send a receipt photo or a whole album and AI vision drafts the total, date, note, and tags — or say “minus three hundred fifty groceries” in your own language.',
         href: docs('telegram/receipts/'),
-    },
-    {
-        icon: '🎤',
-        title: 'Voice messages',
-        text: 'Say “minus three hundred fifty groceries” in your own language. The transcript is handled just like a typed message.',
-        href: docs('telegram/voice/'),
     },
     {
         icon: '✨',
@@ -44,9 +52,21 @@ const features = [
         href: docs('web/assistant/'),
     },
     {
+        icon: '💳',
+        title: 'Accounts & transfers',
+        text: 'Cards, cash, and jars with balances. Move money between them with a fee or a different received amount, and split one receipt across categories.',
+        href: docs('web/transactions/#transfers'),
+    },
+    {
+        icon: '📲',
+        title: 'Apple Pay & Google Wallet',
+        text: 'A personal webhook logs every tap-to-pay purchase from any bank a second after you pay — set up with iOS Shortcuts, MacroDroid, or Tasker.',
+        href: docs('web/settings/#connections'),
+    },
+    {
         icon: '🏦',
         title: 'Monobank sync',
-        text: 'Paste a personal token and new card purchases arrive on their own, auto-tagged, with transfers between your cards skipped and optional Telegram pings.',
+        text: 'Paste a personal token and new card purchases arrive on their own, auto-tagged, with transfers between your own cards kept out of spending and optional Telegram pings.',
         href: docs('help/monobank/'),
     },
     {
@@ -56,40 +76,34 @@ const features = [
         href: docs('web/import/'),
     },
     {
-        icon: '💰',
-        title: 'Budgets',
-        text: 'Weekly, monthly, or yearly limits for one or more tags, with pause/resume, period history, and Telegram alerts at 80% and 100%.',
+        icon: '🎯',
+        title: 'Goals & limits',
+        text: 'Weekly, monthly, or yearly spending limits with alerts at 80% and 100%, plus five goal types: savings, runway, streak, debt payoff, and savings rate.',
         href: docs('web/budgets/'),
     },
     {
-        icon: '🎯',
-        title: 'Savings goals',
-        text: 'Save for a trip or an emergency fund with a target and a deadline, see the pace you need, or follow a monobank jar. Add to a goal in one tap.',
-        href: docs('web/budgets/'),
+        icon: '📈',
+        title: 'Metric trackers',
+        text: 'Log readings like electricity or a car odometer and see what you used and the cost per unit — kWh, km, or anything you measure.',
+        href: docs('web/tabs/#dashboard'),
     },
     {
         icon: '🧩',
         title: 'Transaction types',
-        text: 'Give fuel, groceries or restaurants their own fields (liters, price per liter, rating) and get analytics and limits on them. Receipts fill them in.',
+        text: 'Give fuel, groceries or restaurants their own fields (liters, price per liter, rating), set a default type on a tag, and get analytics and limits on them.',
         href: docs('web/types/'),
     },
     {
         icon: '🔁',
         title: 'Recurring payments',
-        text: 'Rent, salary, and subscriptions are added automatically — daily, weekly, monthly, or yearly — and show up in the calendar forecast.',
+        text: 'Rent, salary, subscriptions, and transfers to savings are added automatically — daily, weekly, monthly, or yearly — and show up in the calendar forecast.',
         href: docs('web/recurring/'),
     },
     {
         icon: '📊',
-        title: 'Analytics & charts',
-        text: 'Analytics, Calendar, Budgets, Tags, Flow, Trend, and List tabs, with a week / month / year period bar, previous-period comparison, and Analytics cards you can add and remove.',
+        title: 'Dashboard & reports',
+        text: 'Dashboard, Calendar, Flow, Trend, and Breakdown with previous-period comparison, cards you can add, resize, and reorder, and PDF reports for Telegram.',
         href: docs('web/tabs/'),
-    },
-    {
-        icon: '📄',
-        title: 'PDF reports',
-        text: 'Pick the tabs you need and print the report, or have it rendered as a PDF and sent to your Telegram chat.',
-        href: docs('web/reports/'),
     },
     {
         icon: '📱',
@@ -105,7 +119,7 @@ const features = [
         <p class="text-brand text-sm font-semibold tracking-wide uppercase">Features</p>
         <h2 id="features-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Built for everyday tracking</h2>
         <p class="mt-4 max-w-2xl text-base-content/80">
-            Hierarchical tags with emojis, attachments on every transaction, and the formats and timezone you prefer.
+            Hierarchical tags with emojis, accounts with real balances, attachments on every transaction, and the formats and timezone you prefer.
         </p>
         <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {
@@ -126,20 +140,6 @@ const features = [
         </ul>
 
         <div class="mt-16 grid gap-6 lg:grid-cols-2">
-            <figure class="lg:col-span-2">
-                <div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
-                    <ThemedShot
-                        light={analyticsLight}
-                        dark={analyticsDark}
-                        widths={[640, 1104, 1600, 2208]}
-                        sizes="(min-width: 1152px) 1104px, calc(100vw - 2rem)"
-                        alt="FundsFlow web app, Analytics tab for October 2026: income, expenses, net, savings rate, transaction count, and average daily expense compared with the previous month, an end-of-month forecast, insights, top spending tags, and a Recurring card with monthly and yearly totals"
-                    />
-                </div>
-                <figcaption class="mt-3 text-sm text-base-content/60">
-                    Analytics: the month at a glance, compared with the previous one (demo data)
-                </figcaption>
-            </figure>
             {
                 shots.map((s) => (
                     <figure>

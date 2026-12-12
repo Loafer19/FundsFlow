@@ -1,18 +1,18 @@
 # FundsFlow
 
-> Personal finance tracker for tagging spending, budgets, recurring payments, Telegram quick-add, and simple analytics.
+> Personal finance tracker for tagging spending, accounts and transfers, goals and spending limits, recurring payments, Telegram quick-add, and analytics.
 
 FundsFlow is a web app (Vue) with a Laravel API. Users authenticate via email/password, Google, GitHub, or Telegram. Data is private per account.
 
 ## Main capabilities
 
 - Transactions with date, amount, tags, note, and source (web / telegram / recurring / mcp)
-- Hierarchical tags with emojis
-- Budgets per tag with pause/resume and period history
+- Hierarchical tags with emojis; account tags (cards, cash, jars) with balances, transfers between them (fees, currency exchange), and category splits
+- Goals & Limits: spending limits per tag with pause/resume and period history, plus savings, runway, streak, debt payoff, and savings rate goals
 - Recurring rules (daily / weekly / monthly / yearly)
 - Calendar views (week / month / year) including upcoming recurring
-- Analytics: balance trend, money flow, tag distribution
-- Savings goals, transaction types with custom fields, monobank sync, statement import
+- Dashboard with built-in and custom cards (including metric trackers), balance trend, money flow, breakdown by tag
+- Transaction types with custom fields, monobank sync, statement import, Apple Pay / Google Wallet webhook
 - AI assistant (web and Telegram) with receipt photos and voice
 - Settings: money/date format, timezone, themes, linked accounts, account deletion
 - JSON export of full account data (Settings → Data & reports)

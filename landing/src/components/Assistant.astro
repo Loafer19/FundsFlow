@@ -7,7 +7,7 @@ import ThemedShot from './ThemedShot.astro'
 const points = [
     ['Streams answers', 'Watch the reply being written, with steps like “Reading tags” or “Building chart” while it looks things up.'],
     ['Draws charts', 'Spending by tag, income vs expenses, and balance trend — in the web app with the same chart components as the tabs, in Telegram as PNG images.'],
-    ['Asks before it changes anything', 'Adding, editing, or deleting a transaction, creating a budget or tags: every change is a card with Confirm and Cancel.'],
+    ['Asks before it changes anything', 'Adding, editing, or deleting a transaction or a transfer, creating a goal, a limit, or tags: every change is a card with Confirm and Cancel.'],
     ['Reads receipts and statements', 'Attach a photo, PDF or bank file with 📎: it drafts the transaction, or a preview of every row to check before anything is saved.'],
     ['Always one keystroke away', 'Press / or Ctrl+K (⌘K) in the web app to open the panel. Write in any language.'],
 ]
@@ -21,7 +21,7 @@ const points = [
                 Ask “how much did I spend this month?”
             </h2>
             <p class="mt-4 text-base-content/80">
-                The same finance assistant lives in the web app's ✨ Assistant panel and in the Telegram bot. It uses real
+                The same finance assistant lives in the web app's ✨ Ask AI panel and in the Telegram bot. It uses real
                 numbers from your account and never makes up amounts.
             </p>
             <ul class="mt-8 space-y-5">
@@ -51,7 +51,7 @@ const points = [
                     dark={assistantDark}
                     widths={[448, 896]}
                     sizes="(min-width: 480px) 448px, calc(100vw - 2rem)"
-                    alt="FundsFlow web app assistant panel with 8 of 10 AI assists left: the question “Where did my money go this month?” answered with an expenses-by-tag bar chart and a short summary, then a receipt photo turned into a New transaction card for Silpo with Confirm and Cancel buttons"
+                    alt="FundsFlow web app assistant panel with 8 of 10 AI assists left: the question “Where did my money go this month?” answered with an expenses-by-tag bar chart and a short summary, then “Add 350 for groceries at Silpo today” turned into a New transaction card with Groceries and Mono Black tags and Confirm and Cancel buttons"
                 />
             </div>
             <figcaption class="mt-3 text-center text-sm text-base-content/60">The ✨ Assistant panel in the web app (demo data)</figcaption>

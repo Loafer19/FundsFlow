@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css'
-import { APP_URL, asset, BASE, DOCS_URL, GITHUB_URL, MCP_ENDPOINT, REDIRECT_LOGGED_IN, SITE_URL, TELEGRAM_BOT_URL } from '../config'
+import { APP_URL, asset, BASE, DOCS_URL, GITHUB_URL, MCP_ENDPOINT, REDIRECT_LOGGED_IN, SITE_URL, TELEGRAM_BOT_URL, VERSION } from '../config'
 
 interface Props {
     title: string
@@ -9,7 +9,7 @@ interface Props {
 
 const { title, description } = Astro.props
 // A new file name whenever the banner changes, so link-preview caches (Telegram, X, Slack) pick it up.
-const ogImage = asset('og-share.png')
+const ogImage = asset('og-3.0.png')
 
 const jsonLd = {
     '@context': 'https://schema.org',
@@ -21,14 +21,18 @@ const jsonLd = {
             applicationCategory: 'FinanceApplication',
             operatingSystem: 'Web, Telegram',
             description,
+            ...(VERSION ? { softwareVersion: VERSION } : {}),
             image: ogImage,
             sameAs: [GITHUB_URL, TELEGRAM_BOT_URL],
             featureList: [
-                'Transactions with tags, types, notes, and attachments',
-                'Budgets, spending limits, and savings goals with alerts',
-                'Recurring transactions',
+                'Transactions with tags, types, notes, attachments, and category splits',
+                'Accounts with balances and transfers, including fees and currency exchange',
+                'Spending limits and five goal types: savings, runway, streak, debt payoff, and savings rate',
+                'Recurring transactions and transfers',
+                'Apple Pay and Google Wallet logging via a personal webhook',
+                'Metric trackers with usage and cost per unit',
                 'Monobank sync with a personal token',
-                'Analytics, calendar, money flow, balance trend',
+                'Dashboard with custom cards, calendar, money flow, balance trend, and breakdown by tag',
                 'Telegram bot with quick add, receipt photos, and voice messages',
                 'AI assistant in the web app and Telegram',
                 `MCP server for AI assistants (${MCP_ENDPOINT})`,

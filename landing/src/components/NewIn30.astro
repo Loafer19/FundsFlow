@@ -1,0 +1,93 @@
+---
+import quickAddDark from '../assets/app-quickadd-dark.webp'
+import quickAddLight from '../assets/app-quickadd-light.webp'
+import { docs } from '../config'
+import ThemedShot from './ThemedShot.astro'
+
+const highlights = [
+    {
+        icon: '🧭',
+        title: 'Sidebar workspace',
+        text: 'Dashboard, Transactions and Calendar up top, Insights, Plan and Library below. Collapse it to an icon rail when charts need the room.',
+        href: docs('web/overview/#sidebar'),
+    },
+    {
+        icon: '💳',
+        title: 'Accounts, transfers & splits',
+        text: 'Cards, cash and jars with balances. Move money between them with a fee or a currency exchange, and split one receipt across categories.',
+        href: docs('web/transactions/#transfers'),
+    },
+    {
+        icon: '🎯',
+        title: 'Five goal types',
+        text: 'Savings, Runway, Streak, Debt payoff and Savings rate next to spending limits — all from one + New button.',
+        href: docs('web/budgets/#other-goal-types'),
+    },
+    {
+        icon: '📲',
+        title: 'Apple Pay & Google Wallet',
+        text: 'A personal webhook logs every tap-to-pay purchase from any bank, via iOS Shortcuts, MacroDroid or Tasker.',
+        href: docs('web/settings/#connections'),
+    },
+    {
+        icon: '📈',
+        title: 'Metric trackers',
+        text: 'Log electricity, an odometer or any other reading and see usage and cost per unit right on the Dashboard.',
+        href: docs('web/tabs/#dashboard'),
+    },
+    {
+        icon: '⚡',
+        title: 'Express quick add',
+        text: 'On a phone: the amount is focused, your top categories are one tap away, and your last account is prefilled.',
+        href: docs('web/transactions/'),
+    },
+]
+---
+
+<section id="new" class="py-20" aria-labelledby="new-title">
+    <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.5fr_1fr]">
+        <div class="min-w-0">
+            <p class="text-brand text-sm font-semibold tracking-wide uppercase">New in 3.0</p>
+            <h2 id="new-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">A workspace for all your money</h2>
+            <p class="mt-4 max-w-2xl text-base-content/80">
+                FundsFlow 3.0 is the biggest update since 2.0: a new desktop layout, real accounts with transfers, more
+                ways to set goals, and logging that happens on its own when you pay.
+            </p>
+            <ul class="mt-8 grid gap-4 sm:grid-cols-2">
+                {
+                    highlights.map((h) => (
+                        <li class="group relative flex gap-3 rounded-box border border-base-300 bg-base-100 p-4 transition-colors hover:border-primary has-[a:focus-visible]:border-primary">
+                            <span class="text-2xl leading-none" aria-hidden="true">
+                                {h.icon}
+                            </span>
+                            <div class="min-w-0">
+                                <h3 class="font-semibold">
+                                    <a href={h.href} class="after:absolute after:inset-0">
+                                        {h.title}
+                                    </a>
+                                </h3>
+                                <p class="mt-1 text-sm text-base-content/80">{h.text}</p>
+                            </div>
+                        </li>
+                    ))
+                }
+            </ul>
+            <p class="mt-6 text-sm">
+                <a href={docs('whats-new/')} class="link font-semibold">Everything in 3.0 <span aria-hidden="true">→</span></a>
+            </p>
+        </div>
+
+        <figure class="mx-auto w-full max-w-xs">
+            <div class="overflow-hidden rounded-3xl border border-base-300 bg-base-100 shadow-xl">
+                <ThemedShot
+                    light={quickAddLight}
+                    dark={quickAddDark}
+                    widths={[320, 640, 780]}
+                    sizes="(min-width: 640px) 320px, calc(100vw - 2rem)"
+                    alt="FundsFlow on a phone: the express Add Transaction form with Expense selected, 185 typed in the focused amount field, Groceries picked from six frequent category tiles, the Mono Black account and today's date prefilled, a collapsed More details row, and a Save button"
+                />
+            </div>
+            <figcaption class="mt-3 text-center text-sm text-base-content/60">Express quick add on a phone (demo data)</figcaption>
+        </figure>
+    </div>
+</section>

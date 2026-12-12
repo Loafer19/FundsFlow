@@ -8,7 +8,7 @@ The web app has a built-in AI assistant: the same finance agent as the
 
 ## Open it
 
-Sign in, then click the ✨ **Assistant** button in the header, next to ❓ **Docs**. A chat panel slides in from the
+Sign in, then click **Ask AI** in the top bar. A chat panel slides in from the
 right (on a phone it takes the full screen). Close it with **✕**, **Esc**, or by clicking outside the panel.
 
 Keyboard shortcuts: press **/** (when you're not typing in a field) or **Ctrl+K** (**⌘K** on a Mac) to open the panel
@@ -23,7 +23,7 @@ Type a question and press **Enter** (**Shift+Enter** adds a new line). Write in 
 in Ukrainian if you write in Ukrainian, otherwise in English.
 
 An empty chat suggests a few prompts to start with. They depend on the tab you're on — for example *How are my
-budgets doing?* on **Budgets** or *Compare this period with the previous one* on **Analytics**. Before a tab is
+budgets doing?* on **Goals & Limits** or *Compare this period with the previous one* on **Dashboard**. Before a tab is
 known it suggests:
 
 - “How much did I spend this month?”
@@ -158,7 +158,7 @@ The assistant never changes your data on its own. A proposed change appears as a
 **Confirm** / **Cancel**:
 
 - Transaction cards use the same layout as in Telegram: the kind (**Income**, **Expense**, or **Receipt** when a
-  photo is attached), the signed amount as in the List, 📅 the date, 📝 the note, 📎 files, and 🏷 tags. An edit shows
+  photo is attached), the signed amount as in Transactions, 📅 the date, 📝 the note, 📎 files, and 🏷 tags. An edit shows
   the old value crossed out next to the new one.
 - Nothing is saved until you press **Confirm**. The card then shows the result (for example
   *✅ Saved: -350.00 · 2026-10-25 · 🛒 Groceries*). The open tab updates right away, without a page reload: the

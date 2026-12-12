@@ -40,7 +40,7 @@ If something is ambiguous it asks a clarifying question, sometimes with suggeste
 - In a group chat the assistant doesn't use the shared memory; `/reset` there clears only that chat.
 
 :::tip[Also in the web app]
-The same assistant is in the web app: click ✨ **Assistant** in the header. It streams answers, draws interactive
+The same assistant is in the web app: click **Ask AI** in the top bar. It streams answers, draws interactive
 charts, and shares the same daily AI limit. See [AI assistant in the web app](/docs/web/assistant/).
 :::
 

@@ -24,6 +24,12 @@ Auto-tagging learns from tags you change. Telegram notifications are sent only f
 token is stored encrypted and you can revoke it any time at api.monobank.ua. UAH jars can be tracked as
 savings goals — progress follows the jar balance. Details: [Monobank sync](/docs/help/monobank/).
 
+### Can it log Apple Pay or Google Wallet payments automatically?
+
+Yes. **Settings → Connections → Wallet webhook** gives you a personal URL. An iOS **Shortcuts** automation sends each
+Apple Pay purchase there, and on Android **MacroDroid** or **Tasker** does the same for Google Wallet notifications,
+from any bank. The payment shows up in FundsFlow a second later. See [Settings](/docs/web/settings/#connections).
+
 ### How do I import a bank statement?
 
 Upload the file on the [Import](/docs/web/import/) page or send it to the assistant (web or Telegram).

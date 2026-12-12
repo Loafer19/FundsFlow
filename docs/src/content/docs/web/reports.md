@@ -4,9 +4,9 @@ description: Export FundsFlow tabs as a PDF report or send it to Telegram.
 ---
 
 **Settings → Data & reports** turns the tabs you choose into a report, using the **current period type, dates, and tag filter**
-from the header.
+from the top bar.
 
-1. Choose sections: Analytics, Calendar, Budgets, Tags, Flow, Trend, List.
+1. Choose sections: Dashboard, Calendar, Goals & Limits, Breakdown, Flow, Trend, Transactions.
 2. Then:
    - **Download PDF** — FundsFlow renders the report on the server and downloads the PDF (not available inside the
      Mini App);

@@ -18,7 +18,7 @@ Accounts created before types appeared start with none — add your own in **Man
 
 ## Manage types
 
-Click the **Types** button in the header, next to Tags, or open **Settings → Data & reports → Manage Types** (on a
+Click **Types** in the sidebar (under **Library**), or open **Settings → Data & reports → Manage Types** (on a
 phone: **More → Types**). The list on the left shows each
 type with its number of fields and transactions; **New type** starts an empty one.
 
@@ -69,7 +69,7 @@ for example *From Fuel total · 40 l × 58,90 ₴*.
 You can still type a different amount (a discount at the station, say). The hint then shows the computed total with
 ↺ to go back to it; changing a field also brings the computed amount back.
 
-In the [List](/docs/web/tabs/#list), a transaction with a type has a color stripe on the row and a **Type** column
+In [Transactions](/docs/web/tabs/#transactions), a transaction with a type has a color stripe on the row and a **Type** column
 that splits the type and its fields into segments: *⛽ Fuel | 40 l | 58,90 ₴ | +1*. The type segment is tinted with
 the type color; the values stay neutral. Hover a segment to see the field name (for example *Service: Netflix* or
 *Period: Monthly*); if there are more fields than fit, a *+N* segment lists the rest. A computed total that fills

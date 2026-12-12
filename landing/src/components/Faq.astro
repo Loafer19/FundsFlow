@@ -8,6 +8,10 @@ const faqs: { q: string; a: string }[] = [
         a: 'Optionally, to monobank: paste a personal token from api.monobank.ua in Settings → Connections → Monobank and new purchases arrive on their own. UAH jars can track savings goals. For other banks, import a statement or add transactions yourself — in the web app, through the Telegram bot (text, receipt photos, voice), with recurring rules, or with the AI assistant.',
     },
     {
+        q: 'Can it log Apple Pay or Google Wallet payments automatically?',
+        a: 'Yes. Settings → Connections → Wallet webhook gives you a personal URL. An iOS Shortcuts automation (Apple Pay) or MacroDroid / Tasker on Android (Google Wallet) sends each purchase there, from any bank, and it shows up in FundsFlow a second later.',
+    },
+    {
         q: 'How do I import a bank statement?',
         a: 'Upload the file on the Import page, or send it to the assistant (web or Telegram): PDF, CSV, spreadsheets, OFX / QIF, JSON, or even a screenshot. You see a preview of every row first, with duplicates and transfers flagged, and nothing is saved until you press Import. You can undo the whole batch afterwards.',
     },
@@ -21,7 +25,7 @@ const faqs: { q: string; a: string }[] = [
     },
     {
         q: 'Can I ask an AI about my finances in the web app?',
-        a: 'Yes. Click ✨ Assistant in the header (or press /). It answers questions, draws charts, reads receipt photos and statements, and proposes changes that you confirm.',
+        a: 'Yes. Click Ask AI in the top bar (or press Ctrl+K / ⌘K). It answers questions, draws charts, reads receipt photos and statements, and proposes changes that you confirm.',
     },
     {
         q: 'Is there a limit on AI features?',

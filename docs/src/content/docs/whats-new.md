@@ -1,11 +1,110 @@
 ---
 title: What's new
-description: What you can do in FundsFlow 2.0 — an AI assistant on the web and in Telegram, imports from bank files and screenshots, receipt photos, savings goals, clearer budgets, and better reports.
+description: What's new in FundsFlow 3.0 — a sidebar workspace, accounts and transfers, split transactions, five goal types, metric trackers, Apple Pay and Google Wallet logging, and a faster quick add on phones.
 ---
 
-FundsFlow 2.0 is the biggest update so far. It brings together everything added since version 1.12, including the
-**1.13** update that put an AI assistant in the Telegram bot. Self-hosting and technical changes are listed in the
-[GitHub releases](https://github.com/Loafer19/FundsFlow/releases).
+FundsFlow 3.0 is the biggest update since 2.0: a new desktop workspace with a sidebar, accounts and transfers, split
+transactions, five kinds of goals, metric trackers, and automatic Apple Pay and Google Wallet logging. Self-hosting
+and technical changes are listed in the [GitHub releases](https://github.com/Loafer19/FundsFlow/releases).
+
+## 3.0.0 — 12 December 2026
+
+### A new workspace
+
+- **Sidebar.** On a computer, everything lives in a sidebar on the left: **Dashboard**, **Transactions** and
+  **Calendar** at the top, then **Insights** (Flow, Trend, Breakdown), **Plan** (Goals & Limits, Recurring) and
+  **Library** (Tags & Accounts, Types), with **Import** and **Settings** pinned to the bottom. **Add Transaction**
+  sits at the top of the sidebar, and **Ctrl+K** / **⌘K** opens the assistant. The period bar (Week / Month / Year,
+  the date, **Filter tags**) and **Ask AI** share one row above the content.
+- **Collapse it.** **«** shrinks the sidebar to a slim icon rail with tooltips, so charts and tables get the full
+  width. FundsFlow remembers your choice.
+- **Profile menu.** Your name at the bottom of the sidebar opens a menu with **Docs**, **Feedback** and **Log out**
+  (in the icon rail, click your avatar).
+- **Clearer names.** Analytics is now **Dashboard**, List is **Transactions**, the Tags tab is **Breakdown**,
+  Manage Tags is **Tags & Accounts**, and Budgets is **Goals & Limits**. Printed reports use the same names.
+- **Drawers.** Add and Edit forms for transactions, recurring rules, tags, goals and limits open as a panel on the
+  right, so the page you were on stays in view.
+- **On a phone** nothing moves: the bottom dock (**Overview · Insights · Goals · Add · More**) stays, with
+  full-width tabs and a tidier **More** sheet.
+
+### Accounts, transfers and splits
+
+- **Accounts.** Mark a tag as an **account** (a card, cash, a savings jar) in **Tags & Accounts** and give it an
+  **Initial balance**. Its balance appears in **Balances Per Tag** on the Dashboard: the initial balance, plus its
+  transactions, plus transfers in and out. This replaces the **Show in Balances** switch: tags you had marked become
+  accounts (the built-in expense categories stay categories).
+- **Transfers.** **Add Transaction** has **Expense · Income · Transfer**. A transfer moves money from one account to
+  another without counting as income or an expense. Add a **fee** (with an optional category, such as Bank fees),
+  or a different **received amount** when the money changes currency. Transfers show with ⇆ in Transactions, the
+  calendar and Recurring, and recurring rules can be transfers too (for example, a monthly “To savings”).
+- **Split amount.** Spread one transaction across several categories, such as a supermarket receipt that is part
+  groceries and part home. Each category gets its own share in totals, Breakdown, limits and goals.
+- **monobank** payments between two of your own cards become one transfer when both cards map to account tags.
+- The assistant and MCP can create and edit transfers too.
+
+### Goals & Limits
+
+- **Five goal types** next to spending limits: **Savings** (save toward a target, as before), **Runway** (how many
+  months your accounts would last at your usual spending), **Streak** (days in a row under a daily cap on chosen
+  categories, such as no cafés for two weeks), **Debt payoff** (pay down a loan by a date, with what you already
+  paid before) and **Savings rate** (the share of income you keep each month, with a month-by-month record).
+- **+ New** opens one picker with all six kinds (**Spending Limit**, **Savings**, **Runway**, **Streak**,
+  **Debt payoff**, **Savings rate**): one click and you are in the right form. Edit keeps the type and shows it
+  as a badge.
+- Each card shows what matters for its type: months of runway, the current and best streak, percent paid and an
+  estimated payoff date, or the savings rate against your target.
+- The Telegram bot's goal messages and the **weekly digest** use the same headline for every goal type.
+
+### Dashboard and My cards
+
+- **My cards** holds all six built-in cards (Forecast, Insights, Top spending tags, Recurring, Largest expenses
+  and Balances Per Tag) together with your own Stat, Chart and Pie cards. Resize, reorder, hide and bring back any of
+  them, or use **Reset to defaults**.
+- **Metric trackers.** Track any number over time with its own card: a **Meter** (electricity in kWh, a car
+  odometer in km) records readings and shows what you used between them, and a **Snapshot** logs values like
+  weight or a portfolio. Link a meter to a category and it shows **Cost / unit**, such as 10.89 per kWh or
+  1.31 per km.
+- **Default type on tags.** Give a tag a **Default type** (for example, Car → Fuel) and picking that tag selects
+  the type for you, ready for its fields.
+
+### Apple Pay and Google Wallet
+
+- **Settings → Connections → Wallet webhook** gives you a personal URL. An iOS **Shortcuts** automation sends each
+  Apple Pay purchase there, and on Android **MacroDroid** or **Tasker** does the same for Google Wallet (or your
+  bank's app) notifications. The payment appears in FundsFlow a second later, from any bank.
+- Pick a default account and turn on **Auto-match category from past merchants**. **Send test transaction** checks
+  the setup, and **Rotate token** replaces a leaked URL. Step-by-step instructions are on the same screen.
+
+### Quick add on phones
+
+- **Add Transaction** on a phone opens an express form: the amount is focused with a number keyboard, the six
+  categories you use most are one tap away, the account is prefilled from your last transaction, and **More
+  details** (note, split, type, files) opens only when you need it. Amount, category, Save: three taps.
+
+### Polish
+
+- **Calendar:** recurring payments land on the right dates, empty “vs 0” comparisons are hidden, compact cards on a
+  phone, a day list, and a tag filter for upcoming payments.
+- **Money Flow:** a broken axis keeps one big previous-period bar from squashing the chart, a year is grouped by
+  month, and there is a legend and compact cards on a phone.
+- **Recurring:** one form for Add and Edit with a sticky footer, a delete confirmation, ISO dates, and a row menu on
+  a phone.
+- **Settings:** edit your name, set the date format and timezone, unlink a login, and delete your account from
+  **Danger zone**.
+- **Sign-in:** a cleaner login screen, onboarding actions and password reset.
+- **Telegram bot:** consistent wording, a confirmation before **/unlink**, and command suggestions. Receipts without
+  a year get the nearest past date.
+
+### Self-hosting
+
+- **Migrations:** run `php artisan migrate`. New: account role and initial balance on tags, transfers on
+  transactions, a wider dashboard card kind, a default transaction type on tags, metric trackers and readings,
+  expanded goal types, wallet webhooks, `password_set_at` on users, and campaign attribution tables.
+- **MCP 1.7.0:** partial updates (only the fields you pass change), tag-safe bulk updates, a slimmer `get_me`,
+  server `instructions` on initialize, enums in tool schemas, paging on `list_transactions`, and a rate limit of
+  120 requests per minute per token (`MCP_RATE_LIMIT_PER_MIN`).
+- The wallet webhook is public at `POST /api/webhooks/wallet/{token}` (rate limited to 60 requests per minute).
+- Bot command list is unchanged; `php artisan telegram:webhook-set` is not required for this release.
 
 ## 2.6.0 — 1 December 2026
 
@@ -280,9 +379,9 @@ FundsFlow 2.0 is the biggest update so far. It brings together everything added 
   Telegram, or ask the assistant for one. [Learn more](/docs/web/reports/)
 - **A richer Analytics tab:** income, expenses, net, savings rate, number of transactions and average daily
   spend, each compared with the previous period; a forecast for the end of the period; tips like your priciest
-  weekday and no-spend days; your top tags and largest expenses. [Learn more](/docs/web/tabs/#analytics)
+  weekday and no-spend days; your top tags and largest expenses. [Learn more](/docs/web/tabs/#dashboard)
 - **Tag details:** click a tag to see its total, transactions, the last 12 months, subtags and the biggest
-  expenses. [Learn more](/docs/web/tabs/#tags)
+  expenses. [Learn more](/docs/web/tabs/#breakdown)
 - **Flow:** totals and averages per day, week or month; click a bar to open those transactions in the List.
   [Learn more](/docs/web/tabs/#flow)
 - **Trend:** your net change, average daily change, lowest and highest points, and a forecast.

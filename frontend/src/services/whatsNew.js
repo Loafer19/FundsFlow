@@ -10,6 +10,21 @@ import { useAuthStore } from './auth.js'
  */
 export const RELEASES = [
     {
+        version: '3.0.0',
+        items: [
+            'A new sidebar on computers: Dashboard, Transactions and Calendar at the top, then Insights, Plan and Library, with Import and Settings at the bottom. Collapse it to an icon rail with «; your name opens Docs, Feedback and Log out.',
+            'Clearer names: Analytics is Dashboard, List is Transactions, the Tags tab is Breakdown, Manage Tags is Tags & Accounts, and Budgets is Goals & Limits. Forms open as a panel on the right.',
+            'Mark a tag as an account (a card, cash, a jar) with an initial balance, and move money between accounts with Transfer, including a fee or a different received amount when the currency changes.',
+            'Split one transaction across several categories, such as a receipt that is part groceries and part home.',
+            'Goals & Limits has five goal types (Savings, Runway, Streak, Debt payoff, Savings rate) plus Spending Limit, all in one + New picker.',
+            'My cards holds all built-in Dashboard cards together with your own, and Metric trackers follow readings like electricity or a car odometer, with cost per unit.',
+            'Tags can have a default type, so picking Car selects Fuel for you.',
+            'Log Apple Pay and Google Wallet payments automatically: Settings → Connections → Wallet webhook.',
+            'On a phone, Add Transaction opens an express form: amount focused, your top categories one tap away, and your last account prefilled.',
+            'Calendar, Money Flow, Recurring, Settings, sign-in and the Telegram bot got a round of polish.',
+        ],
+    },
+    {
         version: '2.6.0',
         items: [
             'Manage Types is easier on a phone: a flat field list, templates to start from, a preview, and a warning if you close with unsaved edits.',

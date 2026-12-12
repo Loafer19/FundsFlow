@@ -16,10 +16,10 @@ After that, the action you picked (adding a transaction or managing tags) opens.
 
 ## Add your first transaction
 
-Click **Add Transaction** in the header (or the round **+** button in the bottom-right corner):
+Click **Add Transaction** at the top of the sidebar (on a phone, **Add** in the bottom dock):
 
 1. Pick the date: **Today**, **Yesterday**, or **Other date**.
-2. Choose **Income** or **Expense** and type the amount. The field accepts `1 500,50`, `1,500.50`, and simple sums like
+2. Choose **Expense** or **Income** and type the amount. The field accepts `1 500,50`, `1,500.50`, and simple sums like
    `120+35-5`.
 3. Pick one or more tags.
 4. Optionally add a note and attach images or PDFs.
@@ -41,6 +41,6 @@ or tap **➕ Add**. See [Adding transactions](/docs/telegram/quick-add/).
 
 - Switch the period (**Week / Month / Year**) and use the arrows to move between periods.
 - Use **Filter tags** to focus on specific tags or on untagged transactions.
-- Browse the tabs: [Analytics, Calendar, Budgets, Tags, Flow, Trend, List](/docs/web/tabs/).
-- Open ✨ **Assistant** in the header and ask a question like “how much did I spend this month?” — see
+- Browse the pages: [Dashboard, Transactions, Calendar, Flow, Trend, Breakdown, Goals & Limits](/docs/web/tabs/).
+- Click **Ask AI** in the top bar and ask a question like “how much did I spend this month?” — see
   [AI assistant](/docs/web/assistant/).
