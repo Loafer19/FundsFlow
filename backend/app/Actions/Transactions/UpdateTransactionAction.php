@@ -7,6 +7,7 @@ use App\Events\TransactionsChanged;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\TagIds;
+use App\Support\TagSplits;
 use App\Support\TransactionTypeData;
 use App\Support\TransferData;
 use Illuminate\Support\Arr;
@@ -38,7 +39,9 @@ class UpdateTransactionAction
 
         // Only touched keys come back: type, values, and the amount a computed field refills.
         $typed = TransactionTypeData::forUpdate($user, $transaction, $data, $requireAllFields);
-        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags'], $data['from_tag_id'], $data['to_tag_id']);
+        $splitsGiven = array_key_exists('splits', $data);
+        $splits = is_array($data['splits'] ?? null) ? $data['splits'] : null;
+        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags'], $data['from_tag_id'], $data['to_tag_id'], $data['splits'], $data['fee'], $data['received_amount'], $data['fee_tag_id']);
         $data = [...$data, ...$typed];
         $data['kind'] = Transaction::KIND_STANDARD;
 
@@ -49,17 +52,35 @@ class UpdateTransactionAction
             : [];
         unset($data['tags']);
 
-        DB::transaction(function () use ($transaction, $data, $syncTags, $tags, $wasTransfer) {
+        // Category split (positive parts, see TagSplits). Left out, the current split stays while the tags and
+        // the amount still fit it; otherwise (other tags, a smaller amount) it is dropped. A former transfer has none.
+        $transaction->loadMissing('tags');
+        $finalTags = $syncTags ? $tags : $transaction->tags->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $amount = (float) ($data['amount'] ?? $transaction->amount);
+
+        if (!$splitsGiven) {
+            $splits = $wasTransfer ? null : TagSplits::current($transaction);
+
+            if ($splits !== null) {
+                $splitIds = array_column($splits, 'tag_id');
+                $fits = round(array_sum(array_column($splits, 'amount')), 2) <= round(abs($amount), 2)
+                    && array_diff($splitIds, $finalTags) === [];
+
+                try {
+                    $splits = $fits ? $splits : null;
+                    TagSplits::links($user, $finalTags, $splits, $amount);
+                } catch (ValidationException) {
+                    $splits = null;
+                }
+            }
+        }
+
+        $links = TagSplits::links($user, $finalTags, $splits, $amount);
+
+        DB::transaction(function () use ($transaction, $data, $links) {
             $transaction->update($data);
-
-            if ($wasTransfer) {
-                // No sides any more: the links become plain tags.
-                DB::table('tag_transaction')->where('transaction_id', $transaction->id)->update(['role' => null, 'amount' => null]);
-            }
-
-            if ($syncTags) {
-                $transaction->tags()->sync($tags);
-            }
+            // Writes every link's role and amount: a former transfer's sides become plain tags.
+            $transaction->tags()->sync($links);
         });
 
         // Reload from DB so the response reflects stored amount (not in-memory input).
@@ -91,15 +112,17 @@ class UpdateTransactionAction
             ]
             : ['amount' => abs((float) $transaction->amount)]);
 
+        $extras = TransferData::extras($user, $data, $transfer['amount'], $wasTransfer ? TransferData::currentExtras($transaction) : []);
+
         $attributes = Arr::only($data, ['at', 'note', 'location']);
         $attributes['amount'] = $transfer['amount'];
         $attributes['kind'] = Transaction::KIND_TRANSFER;
         // A transfer has no type; the old field values stay in data, like a typeless transaction.
         $attributes['transaction_type_id'] = null;
 
-        DB::transaction(function () use ($transaction, $attributes, $transfer) {
+        DB::transaction(function () use ($transaction, $attributes, $transfer, $extras) {
             $transaction->update($attributes);
-            $transaction->tags()->sync(TransferData::links($transfer['from'], $transfer['to']));
+            $transaction->tags()->sync(TransferData::transferLinks($transfer['from'], $transfer['to'], $transfer['amount'], $extras));
         });
 
         $transaction = $transaction->fresh()->load(['tags', 'attachments', 'transactionType']);

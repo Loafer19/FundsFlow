@@ -119,8 +119,10 @@ import { ChevronRight, X } from '@lucide/vue'
 import { computed, inject, ref } from 'vue'
 import { tagChange } from '../services/comparison.js'
 import { toLocalDateStr } from '../services/formatters.js'
+import { tagShare } from '../services/splits.js'
 import { useTagsStore } from '../services/tags.js'
 import { useTransactionsStore } from '../services/transactions.js'
+import { withoutTransfers } from '../services/transfers.js'
 import BarChart from './charts/BarChart.vue'
 import StatCard from './StatCard.vue'
 import TypeSegments from './TypeSegments.vue'
@@ -154,14 +156,15 @@ const parentTag = computed(() =>
 
 // The tag with all of its descendants; the global tag filter is ignored here (the tag is the filter).
 const ids = computed(() => (tagId.value == null ? new Set() : tagsStore.descendantIds(tagId.value)))
-// Transfers between accounts are neither side.
+// Transfers between accounts are neither side (a categorised transfer fee is an expense row, withoutTransfers).
 const onSide = (t) => t.kind !== 'transfer' && (isExpenses.value ? t.amount < 0 : t.amount > 0)
 const hasAny = (t, set) => (t.tags ?? []).some((x) => set.has(x.id))
 const inRange = (start, end) =>
-    transactionsStore.filteredByDateRange(start, end).filter((t) => onSide(t) && hasAny(t, ids.value))
+    withoutTransfers(transactionsStore.filteredByDateRange(start, end)).filter((t) => onSide(t) && hasAny(t, ids.value))
 
-const summarize = (list) => {
-    const total = list.reduce((acc, t) => acc + Math.abs(t.amount), 0)
+// A split transaction counts only the parts of the tags in the set.
+const summarize = (list, set = ids.value) => {
+    const total = list.reduce((acc, t) => acc + Math.abs(tagShare(t, set)), 0)
     return { list, total, count: list.length, avg: list.length ? total / list.length : null }
 }
 const current = computed(() => summarize(inRange(props.dateRange.currentStart, props.dateRange.currentEnd)))
@@ -192,11 +195,11 @@ const monthLabel = (key) => {
 const monthly = computed(() => {
     const out = Object.fromEntries(monthKeys.value.map((key) => [key, { positive: 0, negative: 0 }]))
     const bucket = isExpenses.value ? 'negative' : 'positive'
-    for (const t of transactionsStore.transactions) {
+    for (const t of withoutTransfers(transactionsStore.transactions)) {
         if (!onSide(t) || !hasAny(t, ids.value)) continue
         const row = out[toLocalDateStr(t.at).slice(0, 7)]
         // Expenses are plotted as positive red bars so the chart reads like the totals above.
-        if (row) row[bucket] += Math.abs(t.amount)
+        if (row) row[bucket] += Math.abs(tagShare(t, ids.value))
     }
     return out
 })
@@ -208,8 +211,14 @@ const subtags = computed(() => {
         .filter((child) => child.parent_id === tagId.value)
         .map((child) => {
             const childIds = tagsStore.descendantIds(child.id)
-            const amount = summarize(current.value.list.filter((t) => hasAny(t, childIds))).total
-            const previousAmount = summarize(previous.value.list.filter((t) => hasAny(t, childIds))).total
+            const amount = summarize(
+                current.value.list.filter((t) => hasAny(t, childIds)),
+                childIds,
+            ).total
+            const previousAmount = summarize(
+                previous.value.list.filter((t) => hasAny(t, childIds)),
+                childIds,
+            ).total
             return {
                 id: child.id,
                 emoji: child.emoji,
@@ -225,14 +234,15 @@ const subtags = computed(() => {
 
 const largest = computed(() =>
     [...current.value.list]
-        .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
+        .map((t) => ({ t, value: Math.abs(tagShare(t, ids.value)) }))
+        .sort((a, b) => b.value - a.value)
         .slice(0, 5)
-        .map((t) => ({
+        .map(({ t, value }) => ({
             id: t.id,
             at: t.at,
             note: t.note,
             transaction: t,
-            value: Math.abs(t.amount),
+            value,
             tagLabel: (t.tags ?? [])
                 .filter((x) => x.id !== tagId.value)
                 .map((x) => `${x.emoji} ${x.title}`)

@@ -26,6 +26,30 @@ final class DashboardCardConfig
 {
     public const KINDS = ['stat', 'chart', 'pie'];
 
+    /**
+     * Built-in Analytics widgets, in their default order. Their numbers are computed in the app;
+     * a row only stores the place and size (config is {}).
+     */
+    public const BUILTINS = ['forecast', 'insights', 'top_spending_tags', 'recurring', 'largest_expenses', 'account_balances'];
+
+    public const BUILTIN_LABELS = [
+        'forecast' => 'Forecast',
+        'insights' => 'Insights',
+        'top_spending_tags' => 'Top spending tags',
+        'recurring' => 'Recurring',
+        'largest_expenses' => 'Largest expenses',
+        'account_balances' => 'Balances Per Tag',
+    ];
+
+    public const BUILTIN_SIZES = [
+        'forecast' => 'M',
+        'insights' => 'M',
+        'top_spending_tags' => 'M',
+        'recurring' => 'M',
+        'largest_expenses' => 'L',
+        'account_balances' => 'L',
+    ];
+
     public const SIZES = ['S', 'M', 'L'];
 
     public const DEFAULT_SIZES = ['stat' => 'S', 'chart' => 'M', 'pie' => 'M'];
@@ -62,10 +86,25 @@ final class DashboardCardConfig
         return $kind;
     }
 
+    public static function isBuiltin(string $kind): bool
+    {
+        return in_array($kind, self::BUILTINS, true);
+    }
+
+    /**
+     * A custom kind (stat|chart|pie and their aliases) or a built-in widget kind.
+     */
+    public static function anyKind(mixed $raw): string
+    {
+        $kind = strtolower(trim((string) $raw));
+
+        return self::isBuiltin($kind) ? $kind : self::kind($raw);
+    }
+
     public static function size(mixed $raw, string $kind): string
     {
         if ($raw === null || $raw === '') {
-            return self::DEFAULT_SIZES[$kind];
+            return self::DEFAULT_SIZES[$kind] ?? self::BUILTIN_SIZES[$kind] ?? 'M';
         }
 
         $size = strtoupper(trim((string) $raw));
@@ -149,6 +188,10 @@ final class DashboardCardConfig
      */
     public static function label(User $user, string $kind, array $config, ?TransactionType $type = null): string
     {
+        if (self::isBuiltin($kind)) {
+            return self::BUILTIN_LABELS[$kind];
+        }
+
         if (($config['title'] ?? null) !== null && $config['title'] !== '') {
             return (string) $config['title'];
         }

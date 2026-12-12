@@ -3,11 +3,13 @@
 namespace App\Actions\Dashboard;
 
 use App\Actions\TransactionTypes\AnalyzeTransactionTypeAction;
+use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\TransactionType;
 use App\Models\User;
 use App\Support\DashboardCardConfig;
 use App\Support\PeriodRange;
+use App\Support\TagSplits;
 use App\Support\TagTree;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -31,6 +33,7 @@ class DashboardCardData
     {
         $type = $config['type_id'] ? $user->transactionTypes()->withTrashed()->find($config['type_id']) : null;
         $tree = TagTree::for($user);
+        $accounts = $this->accountIds($user);
         $current = $this->transactions($user, $config, $type, $tree, $range->from, $range->to);
         $metric = $this->metricMeta($type, $config);
 
@@ -46,12 +49,29 @@ class DashboardCardData
 
         return $base + match ($kind) {
             'stat' => $this->stat($user, $config, $type, $tree, $range, $current),
-            'chart' => $this->chart($config, $type, $tree, $range, $current),
-            default => $this->pie($config, $type, $tree, $current),
+            'chart' => $this->chart($config, $type, $tree, $accounts, $range, $current),
+            default => $this->pie($config, $type, $tree, $accounts, $current),
         };
     }
 
     /**
+     * Account tags (wallets) are not spending categories: a split by tag leaves them out, like
+     * Top spending tags and the Tags tab.
+     *
+     * @return array<int, true> account tag id => true
+     */
+    private function accountIds(User $user): array
+    {
+        return array_fill_keys(
+            $user->tags()->withTrashed()->where('role', Tag::ROLE_ACCOUNT)->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            true,
+        );
+    }
+
+    /**
+     * Income and expenses of the range, plus categorised transfer fees as expense rows (cards without a
+     * type). A card filtered by tags counts a split transaction's parts of those tags only.
+     *
      * @param array<string, mixed> $config
      * @return Collection<int, Transaction>
      */
@@ -77,12 +97,45 @@ class DashboardCardData
             default => null,
         };
 
-        if (($config['tag_ids'] ?? []) !== []) {
-            $ids = $tree->expand($config['tag_ids']);
+        $ids = ($config['tag_ids'] ?? []) !== [] ? $tree->expand($config['tag_ids']) : null;
+
+        if ($ids !== null) {
             $query->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $ids));
         }
 
-        return $query->orderBy('at')->get();
+        $rows = $query->orderBy('at')->get();
+
+        if (!$type && ($config['flow'] ?? 'all') !== 'income') {
+            $transfers = Transaction::query()
+                ->where('user_id', $user->id)
+                ->transfers()
+                ->onDays($from->toDateString(), $to->toDateString())
+                ->whereHas('tags', fn ($q) => $q->where('tag_transaction.role', Transaction::LINK_FEE)
+                    ->when($ids !== null, fn ($q) => $q->whereIn('tags.id', $ids)))
+                ->with('tags:id')
+                ->get();
+
+            $fees = TagSplits::feeRows($transfers);
+
+            if ($fees->isNotEmpty()) {
+                $rows = $rows->concat($fees)->sortBy(fn (Transaction $tx) => $tx->at->getTimestamp())->values();
+            }
+        }
+
+        if ($ids === null) {
+            return $rows;
+        }
+
+        return $rows->map(fn (Transaction $tx) => TagSplits::isSplit($tx) ? $this->withAmount($tx, TagSplits::share($tx, $ids)) : $tx);
+    }
+
+    /** A copy of the row counting only $amount (a split part), for sums by tag. */
+    private function withAmount(Transaction $tx, float $amount): Transaction
+    {
+        $copy = clone $tx;
+        $copy->amount = $amount;
+
+        return $copy;
     }
 
     /**
@@ -157,7 +210,10 @@ class DashboardCardData
      * @param Collection<int, Transaction> $current
      * @return array<string, mixed>
      */
-    private function chart(array $config, ?TransactionType $type, TagTree $tree, PeriodRange $range, Collection $current): array
+    /**
+     * @param array<int, true> $accounts
+     */
+    private function chart(array $config, ?TransactionType $type, TagTree $tree, array $accounts, PeriodRange $range, Collection $current): array
     {
         $days = $range->days();
         $bucket = $days <= 31 ? 'day' : ($days <= 92 ? 'week' : 'month');
@@ -175,7 +231,7 @@ class DashboardCardData
 
         $groups = $config['split'] === null
             ? [['label' => $config['metric'] === 'amount' ? 'Amount' : 'Value', 'value' => null, 'items' => $current->all()]]
-            : $this->groups($current, $config, $type, $tree);
+            : $this->groups($current, $config, $type, $tree, $accounts);
 
         $series = array_map(function (array $group) use ($config, $keys, $bucket): array {
             $byBucket = [];
@@ -206,7 +262,10 @@ class DashboardCardData
      * @param Collection<int, Transaction> $current
      * @return array<string, mixed>
      */
-    private function pie(array $config, ?TransactionType $type, TagTree $tree, Collection $current): array
+    /**
+     * @param array<int, true> $accounts
+     */
+    private function pie(array $config, ?TransactionType $type, TagTree $tree, array $accounts, Collection $current): array
     {
         $slices = array_map(fn (array $group): array => [
             'label' => $group['label'],
@@ -214,7 +273,7 @@ class DashboardCardData
             'tag_id' => $group['tag_id'] ?? null,
             'count' => count($group['items']),
             'total' => $this->aggregate($this->values(collect($group['items']), $config['metric'], $config), $config['agg']) ?? 0.0,
-        ], $this->groups($current, $config, $type, $tree));
+        ], $this->groups($current, $config, $type, $tree, $accounts));
 
         $slices = array_values(array_filter($slices, static fn (array $s): bool => abs($s['total']) > 0.000001));
         $sum = array_sum(array_map(static fn (array $s): float => abs($s['total']), $slices));
@@ -229,27 +288,51 @@ class DashboardCardData
 
     /**
      * Transactions grouped by top-level tag or field value; top 5 + Other when there are more than 6.
+     * A split by tag skips account tags, so accounts and folders that only hold accounts (e.g.
+     * "Accounts") never become a group; a transaction tagged only with accounts is in no group (not
+     * Untagged), like Top spending tags. A card filtered to an account still lists those transactions
+     * by their categories.
      *
      * @param Collection<int, Transaction> $txs
      * @param array<string, mixed> $config
+     * @param array<int, true> $accounts
      * @return list<array{label: string, value: mixed, tag_id?: ?int, items: list<Transaction>}>
      */
-    private function groups(Collection $txs, array $config, ?TransactionType $type, TagTree $tree): array
+    private function groups(Collection $txs, array $config, ?TransactionType $type, TagTree $tree, array $accounts): array
     {
         $groups = [];
 
         if ($config['split'] === 'tag') {
             foreach ($txs as $tx) {
-                $roots = $tree->rootsOf($tx->tags->pluck('id'));
+                // Top-level tag => the transaction's tags under it (a split counts their parts only).
+                $roots = [];
 
-                if ($roots === []) {
+                foreach ($tx->tags->pluck('id') as $id) {
+                    $id = (int) $id;
+
+                    if (isset($accounts[$id])) {
+                        continue;
+                    }
+
+                    $root = $tree->rootOf($id);
+
+                    if (!isset($accounts[$root])) {
+                        $roots[$root][] = $id;
+                    }
+                }
+
+                $split = TagSplits::isSplit($tx);
+                $under = $roots;
+                $roots = array_keys($roots);
+
+                if ($roots === [] && $tx->tags->isEmpty()) {
                     $groups['untagged'] ??= ['label' => 'Untagged', 'value' => null, 'tag_id' => null, 'items' => []];
                     $groups['untagged']['items'][] = $tx;
                 }
 
                 foreach ($roots as $root) {
                     $groups['t' . $root] ??= ['label' => $tree->label($root) ?: '#' . $root, 'value' => $tree->meta($root)['title'], 'tag_id' => $root, 'items' => []];
-                    $groups['t' . $root]['items'][] = $tx;
+                    $groups['t' . $root]['items'][] = $split ? $this->withAmount($tx, TagSplits::share($tx, $under[$root])) : $tx;
                 }
             }
         } else {

@@ -133,7 +133,7 @@ class AgentDashboardTools
         $config = DashboardCardConfig::normalize($user, $kind, $args);
         $size = DashboardCardConfig::size($args['size'] ?? null, $kind);
 
-        if ($user->dashboardCards()->count() >= DashboardCardConfig::MAX_CARDS) {
+        if ($user->dashboardCards()->whereIn('kind', DashboardCardConfig::KINDS)->count() >= DashboardCardConfig::MAX_CARDS) {
             throw new InvalidArgumentException('At most ' . DashboardCardConfig::MAX_CARDS . ' cards; remove one first.');
         }
 
@@ -169,6 +169,11 @@ class AgentDashboardTools
      */
     private function compact(array $card): array
     {
+        // Built-in widgets (Forecast, Insights…) are computed in the app: name and place only.
+        if ($card['builtin'] ?? false) {
+            return ['id' => $card['id'], 'kind' => $card['kind'], 'builtin' => true, 'size' => $card['size'], 'label' => $card['label']];
+        }
+
         $data = $card['data'] ?? [];
         $numbers = match ($card['kind']) {
             'stat' => isset($data['fields'])

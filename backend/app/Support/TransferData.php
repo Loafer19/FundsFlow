@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
  * A transfer moves money between two account tags: one transaction row (kind = 'transfer') with a positive
  * amount and two tag links, role 'from' and role 'to'. It carries no other tags and no transaction type.
  * Validated here rather than in a form request so every caller (web, MCP, assistant, Telegram, recurring,
- * monobank) gets the same rules.
+ * monobank) gets the same rules. A transfer may also carry a fee (with an optional category tag, role 'fee') and
+ * a different received amount (currency exchange); link amounts follow TagSplits.
  */
 final class TransferData
 {
@@ -90,6 +91,118 @@ final class TransferData
         }
 
         return ['from' => (int) $from, 'to' => (int) $to, 'amount' => round((float) $amount, 2)];
+    }
+
+    /**
+     * Fee, received amount and fee category of a transfer of $amount. On an edit, keys left out keep $current;
+     * a received amount equal to the amount sent is no exchange (null). A fee category needs a fee: when the fee
+     * goes back to 0 a kept category drops off, an explicitly sent one is an error.
+     *
+     * @param array<string, mixed> $input fee, received_amount, fee_tag_id
+     * @param array{fee?: float, received?: ?float, fee_tag?: ?int} $current
+     * @return array{fee: float, received: ?float, fee_tag: ?int}
+     */
+    public static function extras(User $user, array $input, float $amount, array $current = []): array
+    {
+        $errors = [];
+        $blank = fn ($value) => $value === null || $value === '';
+
+        $fee = array_key_exists('fee', $input) ? ($blank($input['fee']) ? 0.0 : $input['fee']) : ($current['fee'] ?? 0.0);
+
+        if (!is_numeric($fee) || (float) $fee < 0) {
+            $errors['fee'] = ['A fee cannot be negative.'];
+            $fee = 0.0;
+        } elseif ((float) $fee > self::MAX_AMOUNT) {
+            $errors['fee'] = ['The fee is too large.'];
+        }
+
+        $fee = round((float) $fee, 2);
+
+        $received = array_key_exists('received_amount', $input)
+            ? ($blank($input['received_amount']) ? null : $input['received_amount'])
+            : ($current['received'] ?? null);
+
+        if ($received !== null) {
+            if (!is_numeric($received) || (float) $received < 0.01) {
+                $errors['received_amount'] = ['The received amount must be greater than 0.'];
+                $received = null;
+            } elseif ((float) $received > self::MAX_AMOUNT) {
+                $errors['received_amount'] = ['The received amount is too large.'];
+            } else {
+                $received = round((float) $received, 2);
+                $received = abs($received - $amount) < 0.005 ? null : $received;
+            }
+        }
+
+        $explicitTag = array_key_exists('fee_tag_id', $input);
+        $feeTag = $explicitTag ? self::id($input, 'fee_tag_id') : ($current['fee_tag'] ?? null);
+
+        if ($feeTag !== null && $fee <= 0) {
+            if ($explicitTag && !isset($errors['fee'])) {
+                $errors['fee'] = ['Enter the fee to give it a category.'];
+            }
+
+            $feeTag = null;
+        }
+
+        if ($feeTag !== null) {
+            /** @var null|Tag $tag */
+            $tag = $user->tags()->withTrashed()->find($feeTag);
+            $kept = $feeTag === ($current['fee_tag'] ?? null);
+
+            if (!$tag) {
+                $errors['fee_tag_id'] = ['The selected tag is invalid.'];
+            } elseif ($tag->isAccount()) {
+                $errors['fee_tag_id'] = ['A fee category must be a category, not an account.'];
+            } elseif ($tag->trashed() && !$kept) {
+                $errors['fee_tag_id'] = ['This tag is archived.'];
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return ['fee' => $fee, 'received' => $received, 'fee_tag' => $feeTag];
+    }
+
+    /**
+     * The stored fee, received amount and fee category of a transfer (loaded with tags), as extras() input.
+     *
+     * @return array{fee: float, received: ?float, fee_tag: ?int}
+     */
+    public static function currentExtras(Transaction $transaction): array
+    {
+        $received = TagSplits::received($transaction);
+
+        return [
+            'fee' => TagSplits::fee($transaction),
+            'received' => abs($received - (float) $transaction->amount) < 0.005 ? null : $received,
+            'fee_tag' => TagSplits::feeTag($transaction)?->id !== null ? (int) TagSplits::feeTag($transaction)->id : null,
+        ];
+    }
+
+    /**
+     * Pivot rows of a transfer with its extras: with a fee or an exchange, 'from' holds the total that left
+     * (amount + fee) and 'to' what arrived; a categorised fee adds its tag (role 'fee', amount = fee).
+     * A plain transfer keeps null link amounts.
+     *
+     * @param array{fee: float, received: ?float, fee_tag: ?int} $extras
+     * @return array<int, array{role: string, amount: null|float}>
+     */
+    public static function transferLinks(int $from, int $to, float $amount, array $extras): array
+    {
+        $explicit = $extras['fee'] > 0 || $extras['received'] !== null;
+        $links = [
+            $from => ['role' => Transaction::LINK_FROM, 'amount' => $explicit ? round($amount + $extras['fee'], 2) : null],
+            $to => ['role' => Transaction::LINK_TO, 'amount' => $explicit ? ($extras['received'] ?? $amount) : null],
+        ];
+
+        if ($extras['fee'] > 0 && $extras['fee_tag'] !== null) {
+            $links[$extras['fee_tag']] = ['role' => Transaction::LINK_FEE, 'amount' => $extras['fee']];
+        }
+
+        return $links;
     }
 
     /**

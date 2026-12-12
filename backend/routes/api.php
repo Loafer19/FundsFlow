@@ -106,9 +106,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/dashboard-cards', [DashboardCardController::class, 'store'])->middleware('throttle:60,1,dash-cards:');
     Route::post('/dashboard-cards/preview', [DashboardCardController::class, 'preview'])->middleware('throttle:120,1,dash-preview:');
     Route::put('/dashboard-cards/order', [DashboardCardController::class, 'reorder'])->middleware('throttle:60,1,dash-cards:');
-    Route::match(['put', 'patch'], '/dashboard-cards/{card}', [DashboardCardController::class, 'update'])->whereNumber('card')
+    Route::post('/dashboard-cards/reset', [DashboardCardController::class, 'reset'])->middleware('throttle:60,1,dash-cards:');
+    // {card}: an id, or a built-in widget's kind (forecast, top_spending_tags…).
+    Route::match(['put', 'patch'], '/dashboard-cards/{card}', [DashboardCardController::class, 'update'])->where('card', '[0-9]+|[a-z_]+')
         ->middleware('throttle:60,1,dash-cards:');
-    Route::delete('/dashboard-cards/{card}', [DashboardCardController::class, 'destroy'])->whereNumber('card');
+    Route::delete('/dashboard-cards/{card}', [DashboardCardController::class, 'destroy'])->where('card', '[0-9]+|[a-z_]+')
+        ->middleware('throttle:60,1,dash-cards:');
 
     Route::post('/budgets/{budget}/pause', [BudgetController::class, 'pause']);
     Route::post('/budgets/{budget}/resume', [BudgetController::class, 'resume']);

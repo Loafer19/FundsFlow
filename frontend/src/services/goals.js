@@ -1,4 +1,5 @@
 import { nowDateStr, parseLocalDate, toLocalDateStr } from './formatters.js'
+import { tagShare } from './splits.js'
 import { useTagsStore } from './tags.js'
 
 // Savings goal progress — a client-side mirror of
@@ -48,9 +49,8 @@ const contributedBetween = (transactions, tagIds, from, to) => {
         if (date < from || date > to) continue
         // A transfer moves money between accounts; it is not a goal contribution.
         if (t.kind === 'transfer') continue
-        if (!t.tags?.some((tag) => tagIds.has(tag.id))) continue
-
-        sum += Number(t.amount)
+        // A split transaction counts only the parts of the goal's tags.
+        sum += tagShare(t, tagIds)
     }
 
     return round2(-sum)

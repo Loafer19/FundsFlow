@@ -58,19 +58,25 @@
                                         <template v-else>{{ part.text }}</template>
                                     </template>
                                 </span>
-                                <span v-if="tag.role === 'account'" class="tooltip tooltip-top shrink-0 text-primary"
-                                    data-tip="Account" role="img" aria-label="Account">
-                                    <Wallet :size="14" />
-                                </span>
                                 <span v-if="tag.hasChildren && !isOpen(tag)" class="text-xs text-base-content/40 shrink-0">
                                     {{ tag.childCount }}
                                 </span>
                             </button>
 
+                            <!-- Option C: fixed columns on the right — “Account” pill, then the count badge. -->
+                            <span v-if="hasAccounts" class="tag-account-pill"
+                                :class="{ 'tag-slot': tag.role !== 'account' }"
+                                :aria-hidden="tag.role !== 'account' ? 'true' : undefined" role="img"
+                                :aria-label="tag.role === 'account' ? 'Account' : undefined">
+                                <Wallet :size="11" stroke-width="2.25" aria-hidden="true" />
+                                <span>Account</span>
+                            </span>
+
                             <span v-if="tag.transactions_count !== undefined"
-                                class="tooltip tooltip-left shrink-0 text-xs tabular-nums"
-                                :class="tag.transactions_count ? 'text-base-content/60' : 'text-base-content/30'"
-                                :data-tip="`${tag.transactions_count} transaction${tag.transactions_count === 1 ? '' : 's'}`">
+                                class="tag-count-pill tooltip tooltip-left"
+                                :class="{ 'tag-slot': !showCount(tag) }"
+                                :aria-hidden="!showCount(tag) ? 'true' : undefined"
+                                :data-tip="showCount(tag) ? `${tag.transactions_count} transaction${tag.transactions_count === 1 ? '' : 's'}` : undefined">
                                 {{ tag.transactions_count }}
                             </span>
 
@@ -183,6 +189,13 @@ const tree = computed(() => {
 
 const hasTree = computed(() => tree.value.rows.some((tag) => tag.hasChildren))
 
+// The “Account” column only takes space when at least one tag is an account.
+const hasAccounts = computed(() => active.value.some((tag) => tag.role === 'account'))
+
+// A 0 on a parent folder (no direct transactions of its own) leaves the slot empty;
+// a leaf with 0 keeps a subtle 0 badge, as before.
+const showCount = (tag) => Boolean(tag.transactions_count) || !tag.hasChildren
+
 const visible = computed(() => {
     const { parentOf, rows } = tree.value
 
@@ -242,6 +255,56 @@ const archive = async (tag) => {
 </script>
 
 <style scoped>
+.tag-account-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: none;
+    width: 78px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--color-primary-content);
+    background: color-mix(in oklab, var(--color-primary) 28%, var(--color-base-100));
+}
+
+.tag-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 28px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    background: var(--color-base-200);
+}
+
+.tag-slot {
+    visibility: hidden;
+}
+
+/* Narrow screens: the pill keeps only the wallet icon, so tag names keep their room. */
+@media (max-width: 480px) {
+    .tag-account-pill {
+        width: 26px;
+        padding: 0;
+    }
+
+    .tag-account-pill > span {
+        display: none;
+    }
+}
+
 .tags-list {
     max-height: 60vh;
     overflow-y: auto;

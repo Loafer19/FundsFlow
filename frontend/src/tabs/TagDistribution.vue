@@ -74,6 +74,7 @@ import TagDetailModal from '../components/TagDetailModal.vue'
 import TagBreakdownList from '../components/tags/TagBreakdownList.vue'
 import { useChartTheme } from '../services/chartTheme.js'
 import { tagChange } from '../services/comparison.js'
+import { tagShare } from '../services/splits.js'
 import { NEUTRAL_TAG_COLOR, tagColor } from '../services/tagColors.js'
 import { useTagsStore } from '../services/tags'
 import { useTransactionsStore } from '../services/transactions'
@@ -128,6 +129,8 @@ const totalsFor = (start, end) => {
 const sectionTotals = computed(() => totalsFor(props.dateRange.currentStart, props.dateRange.currentEnd))
 
 const parentById = computed(() => new Map(tagsStore.tags.map((tag) => [tag.id, tag.parent_id ?? null])))
+const accountIds = computed(() => new Set(tagsStore.tags.filter((tag) => tag.role === 'account').map((tag) => tag.id)))
+const isAccount = (id) => accountIds.value.has(id)
 
 const selfAndAncestors = (id) => {
     const out = [id]
@@ -158,11 +161,21 @@ const calculateTagAmounts = (start, end) => {
         } else {
             // Each tag and all of its ancestors, once: a parent's total includes its child tags and a
             // transaction with several tags under one parent counts once for it (like Analytics).
-            const ids = new Set()
-            for (const tag of t.tags) for (const id of selfAndAncestors(tag.id)) ids.add(id)
-            for (const id of ids) {
+            // Account tags (wallets) are not categories: skip them, so accounts and folders that only hold
+            // accounts (e.g. "Accounts") never appear; a mixed folder counts only its categories.
+            // A split transaction gives each tag (and its ancestors) only the parts of the tags below it.
+            const under = new Map()
+            for (const tag of t.tags) {
+                if (isAccount(tag.id)) continue
+                for (const id of selfAndAncestors(tag.id)) {
+                    if (isAccount(id)) continue
+                    if (!under.has(id)) under.set(id, new Set())
+                    under.get(id).add(tag.id)
+                }
+            }
+            for (const [id, tagIds] of under) {
                 target[id] = target[id] || { amount: 0, count: 0 }
-                target[id].amount += Math.abs(t.amount)
+                target[id].amount += Math.abs(tagShare(t, tagIds))
                 target[id].count += 1
             }
         }

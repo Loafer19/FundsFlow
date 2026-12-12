@@ -7,6 +7,7 @@ use App\Events\TransactionsChanged;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\TagIds;
+use App\Support\TagSplits;
 use App\Support\TransactionTypeData;
 use App\Support\TransferData;
 use App\Support\UserAnalytics;
@@ -30,7 +31,8 @@ class CreateTransactionAction
         // unless the client already showed them as editable picks (default_tags=false, the web form).
         $typed = TransactionTypeData::forCreate($user, $data, $requireAllFields, $allowArchivedType);
         $defaultTags = (bool) ($data['default_tags'] ?? true) ? $typed['tag_ids'] : [];
-        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags'], $data['from_tag_id'], $data['to_tag_id']);
+        $splits = $data['splits'] ?? null;
+        unset($data['transaction_type_id'], $data['data'], $data['add_options'], $data['default_tags'], $data['from_tag_id'], $data['to_tag_id'], $data['splits'], $data['fee'], $data['received_amount'], $data['fee_tag_id']);
         $data['amount'] = $typed['amount'];
         $data['kind'] = Transaction::KIND_STANDARD;
 
@@ -42,11 +44,14 @@ class CreateTransactionAction
         $tags = TagIds::forSync($user, array_values(array_unique([...array_map('intval', (array) ($data['tags'] ?? [])), ...$defaultTags])));
         unset($data['tags']);
 
+        // Category split: each category tag's part of the amount (positive), validated before saving.
+        $links = TagSplits::links($user, $tags, is_array($splits) ? $splits : null, (float) $data['amount']);
+
         $data['source'] = $source;
 
         $transaction = $user->transactions()->create($data);
 
-        $transaction->tags()->attach($tags);
+        $transaction->tags()->attach($links);
 
         return $this->created($user, $transaction);
     }
@@ -64,13 +69,15 @@ class CreateTransactionAction
             ? ['from' => is_numeric($data['from_tag_id'] ?? null) ? (int) $data['from_tag_id'] : null, 'to' => is_numeric($data['to_tag_id'] ?? null) ? (int) $data['to_tag_id'] : null]
             : []);
 
+        $extras = TransferData::extras($user, $data, $transfer['amount']);
+
         $attributes = Arr::only($data, ['at', 'note', 'location', 'external_source', 'external_id', 'external_meta', 'import_batch_id']);
         $attributes['amount'] = $transfer['amount'];
         $attributes['kind'] = Transaction::KIND_TRANSFER;
         $attributes['source'] = $source;
 
         $transaction = $user->transactions()->create($attributes);
-        $transaction->tags()->attach(TransferData::links($transfer['from'], $transfer['to']));
+        $transaction->tags()->attach(TransferData::transferLinks($transfer['from'], $transfer['to'], $transfer['amount'], $extras));
 
         return $this->created($user, $transaction);
     }

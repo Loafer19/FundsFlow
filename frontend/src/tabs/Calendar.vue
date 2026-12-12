@@ -87,9 +87,11 @@
                                     <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
                                     <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
                                 </span>
-                                <template v-else>
+                                <TransferExtras v-if="item.transfer && item.transaction" :transaction="item.transaction"
+                                    class="shrink-0" />
+                                <template v-else-if="!item.transfer">
                                     <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
-                                        :data-tip="tag.title">{{ tag.emoji }}</span>
+                                        :data-tip="tagTip(item, tag)">{{ tag.emoji }}</span>
                                 </template>
                                 <span v-if="item.note" class="truncate text-base-content/70">{{ item.note }}</span>
                             </div>
@@ -175,11 +177,13 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CalendarYearMonths from '../components/CalendarYearMonths.vue'
 import EmptyState from '../components/EmptyState.vue'
 import StatCard from '../components/StatCard.vue'
+import TransferExtras from '../components/TransferExtras.vue'
 import TypeSegments from '../components/TypeSegments.vue'
 import { formatDate, formatMoney, nowDateStr, parseLocalDate, toLocalDateStr } from '../services/formatters.js'
 import { showModal } from '../services/modal.js'
 import { projectOccurrences } from '../services/recurringSchedule.js'
 import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
+import { feeShare, splitAmountOf } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { isTransfer, transferLabel } from '../services/transfers.js'
@@ -187,6 +191,11 @@ import { isTransfer, transferLabel } from '../services/transfers.js'
 const transactionsStore = useTransactionsStore()
 const recurringStore = useRecurringTransactionsStore()
 const typesStore = useTransactionTypesStore()
+// A split transaction's tag shows its part: "Groceries · 700".
+const tagTip = (item, tag) => {
+    const part = item.transaction ? splitAmountOf(item.transaction, tag) : null
+    return part == null ? tag.title : `${tag.title} · ${formatMoney(part)}`
+}
 const transferInfo = (row) => (isTransfer(row) ? { transfer: true, label: transferLabel(row) } : { transfer: false })
 const itemTypeColor = (item) => typesStore.byId(item.transaction?.transaction_type_id)?.color
 
@@ -345,11 +354,13 @@ const gridCells = computed(() => {
     return cells
 })
 
-// Transfers (actual rows or recurring rules) only move money between accounts: not income, not expense.
+// Transfers (actual rows or recurring rules) only move money between accounts: not income, not expense
+// (a transfer fee with a category is an expense).
 const sumPeriodTotals = (all) => {
     const items = all.filter((i) => !i.transfer && i.kind !== 'transfer')
+    const fees = all.reduce((sum, i) => sum + feeShare(i.transaction ?? i), 0)
     const income = items.filter((i) => i.amount > 0).reduce((sum, i) => sum + i.amount, 0)
-    const expense = items.filter((i) => i.amount < 0).reduce((sum, i) => sum + Math.abs(i.amount), 0)
+    const expense = items.filter((i) => i.amount < 0).reduce((sum, i) => sum + Math.abs(i.amount), 0) + fees
 
     return { income, expense, total: income - expense }
 }

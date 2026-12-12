@@ -27,6 +27,9 @@ class Transaction extends Model
 
     public const LINK_TO = 'to';
 
+    /** A transfer fee's category tag (link amount = the fee); see TagSplits. */
+    public const LINK_FEE = 'fee';
+
     protected $fillable = [
         'at',
         'amount',

@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Support\JsonPath;
 use App\Support\LimitBuckets;
+use App\Support\TagSplits;
 use App\Support\TagTree;
 use Carbon\Carbon;
 
@@ -58,16 +59,24 @@ class CalculateBudgetPeriodSpentAction
             return 0.0;
         }
 
-        // Transfers between accounts are not spending.
-        $sum = Transaction::query()
+        // Transfers between accounts are not spending, except a fee with one of these categories. A split
+        // expense counts only the parts of these tags (TagSplits::share).
+        $spent = 0.0;
+        $rows = Transaction::query()
             ->where('user_id', $user->id)
-            ->standard()
+            ->where(fn ($query) => $query
+                ->where(fn ($standard) => $standard->standard()->where('amount', '<', 0))
+                ->orWhere('kind', Transaction::KIND_TRANSFER))
             ->onDays($start, $asOf)
-            ->where('amount', '<', 0)
             ->whereHas('tags', fn ($query) => $query->whereIn('tags.id', $tagIds))
-            ->sum('amount');
+            ->with('tags:id')
+            ->get();
 
-        return (float) $sum * -1;
+        foreach ($rows as $tx) {
+            $spent -= min(0.0, TagSplits::share($tx, $tagIds));
+        }
+
+        return round($spent, 2);
     }
 
     /**

@@ -41,6 +41,14 @@ class TransactionStoreRequest extends FormRequest
             'location.address' => 'nullable|string|max:255',
             'add_options' => 'sometimes|boolean',
             'default_tags' => 'sometimes|boolean',
+            // Category split: each category tag's part, positive, together at most |amount| (see TagSplits).
+            'splits' => 'sometimes|nullable|array|max:50',
+            'splits.*.tag_id' => 'required|integer',
+            'splits.*.amount' => 'required|numeric',
+            // Transfer extras: a fee on top of the amount sent (optional category), a different received amount.
+            'fee' => 'sometimes|nullable|numeric',
+            'received_amount' => 'sometimes|nullable|numeric',
+            'fee_tag_id' => 'sometimes|nullable|integer',
             'tags' => 'nullable|array',
             'tags.*' => [
                 'integer',

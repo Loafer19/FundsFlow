@@ -1,11 +1,20 @@
 // Transfers between account tags: one transaction (kind 'transfer', amount > 0) whose two tags carry
 // link_role 'from' / 'to'. A transfer is neither income nor an expense, so totals, charts, limits and
-// goals skip it; it only moves money between account balances.
+// goals skip it; it only moves money between account balances. A fee with a category is the exception: it
+// counts as an expense of that category (see splits.js for link amounts: fee, exchange, category splits).
+
+import { feeRows, tagShare, transferDebited, transferReceived } from './splits.js'
 
 export const isTransfer = (row) => row?.kind === 'transfer'
 
-/** Income and expenses only. */
-export const withoutTransfers = (rows) => (rows ?? []).filter((row) => !isTransfer(row))
+/** Income and expenses only, plus categorised transfer fees as expense rows (feeRows). */
+export const withoutTransfers = (rows) => {
+    const list = rows ?? []
+    const standard = list.filter((row) => !isTransfer(row))
+    const fees = feeRows(list)
+
+    return fees.length ? [...standard, ...fees] : standard
+}
 
 const sideTag = (row, side) => {
     const id = side === 'from' ? row?.transfer_from_tag_id : row?.transfer_to_tag_id
@@ -28,23 +37,23 @@ export const transferLabel = (row) => {
 
 /**
  * Change of an account (the tag plus its descendants, ids) from these rows: standard transactions
- * add their signed amount, a transfer out subtracts, a transfer in adds. A transfer between two
- * accounts under the same parent cancels out for that parent. Each row counts once.
+ * add their signed amount (a split row only its parts of these tags), a transfer out subtracts what
+ * left (sent + fee), a transfer in adds what arrived. A transfer between two accounts under the same
+ * parent leaves only its fee / exchange difference for that parent. Each row counts once.
  */
 export const balanceDelta = (rows, ids) => {
     let sum = 0
 
     for (const row of rows ?? []) {
-        const amount = Number(row.amount) || 0
-
         if (isTransfer(row)) {
             const { from, to } = transferSides(row)
-            if (from && ids.has(from.id)) sum -= amount
-            if (to && ids.has(to.id)) sum += amount
+            if (from && ids.has(from.id)) sum -= transferDebited(row)
+            if (to && ids.has(to.id)) sum += transferReceived(row)
+            sum += tagShare(row, ids)
             continue
         }
 
-        if ((row.tags ?? []).some((tag) => ids.has(tag.id))) sum += amount
+        sum += tagShare(row, ids)
     }
 
     return sum

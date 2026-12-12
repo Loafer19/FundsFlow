@@ -4,6 +4,13 @@
         action-label="Add Transaction" @action="openAdd" />
 
     <template v-else>
+        <div class="flex flex-wrap items-center gap-3 mb-3 report-hide">
+            <label class="label text-sm cursor-pointer ml-auto report-hide">
+                <input v-model="compare" type="checkbox" class="toggle toggle-primary toggle-sm" />
+                Compare with previous period
+            </label>
+        </div>
+
         <div class="max-lg:-mx-4 max-lg:px-4 flex gap-2 overflow-x-auto mb-3 pb-1 max-lg:snap-x max-lg:snap-mandatory lg:grid lg:gap-3 lg:mx-0 lg:px-0 lg:overflow-visible"
             :class="summary.length > 4 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'">
             <StatCard v-for="item in summary" :key="item.key" compact class="min-w-[10.5rem] shrink-0 max-lg:snap-start"
@@ -22,10 +29,6 @@
                             <Info :size="16" class="opacity-60" />
                         </span>
                     </h2>
-                    <label class="label text-sm cursor-pointer ml-auto gap-2 py-0 report-hide min-w-0">
-                        <span class="text-base-content/70 truncate">Compare</span>
-                        <input v-model="compare" type="checkbox" class="toggle toggle-primary toggle-sm" />
-                    </label>
                 </div>
                 <div class="h-56 sm:h-96">
                     <TrendChart :balances="chartBalances" :bucket="chartBucket" :today="todayKey" fill

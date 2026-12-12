@@ -56,6 +56,19 @@
         </p>
     </div>
 
+    <div v-if="role === 'account' && currentBalance !== null" class="mb-4 flex items-center justify-between gap-3 rounded-box bg-base-200/60 px-3 py-2.5"
+        aria-readonly="true">
+        <span class="flex min-w-0 items-center gap-1 text-xs font-semibold">
+            Current balance
+            <span class="tooltip tooltip-top before:max-w-56 before:text-left font-normal" :data-tip="balanceHint"
+                tabindex="0" role="img" :aria-label="balanceHint">
+                <Info :size="14" class="text-base-content/60" />
+            </span>
+        </span>
+        <span class="shrink-0 text-base font-semibold tabular-nums whitespace-nowrap"
+            :class="currentBalance < 0 ? 'text-error' : ''">{{ formatMoney(currentBalance) }}</span>
+    </div>
+
     <label v-if="role === 'account'" class="mb-4 block">
         <span class="mb-1.5 block text-xs font-semibold">Initial balance</span>
         <input v-model="initialBalance" type="number" step="0.01" inputmode="decimal" placeholder="0"
@@ -70,7 +83,10 @@
 <script setup>
 import { Info, Tag as TagIcon, Wallet, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import { formatMoney } from '../../services/formatters.js'
 import { useTagsStore } from '../../services/tags.js'
+import { useTransactionsStore } from '../../services/transactions.js'
+import { balanceDelta } from '../../services/transfers.js'
 import LazyEmojiPicker from '../LazyEmojiPicker.js'
 import SegmentedControl from '../SegmentedControl.vue'
 import TagPicker from '../TagPicker.vue'
@@ -82,6 +98,24 @@ defineProps({
 
 const form = defineModel({ type: Object, required: true })
 const tagsStore = useTagsStore()
+const transactionsStore = useTransactionsStore()
+
+// Read-only all-time balance, computed like Analytics “Balances Per Tag”:
+// initial balance + standard transactions + transfers in − transfers out, including sub-tags.
+const balanceHint =
+    'All time: initial balance + this account’s transactions + transfers in − transfers out (as in Balances Per Tag)'
+const currentBalance = computed(() => {
+    const id = form.value.id
+    if (!id) return null
+    const saved = tagsStore.tags.find((tag) => tag.id === id)
+    if (saved?.role !== 'account') return null
+
+    const ids = tagsStore.descendantIds(id)
+    let balance = balanceDelta(transactionsStore.transactions, ids)
+    for (const sub of ids) balance += Number(tagsStore.tags.find((tag) => tag.id === sub)?.initial_balance) || 0
+
+    return balance
+})
 
 const roleHint =
     'Accounts show a balance in Analytics (initial balance + their transactions + transfers) and can move money to each other with a Transfer'

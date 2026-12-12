@@ -5,6 +5,26 @@
                 {{ editing ? 'Edit card' : 'Add card' }}
             </ModalHeader>
 
+            <section v-if="!editing" class="flex flex-col gap-2 mb-5 min-w-0" aria-labelledby="card_builtin_title">
+                <h3 id="card_builtin_title" class="text-xs uppercase tracking-wide text-base-content/60">Built-in widgets</h3>
+                <div v-if="hiddenBuiltins.length" class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                    <button v-for="widget in hiddenBuiltins" :key="widget.kind" type="button"
+                        class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-left min-w-0 cursor-pointer transition-colors duration-200 hover:border-primary hover:bg-primary/5 disabled:opacity-60"
+                        :disabled="store.isSaving" :aria-label="`Add ${widget.label}`" @click="addBuiltin(widget.kind)">
+                        <component :is="widget.icon" :size="20" class="text-primary shrink-0" />
+                        <span class="flex flex-col min-w-0 flex-1">
+                            <span class="font-medium text-sm truncate">{{ widget.label }}</span>
+                            <span class="text-xs text-base-content/60 line-clamp-2">{{ widget.hint }}</span>
+                        </span>
+                        <Plus :size="16" class="shrink-0 text-base-content/50" />
+                    </button>
+                </div>
+                <p v-else class="text-sm text-base-content/60 rounded-box bg-base-200/60 px-3 py-2">
+                    All built-in widgets are on Analytics. Remove one from its ⋮ menu and it shows up here.
+                </p>
+            </section>
+
+            <h3 v-if="!editing" class="text-xs uppercase tracking-wide text-base-content/60 mb-2">Custom card</h3>
             <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 min-w-0">
                 <form class="flex flex-col gap-3 min-w-0" @submit.prevent="save">
                     <div v-if="!editing && ideas.length" class="flex flex-wrap gap-1.5">
@@ -175,13 +195,14 @@
 </template>
 
 <script setup>
-import { ChartColumn, ChartLine, ChartPie, Filter, Hash, LayoutGrid, Save, Tag, X } from '@lucide/vue'
+import { ChartColumn, ChartLine, ChartPie, Filter, Hash, LayoutGrid, Plus, Save, Tag, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDashboardCardsStore } from '../../services/dashboardCards.js'
 import { apiErrorMessage } from '../../services/formatters.js'
 import { useTagsStore } from '../../services/tags.js'
 import { useTransactionsStore } from '../../services/transactions.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
+import { builtinMeta } from '../analytics/builtins.js'
 import ModalHeader from '../ModalHeader.vue'
 import PopoverMenu from '../PopoverMenu.vue'
 import TagPicker from '../TagPicker.vue'
@@ -417,6 +438,13 @@ const previewCard = computed(() => ({
     label: preview.value.data?.label,
     data: preview.value.data,
 }))
+
+// Removed built-in widgets, one click to bring each back.
+const hiddenBuiltins = computed(() => store.hiddenBuiltins.map(builtinMeta).filter(Boolean))
+
+const addBuiltin = async (kind) => {
+    if (await store.addBuiltin(kind)) dialogRef.value?.close()
+}
 
 const save = async () => {
     const saved = editing ? await store.update(editing.id, payload.value) : await store.create(payload.value)

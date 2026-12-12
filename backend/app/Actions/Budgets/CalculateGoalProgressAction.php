@@ -6,6 +6,7 @@ use App\Models\Budget;
 use App\Models\BudgetPeriod;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\TagSplits;
 use App\Support\TagTree;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -151,13 +152,16 @@ class CalculateGoalProgressAction
 
         $tagIds = TagTree::for($user)->expand($tagIds);
 
-        // Transfers between accounts do not count toward a goal (only income/expenses with its tags do).
+        // Transfers between accounts do not count toward a goal (only income/expenses with its tags do); a
+        // split transaction counts only the parts of these tags.
         $sum = Transaction::query()
             ->where('user_id', $user->id)
             ->standard()
             ->onDays($from, $to)
             ->whereHas('tags', fn ($query) => $query->whereIn('tags.id', $tagIds))
-            ->sum('amount');
+            ->with('tags:id')
+            ->get()
+            ->sum(fn (Transaction $tx) => TagSplits::share($tx, $tagIds));
 
         return round(-1 * (float) $sum, 2) + 0.0;
     }

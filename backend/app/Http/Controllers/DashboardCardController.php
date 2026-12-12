@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Dashboard\DashboardCards;
 use App\Models\DashboardCard;
+use App\Support\DashboardCardConfig;
 use App\Support\PeriodRange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 /**
  * Analytics "My cards". index/store/update return cards with their numbers for the given
  * from/to (the Analytics date range); preview computes an unsaved config for the editor.
+ * {card} is an id, or a built-in widget's kind (forecast, insights…) before it has a row.
  */
 class DashboardCardController extends Controller
 {
@@ -28,18 +30,27 @@ class DashboardCardController extends Controller
         return response()->json($this->presentWithRange($request, $card), 201);
     }
 
-    public function update(Request $request, int $card): JsonResponse
+    public function update(Request $request, string $card): JsonResponse
     {
         $model = $this->cards->update($request->user(), $this->own($request, $card), $request->all());
 
         return response()->json($this->presentWithRange($request, $model));
     }
 
-    public function destroy(Request $request, int $card): JsonResponse
+    public function destroy(Request $request, string $card): JsonResponse
     {
-        $this->cards->delete($this->own($request, $card));
+        $model = $this->own($request, $card);
+        $this->cards->delete($model);
 
-        return response()->json(['message' => 'Card deleted!']);
+        return response()->json(['message' => DashboardCardConfig::isBuiltin($model->kind) ? 'Card removed!' : 'Card deleted!']);
+    }
+
+    /** Built-in widgets back to their default places and sizes; custom cards stay. */
+    public function reset(Request $request): JsonResponse
+    {
+        $this->cards->reset($request->user());
+
+        return response()->json($this->cards->list($request->user(), $request->only(['from', 'to', 'period'])));
     }
 
     public function reorder(Request $request): JsonResponse
@@ -55,9 +66,9 @@ class DashboardCardController extends Controller
         return response()->json($this->cards->preview($request->user(), $request->all(), $request->only(['from', 'to', 'period'])));
     }
 
-    private function own(Request $request, int $id): DashboardCard
+    private function own(Request $request, string $ref): DashboardCard
     {
-        return DashboardCard::query()->where('user_id', $request->user()->id)->findOrFail($id);
+        return $this->cards->find($request->user(), $ref);
     }
 
     /** @return array<string, mixed> */

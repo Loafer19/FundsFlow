@@ -33,6 +33,14 @@ class TransactionBulkStoreRequest extends FormRequest
             'transactions.*.kind' => ['sometimes', Rule::in(Transaction::KINDS)],
             'transactions.*.from_tag_id' => 'sometimes|nullable|integer',
             'transactions.*.to_tag_id' => 'sometimes|nullable|integer',
+            // Category split: each category tag's part, positive, together at most |amount| (see TagSplits).
+            'transactions.*.splits' => 'sometimes|nullable|array|max:50',
+            'transactions.*.splits.*.tag_id' => 'required|integer',
+            'transactions.*.splits.*.amount' => 'required|numeric',
+            // Transfer extras: a fee on top of the amount sent (optional category), a different received amount.
+            'transactions.*.fee' => 'sometimes|nullable|numeric',
+            'transactions.*.received_amount' => 'sometimes|nullable|numeric',
+            'transactions.*.fee_tag_id' => 'sometimes|nullable|integer',
             'transactions.*.tags' => 'nullable|array',
             'transactions.*.tags.*' => [
                 'integer',

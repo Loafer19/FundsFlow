@@ -6,6 +6,7 @@ import { showModal } from './modal.js'
 import { isOnboardingDone, markOnboardingDone } from './onboarding.js'
 import { useTagsStore } from './tags.js'
 import toasts from './toasts.js'
+import { withoutTransfers } from './transfers.js'
 
 const CACHE = 'transactions'
 
@@ -49,9 +50,10 @@ export const useTransactionsStore = defineStore('transactions', {
         filteredByDateRangeAndTags() {
             return (start, end) => this.filteredByDateRange(start, end).filter(this.matchesTagFilter)
         },
-        // Income and expenses only: totals and charts skip transfers between accounts.
+        // Income and expenses only: totals and charts skip transfers between accounts (a categorised transfer
+        // fee joins as an expense row, see withoutTransfers).
         standardByDateRangeAndTags() {
-            return (start, end) => this.filteredByDateRangeAndTags(start, end).filter((t) => t.kind !== 'transfer')
+            return (start, end) => withoutTransfers(this.filteredByDateRangeAndTags(start, end))
         },
         groupedByTags: (state) => () =>
             state.transactions.reduce((map, t) => {

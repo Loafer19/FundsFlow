@@ -96,10 +96,12 @@
                                 </td>
                                 <td class="min-w-18">{{ formatDate(transaction.at) }}</td>
                                 <td>
-                                    <div v-if="isTransfer(transaction)"
-                                        class="badge badge-outline badge-neutral font-semibold gap-1 tooltip tooltip-right"
-                                        data-tip="Transfer">
-                                        <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                    <div v-if="isTransfer(transaction)" class="flex flex-col items-start gap-0.5">
+                                        <div class="badge badge-outline badge-neutral font-semibold gap-1 tooltip tooltip-right"
+                                            data-tip="Transfer">
+                                            <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                        </div>
+                                        <TransferExtras :transaction="transaction" />
                                     </div>
                                     <div v-else class="badge badge-outline font-semibold"
                                         :class="[transaction.amount > 0 ? 'badge-success' : 'badge-error']">
@@ -130,12 +132,16 @@
                                         <template v-for="tag in transaction.tags" :key="tag.id">
                                             <div v-if="inReport" class="badge badge-soft badge-info px-1 gap-1">
                                                 <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
+                                                <span v-if="splitAmountOf(transaction, tag) != null"
+                                                    class="tabular-nums opacity-70">{{ formatMoney(splitAmountOf(transaction, tag)) }}</span>
                                             </div>
                                             <button v-else type="button"
                                                 class="badge badge-soft badge-info px-1 gap-1 cursor-pointer transition-colors hover:bg-info/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-info"
                                                 :aria-label="`Open ${tag.title} details`"
                                                 @click.stop="openTagDetail(tag, transaction)">
                                                 <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
+                                                <span v-if="splitAmountOf(transaction, tag) != null"
+                                                    class="tabular-nums opacity-70">{{ formatMoney(splitAmountOf(transaction, tag)) }}</span>
                                             </button>
                                         </template>
                                     </div>
@@ -278,11 +284,13 @@ import { computed, inject, ref, watch } from 'vue'
 import DeleteHold from '../components/buttons/DeleteHold.vue'
 import EmptyState from '../components/EmptyState.vue'
 import TagDetailModal from '../components/TagDetailModal.vue'
+import TransferExtras from '../components/TransferExtras.vue'
 import TypeSegments from '../components/TypeSegments.vue'
 import { useAuthStore } from '../services/auth.js'
 import { today } from '../services/clock.js'
 import { getTransactionSourceLabel, parseLocalDate, toLocalDateStr } from '../services/formatters'
 import { goToImport } from '../services/imports.js'
+import { feeShare, splitAmountOf } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { isTransfer, transferLabel, transferSides } from '../services/transfers.js'
@@ -414,9 +422,13 @@ const totals = computed(() => {
     let income = 0
     let expenses = 0
 
-    for (const { amount, kind } of filteredTransactions.value) {
-        // A transfer only moves money between accounts.
-        if (kind === 'transfer') continue
+    for (const transaction of filteredTransactions.value) {
+        const { amount, kind } = transaction
+        // A transfer only moves money between accounts; a fee with a category is an expense.
+        if (kind === 'transfer') {
+            expenses -= feeShare(transaction)
+            continue
+        }
         if (amount > 0) income += amount
         else expenses += amount
     }

@@ -31,6 +31,15 @@
                 <TransferAccountsField v-if="isTransfer" v-model:from="transaction.from_tag_id"
                     v-model:to="transaction.to_tag_id" :keep="keptTags" />
 
+                <CollapseRow v-if="isTransfer" class="mb-4" :open="openSections.fee" :icon="Receipt"
+                    label="Fee / received amount" :summary="feeSummary" :filled="hasTransferExtras"
+                    @toggle="toggleSection('fee')">
+                    <TransferFeeField v-model:fee="transaction.fee" v-model:received="transaction.received_amount"
+                        v-model:fee-tag-id="transaction.fee_tag_id" :sent="Math.abs(Number(transaction.amount) || 0)"
+                        :from="tagById(transaction.from_tag_id)" :to="tagById(transaction.to_tag_id)"
+                        :keep-fee-tag="keptFeeTag" />
+                </CollapseRow>
+
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Note</legend>
                     <input type="text" v-model="transaction.note" placeholder="Anything worth remembering…" aria-label="Note"
@@ -49,12 +58,17 @@
                             <template v-if="selectedTags.length">
                                 <span v-for="tag in selectedTags" :key="tag.id" class="badge badge-info badge-soft gap-1 px-1.5">
                                     <span>{{ tag.emoji }}</span>{{ tag.title }}
+                                    <span v-if="splitActive && transaction.splits[tag.id] > 0" class="tabular-nums opacity-70">
+                                        {{ formatMoney(transaction.splits[tag.id]) }}
+                                    </span>
                                 </span>
                             </template>
                             <span v-else class="text-sm text-base-content/50">Add tags</span>
                         </template>
                         <TagPicker :key="formKey" v-model="transaction.tags" compact bare />
                         <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
+                        <SplitAmountsField v-model="transaction.splits" v-model:enabled="transaction.split_on"
+                            :tags="splitTags" :total="Math.abs(Number(transaction.amount) || 0)" />
                     </CollapseRow>
 
                     <CollapseRow v-if="transaction.location" :open="openSections.place" :icon="MapPin" label="Place"
@@ -121,21 +135,35 @@
 </template>
 
 <script setup>
-import { CirclePlus, ExternalLink, MapPin, Paperclip, PencilLine, Save, Tag as TagIcon, Trash2, X } from '@lucide/vue'
+import {
+    CirclePlus,
+    ExternalLink,
+    MapPin,
+    Paperclip,
+    PencilLine,
+    Receipt,
+    Save,
+    Tag as TagIcon,
+    Trash2,
+    X,
+} from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AmountField from '../components/AmountField.vue'
 import AttachmentField from '../components/AttachmentField.vue'
 import CollapseRow from '../components/CollapseRow.vue'
 import DateChips from '../components/DateChips.vue'
 import DrawerBox from '../components/DrawerBox.vue'
+import SplitAmountsField from '../components/SplitAmountsField.vue'
 import TagPicker from '../components/TagPicker.vue'
 import TransferAccountsField from '../components/TransferAccountsField.vue'
+import TransferFeeField from '../components/TransferFeeField.vue'
 import TypeAmountHint from '../components/TypeAmountHint.vue'
 import TypeChips from '../components/TypeChips.vue'
 import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
-import { toLocalDateStr } from '../services/formatters.js'
+import { formatMoney, toLocalDateStr } from '../services/formatters.js'
+import { feeTag, splitParts, splitProblem, transferFee, transferReceived } from '../services/splits.js'
 import { useTagsStore } from '../services/tags.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 import { useTransactionsStore } from '../services/transactions.js'
@@ -161,6 +189,12 @@ const blank = () => ({
     kind: 'standard',
     from_tag_id: null,
     to_tag_id: null,
+    // Category split: on/off and { [tagId]: part } (positive); transfer extras (see services/splits.js).
+    split_on: false,
+    splits: {},
+    fee: null,
+    received_amount: null,
+    fee_tag_id: null,
 })
 
 const transaction = ref(blank())
@@ -206,7 +240,7 @@ const transferProblem = computed(() => {
 })
 
 // Tags, place and files start closed with a one-line summary; they open on demand.
-const openSections = reactive({ tags: false, place: false, files: false })
+const openSections = reactive({ tags: false, place: false, files: false, fee: false })
 const toggleSection = (key) => {
     openSections[key] = !openSections[key]
 }
@@ -214,6 +248,26 @@ const closeSections = () => {
     for (const key of Object.keys(openSections)) openSections[key] = false
 }
 const selectedTags = computed(() => tagsStore.tags.filter((tag) => transaction.value.tags.includes(tag.id)))
+const tagById = (id) => (id == null ? null : (tagsStore.tags.find((tag) => tag.id === id) ?? null))
+
+// Category split: the picked non-account tags; on only with two or more of them.
+const splitTags = computed(() => selectedTags.value.filter((tag) => tag.role !== 'account'))
+const splitActive = computed(() => !isTransfer.value && transaction.value.split_on && splitTags.value.length >= 2)
+const splitIssue = computed(() =>
+    splitActive.value
+        ? splitProblem(transaction.value.splits, splitTags.value, Math.abs(Number(transaction.value.amount) || 0))
+        : '',
+)
+
+// Transfer extras: a fee on top of the amount sent and/or a different received amount (exchange).
+const keptFeeTag = ref(null)
+const hasTransferExtras = computed(() => transaction.value.fee > 0 || transaction.value.received_amount > 0)
+const feeSummary = computed(() => {
+    const parts = []
+    if (transaction.value.fee > 0) parts.push(`Fee ${formatMoney(transaction.value.fee)}`)
+    if (transaction.value.received_amount > 0) parts.push(`Receives ${formatMoney(transaction.value.received_amount)}`)
+    return parts.join(' · ') || 'No fee, same amount received'
+})
 
 const hasAmount = computed(() => {
     const value = Number(transaction.value.amount)
@@ -250,6 +304,8 @@ const signature = () =>
         kind: transaction.value.kind,
         from: transaction.value.kind === 'transfer' ? (transaction.value.from_tag_id ?? null) : null,
         to: transaction.value.kind === 'transfer' ? (transaction.value.to_tag_id ?? null) : null,
+        splits: splitActive.value ? splitPayload() : null,
+        fee: transaction.value.kind === 'transfer' ? feePayload() : null,
         location: transaction.value.location ? [transaction.value.location.lat, transaction.value.location.lng] : null,
         pending: pendingFiles.value.map((file) => `${file.name}:${file.size}`),
     })
@@ -257,12 +313,15 @@ const signature = () =>
 const snapshot = ref('')
 const dirty = computed(() => snapshot.value !== '' && signature() !== snapshot.value)
 
-const canSave = computed(() => hasAmount.value && dirty.value && !transferProblem.value && !transactionsStore.isLoading)
+const canSave = computed(
+    () => hasAmount.value && dirty.value && !transferProblem.value && !splitIssue.value && !transactionsStore.isLoading,
+)
 
 const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
 const saveTip = computed(() => {
     if (!hasAmount.value) return 'Enter an amount to save'
     if (transferProblem.value) return transferProblem.value
+    if (splitIssue.value) return splitIssue.value
     if (!dirty.value) return 'No changes to save'
     return `${isEdit.value ? 'Update' : 'Save'} (${saveKeys})`
 })
@@ -280,8 +339,22 @@ const resetForm = () => {
     goalHint.value = ''
     locationRemoved.value = false
     keptTags.value = []
+    keptFeeTag.value = null
     typed.load()
     snapshot.value = ''
+}
+
+// API shapes: splits as [{ tag_id, amount }] (null = no split), transfer extras as numbers / null.
+const splitPayload = () =>
+    splitTags.value.map((tag) => ({ tag_id: tag.id, amount: Number(transaction.value.splits[tag.id]) || 0 }))
+const feePayload = () => {
+    const { fee, received_amount: received, fee_tag_id: tagId, amount } = transaction.value
+    const sent = Math.abs(Number(amount) || 0)
+    return {
+        fee: fee > 0 ? fee : null,
+        received_amount: received > 0 && Math.abs(received - sent) >= 0.005 ? received : null,
+        fee_tag_id: fee > 0 ? (tagId ?? null) : null,
+    }
 }
 
 const load = (request) => {
@@ -290,6 +363,7 @@ const load = (request) => {
     pendingFiles.value = []
     formKey.value += 1
     keptTags.value = []
+    keptFeeTag.value = null
     closeSections()
 
     if (request?.transaction) {
@@ -306,8 +380,19 @@ const load = (request) => {
             kind: row.kind === 'transfer' ? 'transfer' : 'standard',
             from_tag_id: row.kind === 'transfer' ? (transferSides(row).from?.id ?? null) : null,
             to_tag_id: row.kind === 'transfer' ? (transferSides(row).to?.id ?? null) : null,
+            split_on: splitParts(row).length > 0,
+            splits: Object.fromEntries(splitParts(row).map(({ tag, amount }) => [tag.id, amount])),
+            fee: row.kind === 'transfer' && transferFee(row) > 0 ? transferFee(row) : null,
+            received_amount:
+                row.kind === 'transfer' && Math.abs(transferReceived(row) - Math.abs(row.amount)) >= 0.005
+                    ? transferReceived(row)
+                    : null,
+            fee_tag_id: feeTag(row)?.id ?? null,
         }
-        keptTags.value = row.tags ?? []
+        keptTags.value = (row.tags ?? []).filter((tag) => tag.link_role !== 'fee')
+        keptFeeTag.value = feeTag(row)
+        // The fee category is not one of the transfer's tags in the form.
+        if (row.kind === 'transfer') transaction.value.tags = keptTags.value.map((tag) => tag.id)
         typed.load({ amount: row.amount })
     } else if (request?.goal) {
         transaction.value = { ...blank(), tags: [...request.goal.tagIds] }
@@ -382,12 +467,33 @@ const handleSubmit = async () => {
     let payload
     if (isTransfer.value) {
         const { id, at, amount, note, location, from_tag_id, to_tag_id } = transaction.value
-        payload = { at, amount: Math.abs(Number(amount)), note, location, kind: 'transfer', from_tag_id, to_tag_id }
+        payload = {
+            at,
+            amount: Math.abs(Number(amount)),
+            note,
+            location,
+            kind: 'transfer',
+            from_tag_id,
+            to_tag_id,
+            ...feePayload(),
+        }
         if (id) payload.id = id
         if (!location) delete payload.location
     } else {
-        const { kind: _kind, from_tag_id: _from, to_tag_id: _to, ...rest } = transaction.value
+        const {
+            kind: _kind,
+            from_tag_id: _from,
+            to_tag_id: _to,
+            split_on: _splitOn,
+            splits: _splits,
+            fee: _fee,
+            received_amount: _received,
+            fee_tag_id: _feeTag,
+            ...rest
+        } = transaction.value
         payload = typed.payload(rest)
+        // Always sent: null turns a split off (the backend keeps it only while it is sent or still fits).
+        payload.splits = splitActive.value ? splitPayload() : null
         if (payload.transaction_type_id) payload.default_tags = false
         // Turning a transfer back into income/expense.
         if (isEdit.value && transferWas.value) payload.kind = 'standard'

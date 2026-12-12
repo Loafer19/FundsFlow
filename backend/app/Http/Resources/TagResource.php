@@ -22,8 +22,9 @@ class TagResource extends JsonResource
             'initial_balance' => $this->initial_balance !== null ? (float) $this->initial_balance : null,
             // Legacy alias of role === 'account' for older clients.
             'calc_balance' => $this->role === 'account',
-            // On a transaction or recurring rule: the link's side of a transfer ('from' / 'to', null otherwise)
-            // and its amount (null for now). Not the tag's own role above.
+            // On a transaction or recurring rule: the link's role ('from' / 'to' side of a transfer, 'fee' for a
+            // transfer fee's category, null otherwise) and its positive amount (a split part, the total that left /
+            // arrived, the fee; null when the whole amount applies, see TagSplits). Not the tag's own role above.
             'link_role' => $this->when($this->onLink(), fn () => $this->pivot->role),
             'link_amount' => $this->whenPivotLoaded('tag_transaction', fn () => $this->pivot->amount !== null ? (float) $this->pivot->amount : null),
             'archived_at' => $this->deleted_at?->toIso8601String(),

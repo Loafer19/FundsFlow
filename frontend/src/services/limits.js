@@ -4,7 +4,9 @@
 // repeat from budget.anchor_date (monthly from the 15th runs 15th → 14th); a null anchor
 // (older limits) means calendar weeks (Mon–Sun), months and years.
 import { nowDateStr, parseLocalDate, toLocalDateStr } from './formatters.js'
+import { tagShare } from './splits.js'
 import { useTagsStore } from './tags.js'
+import { withoutTransfers } from './transfers.js'
 
 export const NEAR_LIMIT_RATIO = 0.8
 
@@ -173,10 +175,12 @@ export const spentBetween = (transactionsStore, start, end, tags, scope = null) 
 
     const tagIds = useTagsStore().expandIds((tags ?? []).map((tag) => tag.id))
 
-    return transactionsStore
-        .filteredByDateRange(start, end)
-        .filter((t) => t.amount < 0 && t.tags.some((tag) => tagIds.has(tag.id)))
-        .reduce((sum, t) => sum - t.amount, 0)
+    // A split expense counts only the parts of these tags; a categorised transfer fee is spending too
+    // (like CalculateBudgetPeriodSpentAction).
+    return withoutTransfers(transactionsStore.filteredByDateRange(start, end)).reduce((sum, t) => {
+        const share = t.amount < 0 ? tagShare(t, tagIds) : 0
+        return share < 0 ? sum - share : sum
+    }, 0)
 }
 
 // Rounded down (99.6% spent is not 100%), like CalculateLimitStatusAction::percent.

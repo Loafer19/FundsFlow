@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\TagSplits;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,6 +21,11 @@ class TransactionResource extends JsonResource
             'kind' => $this->kind ?? 'standard',
             'transfer_from_tag_id' => $this->transferSide('from'),
             'transfer_to_tag_id' => $this->transferSide('to'),
+            // Link amounts are positive (see TagSplits): a category split's parts, a transfer's fee / received amount.
+            'splits' => $this->relationLoaded('tags') ? TagSplits::current($this->resource) : null,
+            'transfer_fee' => $this->kind === 'transfer' && $this->relationLoaded('tags') ? TagSplits::fee($this->resource) : null,
+            'transfer_received_amount' => $this->kind === 'transfer' && $this->relationLoaded('tags') ? TagSplits::received($this->resource) : null,
+            'transfer_fee_tag_id' => $this->kind === 'transfer' && $this->relationLoaded('tags') ? TagSplits::feeTag($this->resource)?->id : null,
             'note' => $this->note,
             'source' => $this->source,
             'transaction_type_id' => $this->transaction_type_id !== null ? (int) $this->transaction_type_id : null,

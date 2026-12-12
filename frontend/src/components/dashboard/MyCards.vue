@@ -5,23 +5,25 @@
                 <LayoutGrid :size="22" class="text-primary shrink-0" />
                 My cards
                 <span class="tooltip tooltip-bottom before:max-w-52 sm:before:max-w-64 font-normal text-sm"
-                    data-tip="Your own cards. Numbers follow the date range above and compare with the previous period. Drag the handle to reorder.">
+                    data-tip="Built-in widgets and your own cards. Numbers follow the date range above. Drag the handle to reorder; ⋮ resizes or removes a card, Add card brings it back.">
                     <Info :size="16" class="opacity-60" />
                 </span>
             </h2>
-            <button v-if="store.cards.length" type="button" class="btn btn-ghost btn-sm ml-auto"
-                :disabled="atLimit" @click="store.openEditor()">
-                <Plus :size="16" /> Add card
-            </button>
+            <div class="ml-auto flex items-center gap-1 shrink-0">
+                <button v-if="store.customized" type="button"
+                    class="btn btn-ghost btn-sm font-normal text-base-content/60 tooltip tooltip-bottom"
+                    data-tip="Built-in widgets back to their default places and sizes. Your own cards stay."
+                    :disabled="store.isSaving" @click="resetCards">
+                    <RotateCcw :size="14" /> <span class="max-sm:hidden">Reset to defaults</span>
+                    <span class="sm:hidden">Reset</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" :disabled="!store.loaded" @click="store.openEditor()">
+                    <Plus :size="16" /> Add card
+                </button>
+            </div>
         </div>
 
-        <div v-if="!store.loaded && store.isLoading" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="skeleton h-28"></div>
-            <div class="skeleton h-28 col-span-1 lg:col-span-2"></div>
-            <div class="skeleton h-28 hidden lg:block"></div>
-        </div>
-
-        <div v-else-if="!store.cards.length"
+        <div v-if="!shown.length && store.loaded"
             class="rounded-box border border-dashed border-base-300 p-4 flex flex-col gap-3 min-w-0">
             <p class="text-sm text-base-content/70">
                 Pin the numbers you check often: a stat, a chart over time or a pie, with your own filters.
@@ -33,18 +35,20 @@
                     <component :is="KIND_ICONS[idea.kind]" :size="14" /> {{ idea.label }}
                 </button>
                 <button type="button" class="btn btn-sm btn-ghost" @click="store.openEditor()">
-                    <Plus :size="14" /> Custom card
+                    <Plus :size="14" /> Add card
                 </button>
             </div>
         </div>
 
         <TransitionGroup v-else tag="div" move-class="dash-move"
             class="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0"
-            :class="{ 'select-none': dragId !== null }">
-            <div v-for="card in shown" :key="card.id" :data-card-id="card.id" class="min-w-0" :class="span(card)">
-                <DashboardCard :card="card" :dragging="dragId === card.id"
-                    @drag-start="startDrag(card, $event)" @resize="store.setSize(card, $event)"
-                    @edit="store.openEditor(card)" @delete="store.remove(card)" />
+            :class="{ 'select-none': dragKey !== null }">
+            <div v-for="card in shown" :key="card.key" :data-card-key="card.key" class="min-w-0" :class="span(card)">
+                <BuiltinCard v-if="card.builtin" :card="card" :dragging="dragKey === card.key"
+                    @drag-start="startDrag(card, $event)" @resize="resize(card, $event)" @remove="remove(card)" />
+                <DashboardCard v-else :card="card" :dragging="dragKey === card.key"
+                    @drag-start="startDrag(card, $event)" @resize="resize(card, $event)"
+                    @edit="store.openEditor(card)" @delete="remove(card)" />
             </div>
         </TransitionGroup>
 
@@ -53,11 +57,14 @@
 </template>
 
 <script setup>
-import { ChartLine, ChartPie, Hash, Info, LayoutGrid, Plus } from '@lucide/vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { ChartLine, ChartPie, Hash, Info, LayoutGrid, Plus, RotateCcw } from '@lucide/vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { askConfirm } from '../../services/confirmDialog.js'
 import { useDashboardCardsStore } from '../../services/dashboardCards.js'
 import { useTransactionsStore } from '../../services/transactions.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
+import { ANALYTICS } from '../analytics/useAnalytics.js'
+import BuiltinCard from './BuiltinCard.vue'
 import DashboardCard from './DashboardCard.vue'
 import { cardSuggestions } from './suggestions.js'
 
@@ -68,12 +75,12 @@ const props = defineProps({
     to: { type: String, required: true },
 })
 
-const MAX_CARDS = 30
 // S = 1 column, M = 2, L = full row (4 on desktop). On phones (2 columns) M and L are full width.
 const SPAN = { S: 'col-span-1', M: 'col-span-2', L: 'col-span-2 lg:col-span-4' }
-// A list of every number field does not fit half a phone screen: full width there, S from sm up.
+// Wide content does not fit half a phone screen: a list of every number field, or a built-in widget
+// set to S, is full width there and S from sm up.
 const span = (card) =>
-    card.size === 'S' && card.kind === 'stat' && card.config?.metric === 'fields'
+    card.size === 'S' && (card.builtin || (card.kind === 'stat' && card.config?.metric === 'fields'))
         ? 'col-span-2 sm:col-span-1'
         : (SPAN[card.size] ?? SPAN.M)
 const KIND_ICONS = { stat: Hash, chart: ChartLine, pie: ChartPie }
@@ -81,8 +88,9 @@ const KIND_ICONS = { stat: Hash, chart: ChartLine, pie: ChartPie }
 const store = useDashboardCardsStore()
 const typesStore = useTransactionTypesStore()
 const transactionsStore = useTransactionsStore()
+// Which built-in widgets have something to show for this range (Forecast only in a running period…).
+const { available } = inject(ANALYTICS)
 
-const atLimit = computed(() => store.cards.length >= MAX_CARDS)
 const suggestions = computed(() => cardSuggestions(typesStore.types))
 
 watch(
@@ -102,36 +110,56 @@ watch(
     { deep: 1 },
 )
 
-// Reorder: a plain pointer drag on the card's handle. While dragging, the dragged card moves to the
-// slot under the pointer (other cards slide in 0.2s); the new order is saved on release.
-const dragId = ref(null)
-const order = ref(null)
-let startIds = []
+const resize = (card, size) => {
+    if (store.loaded) store.setSize(card, size)
+}
 
-const shown = computed(() => {
-    if (!order.value) return store.cards
-    const byId = new Map(store.cards.map((c) => [c.id, c]))
-    return order.value.map((id) => byId.get(id)).filter(Boolean)
+const remove = (card) => {
+    if (store.loaded) store.remove(card)
+}
+
+const resetCards = async () => {
+    const ok = await askConfirm({
+        title: 'Reset cards?',
+        message:
+            'Forecast, Insights and the other built-in widgets go back to their default places and sizes. Your own cards stay.',
+        actionLabel: 'Reset',
+    })
+    if (ok) store.reset()
+}
+
+// Reorder: a plain pointer drag on the card's handle. While dragging, the dragged card moves to the
+// slot under the pointer (other cards slide in 0.2s); the new order is saved on release. The order
+// covers every card, also a built-in that has nothing to show for this range, so it keeps its place.
+const dragKey = ref(null)
+const order = ref(null)
+let startKeys = []
+
+const ordered = computed(() => {
+    if (!order.value) return store.display
+    const byKey = new Map(store.display.map((c) => [c.key, c]))
+    return order.value.map((key) => byKey.get(key)).filter(Boolean)
 })
+const shown = computed(() => ordered.value.filter((card) => !card.builtin || available.value[card.kind]))
 
 const onMove = (event) => {
-    if (dragId.value === null) return
+    if (dragKey.value === null) return
     event.preventDefault()
     const edge = 56
     if (event.clientY < edge) window.scrollBy(0, -14)
     else if (event.clientY > window.innerHeight - edge) window.scrollBy(0, 14)
 
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-card-id]')
-    const overId = target ? Number(target.dataset.cardId) : null
-    if (overId === null || overId === dragId.value) return
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-card-key]')
+    const overKey = target?.dataset.cardKey ?? null
+    if (overKey === null || overKey === dragKey.value) return
 
-    const ids = order.value.slice()
-    const from = ids.indexOf(dragId.value)
-    const to = ids.indexOf(overId)
+    const keys = order.value.slice()
+    const from = keys.indexOf(dragKey.value)
+    const to = keys.indexOf(overKey)
     if (from === -1 || to === -1) return
-    ids.splice(from, 1)
-    ids.splice(to, 0, dragId.value)
-    order.value = ids
+    keys.splice(from, 1)
+    keys.splice(to, 0, dragKey.value)
+    order.value = keys
 }
 
 const stopListening = () => {
@@ -142,18 +170,18 @@ const stopListening = () => {
 
 const endDrag = () => {
     stopListening()
-    const ids = order.value
-    dragId.value = null
+    const keys = order.value
+    dragKey.value = null
     order.value = null
-    if (ids && ids.join() !== startIds.join()) store.reorder(ids)
+    if (keys && keys.join() !== startKeys.join()) store.reorder(keys)
 }
 
 const startDrag = (card, event) => {
-    if (event.button !== 0 || store.cards.length < 2) return
+    if (event.button !== 0 || !store.loaded || shown.value.length < 2) return
     event.preventDefault()
-    startIds = store.cards.map((c) => c.id)
-    order.value = startIds.slice()
-    dragId.value = card.id
+    startKeys = store.cards.map((c) => c.key)
+    order.value = startKeys.slice()
+    dragKey.value = card.key
     window.addEventListener('pointermove', onMove, { passive: false })
     window.addEventListener('pointerup', endDrag)
     window.addEventListener('pointercancel', endDrag)
