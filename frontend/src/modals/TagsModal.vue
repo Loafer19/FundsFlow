@@ -2,7 +2,7 @@
     <dialog id="tags_modal" class="modal" aria-labelledby="tags_modal_title">
         <div class="modal-box max-w-lg">
             <ModalHeader title-id="tags_modal_title" :icon="Tag">
-                Manage Tags
+                Tags &amp; Accounts
                 <span v-if="active.length" class="font-normal text-base-content/50">· {{ active.length }}</span>
                 <template #actions>
                     <button type="button" @click="tagsStore.openForm()" class="btn btn-primary btn-sm">

@@ -11,7 +11,7 @@
         </div>
 
         <div class="grid grid-cols-1 gap-3 items-start" data-cal-layout :class="{ 'lg:grid-cols-[1fr_300px]': dateSelectionType !== 'year' }">
-            <div class="card card-border border-base-300 bg-base-100 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+            <div class="card card-border border-base-300 bg-base-100 max-lg:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
                 <div class="card-body p-3 sm:p-6">
                     <CalendarYearMonths v-if="dateSelectionType === 'year'" :months="yearMonths"
                         @pick="jumpToMonth" />

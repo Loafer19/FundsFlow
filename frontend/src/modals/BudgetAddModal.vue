@@ -1,7 +1,7 @@
 <template>
     <dialog id="budgets_add_modal" class="modal modal-end" aria-labelledby="budgets_add_modal_title">
-        <DrawerBox title-id="budgets_add_modal_title" :icon="form.type === 'goal' ? Target : PiggyBank">
-            <template #title>{{ form.type === 'goal' ? goalTitle('Add', form.goal_type) : 'Add Budget' }}</template>
+        <DrawerBox title-id="budgets_add_modal_title" :icon="form.type === 'goal' ? Target : Gauge">
+            <template #title>{{ form.type === 'goal' ? goalTitle('New', form.goal_type) : 'New Spending Limit' }}</template>
 
             <form id="budgets_add_modal_form" ref="formRef" @submit.prevent="handleSubmit">
                 <BudgetFormFields v-model="form" />
@@ -27,7 +27,7 @@
 </template>
 
 <script setup>
-import { PiggyBank, Save, Target } from '@lucide/vue'
+import { Gauge, Save, Target } from '@lucide/vue'
 import { ref } from 'vue'
 import BudgetFormFields from '../components/budgets/BudgetFormFields.vue'
 import DrawerBox from '../components/DrawerBox.vue'

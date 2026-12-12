@@ -1,5 +1,5 @@
 <template>
-    <nav class="dock dock-md md:hidden z-50" aria-label="View groups">
+    <nav class="dock dock-md lg:hidden z-50" aria-label="View groups">
         <button v-for="group in groups" :key="group.id" type="button"
             class="hover:bg-base-200"
             :class="{ 'dock-active': group.id === activeGroup && !moreOpen }"
@@ -21,7 +21,7 @@
         </button>
     </nav>
 
-    <div v-if="moreOpen" class="md:hidden fixed inset-0 z-[60]">
+    <div v-if="moreOpen" class="lg:hidden fixed inset-0 z-[60]">
         <button type="button" class="absolute inset-0 bg-base-content/30" aria-label="Close menu"
             @click="$emit('update:moreOpen', false)"></button>
         <div class="absolute bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 bg-base-100 rounded-t-box p-4 border-t border-base-300 shadow-xl">
@@ -37,7 +37,7 @@
                     <Repeat :size="20" /><span class="text-xs font-medium">Recurring</span>
                 </button>
                 <button type="button" class="btn btn-ghost h-auto flex-col gap-1 py-3 border border-base-300" @click="$emit('tags')">
-                    <Tag :size="20" /><span class="text-xs font-medium">Tags</span>
+                    <Tags :size="20" /><span class="text-xs font-medium">Tags &amp; Accounts</span>
                 </button>
                 <button type="button" class="btn btn-ghost h-auto flex-col gap-1 py-3 border border-base-300" @click="$emit('types')">
                     <Shapes :size="20" /><span class="text-xs font-medium">Types</span>
@@ -62,7 +62,7 @@
 </template>
 
 <script setup>
-import { CircleHelp, LifeBuoy, LogOut, Menu, Plus, Repeat, Settings, Shapes, Sparkles, Tag, Upload } from '@lucide/vue'
+import { CircleHelp, LifeBuoy, LogOut, Menu, Plus, Repeat, Settings, Shapes, Sparkles, Tags, Upload } from '@lucide/vue'
 
 defineProps({
     groups: { type: Array, required: true },

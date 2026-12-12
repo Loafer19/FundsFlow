@@ -333,7 +333,7 @@
                                 <Tags :size="18" />
                             </span>
                             <span class="min-w-0">
-                                <span class="block font-medium">Manage Tags</span>
+                                <span class="block font-medium">Tags &amp; Accounts</span>
                                 <span class="block text-xs text-base-content/60">Groups, limits and goals</span>
                             </span>
                         </button>
@@ -561,13 +561,13 @@ const reportSections = ref({
     list: true,
 })
 const reportSectionTitles = {
-    analytics: 'Analytics',
+    analytics: 'Dashboard',
     calendar: 'Calendar',
-    budgets: 'Budgets',
-    tags: 'Tags',
+    budgets: 'Goals & Limits',
+    tags: 'Breakdown',
     flow: 'Flow',
     trend: 'Trend',
-    list: 'List',
+    list: 'Transactions',
 }
 const reportHasSection = computed(() => Object.values(reportSections.value).some(Boolean))
 const reportDateSelectionType = computed(() => {

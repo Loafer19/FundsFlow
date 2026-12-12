@@ -7,8 +7,8 @@ import toasts from './toasts.js'
 const CACHE = 'budgets'
 
 const isGoal = (item, payload) => (payload?.type ?? item?.type) === 'goal'
-const noun = (item, payload) => (isGoal(item, payload) ? 'goal' : 'budget')
-const Noun = (item, payload) => (isGoal(item, payload) ? 'Goal' : 'Budget')
+const noun = (item, payload) => (isGoal(item, payload) ? 'goal' : 'limit')
+const Noun = (item, payload) => (isGoal(item, payload) ? 'Goal' : 'Limit')
 
 export const useBudgetsStore = defineStore('budgets', {
     state: () => ({
@@ -28,7 +28,7 @@ export const useBudgetsStore = defineStore('budgets', {
                 this.budgets = response.data
                 this.persist()
             } catch (error) {
-                toasts.error(apiErrorMessage(error, 'Could not load budgets: '))
+                toasts.error(apiErrorMessage(error, 'Could not load goals and limits: '))
             }
         },
 

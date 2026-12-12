@@ -19,64 +19,38 @@
     <SupportModal v-if="authStore.isAuthenticated" />
     <AgentDrawer v-if="authStore.isAuthenticated" />
 
+    <AppSidebar v-if="authStore.isAuthenticated" :sections="sidebarSections" :footer-items="sidebarFooter"
+        :active-key="currentKey" v-model:collapsed="sidebarCollapsed" :user="authStore.user"
+        :logging-out="authStore.isLoading" @select="selectSidebarItem" @add="transactionsStore.openForm()"
+        @assistant="agentStore.toggle()" @home="goView('analytics')" @feedback="showModal('support_modal')"
+        @logout="authStore.logout" />
+
+    <div class="app-shell" :class="authStore.isAuthenticated ? (sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[232px]') : ''">
     <div class="container mx-auto p-4 flex flex-col min-h-dvh"
-        :class="{ 'max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]': authStore.isAuthenticated }">
-        <header class="flex gap-2 justify-end mb-4 flex-wrap items-center">
+        :class="{ 'max-lg:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pt-0 lg:px-6 lg:max-w-none': authStore.isAuthenticated }">
+        <!-- Phones / tablets (and signed out): a compact header; on desktop the sidebar carries all of it. -->
+        <header class="flex gap-2 justify-end mb-4 flex-wrap items-center" :class="{ 'lg:hidden': authStore.isAuthenticated }">
             <a href="/" class="mr-auto flex items-center gap-2 rounded-field hover:bg-base-200 px-1.5 py-1 -ml-1.5" @click.prevent="goHome">
                 <img src="/logo.png" alt="" width="28" height="28" class="size-7 rounded-lg" />
                 <span class="font-semibold">FundsFlow</span>
             </a>
 
-            <a href="/docs/" target="_blank" rel="noopener"
-                class="btn btn-ghost btn-square tooltip tooltip-bottom"
-                :class="{ 'max-md:hidden': authStore.isAuthenticated }"
-                data-tip="Docs" aria-label="Docs (opens in a new tab)">
+            <a v-if="!authStore.isAuthenticated" href="/docs/" target="_blank" rel="noopener"
+                class="btn btn-ghost btn-square tooltip tooltip-bottom" data-tip="Docs" aria-label="Docs (opens in a new tab)">
                 <CircleHelp :size="24" />
             </a>
 
-            <button v-if="authStore.isAuthenticated" type="button" @click="agentStore.toggle()"
-                class="btn btn-ghost btn-square tooltip tooltip-bottom" data-tip="Assistant (/)" aria-label="Assistant"
-                aria-keyshortcuts="/ Control+K Meta+K" :aria-expanded="agentStore.isOpen" data-agent-toggle>
-                <Sparkles :size="24" />
-            </button>
-
             <template v-if="authStore.isAuthenticated">
-                <button type="button" @click="transactionsStore.openForm()"
-                    class="btn btn-primary hidden md:inline-flex" aria-label="Add Transaction">
-                    <Plus :size="20" />
-                    <span>Add Transaction</span>
-                </button>
-
-                <!-- Recurring, Tags, Types and Logout live in the phone's More sheet, so the header stays on one row. -->
-                <button type="button" @click="showModal('recurring_modal')"
-                    class="btn btn-ghost btn-square tooltip tooltip-bottom max-md:hidden" data-tip="Recurring"
-                    aria-label="Recurring">
-                    <Repeat :size="24" />
-                </button>
-
-                <button type="button" @click="showModal('tags_modal')"
-                    class="btn btn-ghost btn-square tooltip tooltip-bottom max-md:hidden" data-tip="Tags"
-                    aria-label="Tags">
-                    <Tag :size="24" />
-                </button>
-
-                <button type="button" @click="showModal('types_modal')"
-                    class="btn btn-ghost btn-square tooltip tooltip-bottom max-md:hidden" data-tip="Types"
-                    aria-label="Types">
-                    <Shapes :size="24" />
+                <!-- Recurring, Tags & Accounts, Types, Import and Logout live in the More sheet, so the header stays on one row. -->
+                <button type="button" @click="agentStore.toggle()"
+                    class="btn btn-ghost btn-square tooltip tooltip-bottom" data-tip="Assistant (/)" aria-label="Assistant"
+                    aria-keyshortcuts="/ Control+K Meta+K" :aria-expanded="agentStore.isOpen" data-agent-toggle>
+                    <Sparkles :size="24" />
                 </button>
 
                 <button type="button" @click="openSettings()"
-                    class="btn btn-ghost btn-square tooltip tooltip-bottom" data-tip="Settings"
-                    aria-label="Settings">
+                    class="btn btn-ghost btn-square tooltip tooltip-bottom" data-tip="Settings" aria-label="Settings">
                     <Settings :size="24" />
-                </button>
-
-                <button type="button" @click="authStore.logout"
-                    class="btn btn-ghost btn-square tooltip tooltip-bottom hover:text-error max-md:hidden"
-                    data-tip="Logout" aria-label="Logout" :disabled="authStore.isLoading">
-                    <span v-if="authStore.isLoading" class="loading loading-spinner"></span>
-                    <LogOut v-else :size="24" />
                 </button>
             </template>
 
@@ -87,10 +61,21 @@
         </header>
 
         <main>
-            <ImportView v-if="importRoute !== null" :uuid="importRoute" />
-            <template v-else>
-            <div class="flex gap-2 mb-3 items-center flex-wrap">
-                <div class="join" role="radiogroup" aria-label="Date range type">
+            <!-- Desktop top bar (sticky): period, tag filter and Ask AI. On phones the same controls wrap under the header. -->
+            <div class="app-topbar flex gap-2 mb-3 items-center flex-wrap"
+                :class="{ 'lg:sticky lg:top-0 lg:z-30 lg:-mx-6 lg:px-6 lg:min-h-16 lg:py-2.5 lg:mb-4 lg:border-b lg:border-base-300 lg:bg-base-100/90 lg:backdrop-blur': authStore.isAuthenticated, 'max-lg:hidden': importRoute !== null }">
+              <template v-if="importRoute === null">
+                <!-- Desktop: Week | Month | Year as text. -->
+                <div class="hidden lg:flex join p-0.5 rounded-field border border-base-300 bg-base-100" role="radiogroup" aria-label="Date range type">
+                    <button v-for="option in periodTypes" :key="option.value" type="button" role="radio"
+                        class="join-item btn btn-sm h-8 min-h-0 px-3 border-0 rounded-[calc(var(--radius-field)-2px)]! font-medium shadow-none"
+                        :class="dateSelectionType === option.value ? 'btn-primary font-semibold' : 'btn-ghost text-base-content/70'"
+                        :aria-checked="dateSelectionType === option.value" @click="setDateSelectionType(option.value)">
+                        {{ option.label }}
+                    </button>
+                </div>
+                <!-- Phones: compact icon segments. -->
+                <div class="join lg:hidden" role="radiogroup" aria-label="Date range type">
                     <button v-for="option in periodTypes" :key="option.value" type="button" role="radio"
                         class="join-item btn btn-square border-base-300 tooltip tooltip-bottom"
                         :class="dateSelectionType === option.value ? 'btn-primary' : 'bg-base-100 hover:bg-base-200'"
@@ -101,7 +86,7 @@
                 </div>
 
                 <div class="flex items-center gap-1 min-w-0 max-sm:flex-1">
-                    <button type="button" class="btn btn-ghost btn-square" @click="shiftPeriod(-1)"
+                    <button type="button" class="btn btn-ghost btn-square lg:btn-sm" @click="shiftPeriod(-1)"
                         aria-label="Previous period">
                         <ChevronLeft :size="20" />
                     </button>
@@ -114,7 +99,7 @@
                             prevent-min-max-navigation :year-range="[2020, 2040]" :hide-input-icon="true" ref="datePicker">
                             <template #dp-input="{ isMenuOpen }">
                                 <button type="button"
-                                    class="btn btn-ghost w-full sm:w-52 px-2 text-base sm:text-lg font-semibold gap-1 flex-nowrap"
+                                    class="btn btn-ghost w-full sm:w-52 px-2 text-base sm:text-lg lg:text-base lg:btn-sm lg:h-9 font-semibold gap-1 flex-nowrap"
                                     :aria-expanded="isMenuOpen" aria-haspopup="dialog">
                                     <span class="truncate sm:hidden">{{ periodLabelShort }}</span>
                                     <span class="truncate hidden sm:inline">{{ periodLabel }}</span>
@@ -125,7 +110,7 @@
                         </VueDatePicker>
                     </div>
 
-                    <button type="button" class="btn btn-ghost btn-square" @click="shiftPeriod(1)"
+                    <button type="button" class="btn btn-ghost btn-square lg:btn-sm" @click="shiftPeriod(1)"
                         aria-label="Next period">
                         <ChevronRight :size="20" />
                     </button>
@@ -134,7 +119,7 @@
                 <PopoverMenu v-model="tagFilterOpen" label="Filter tags" root-class="max-md:basis-full max-md:w-full md:basis-auto">
                     <template #trigger="{ toggle, open }">
                         <button type="button"
-                            class="btn border-base-300 text-base-content/50 text-sm max-md:w-full"
+                            class="btn border-base-300 text-base-content/50 text-sm max-md:w-full lg:btn-sm lg:h-9 lg:bg-base-100 lg:text-base-content/80 lg:font-medium"
                             :aria-expanded="open" aria-haspopup="dialog" @click="toggle">
                             <Tag :size="16" />
                             Filter tags
@@ -168,9 +153,22 @@
                         Clear
                     </button>
                 </div>
+              </template>
+                <div v-else class="hidden lg:flex items-center gap-2 font-semibold">
+                    <Upload :size="18" class="text-base-content/60" />
+                    Import
+                </div>
+
+                <button v-if="authStore.isAuthenticated" type="button"
+                    class="hidden lg:inline-flex btn btn-sm h-9 ml-auto gap-1.5 border-primary/40 bg-primary/10 hover:bg-primary/20 font-semibold"
+                    :aria-expanded="agentStore.isOpen" aria-label="Ask AI" data-agent-toggle @click="agentStore.toggle()">
+                    <Sparkles :size="16" />
+                    Ask AI
+                </button>
             </div>
 
-            <GroupedTabs :groups="viewGroups" :model-value="currentKey" @update:model-value="goView" />
+            <ImportView v-if="importRoute !== null" :uuid="importRoute" />
+            <template v-else>
             <GroupSegments :groups="viewGroups" :active-group="activeGroup" :model-value="currentKey"
                 @update:model-value="goView" />
 
@@ -191,6 +189,7 @@
             @tags="showModal('tags_modal'); moreOpen = false" @types="showModal('types_modal'); moreOpen = false" @feedback="showModal('support_modal'); moreOpen = false"
             @logout="authStore.logout" />
     </div>
+    </div>
 </template>
 
 <script setup>
@@ -202,33 +201,32 @@ import {
     CalendarDays,
     CalendarFold,
     CalendarRange,
+    ChartPie,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     CircleHelp,
     LayoutDashboard,
+    List,
     LogIn,
-    LogOut,
-    PiggyBank,
-    Plus,
-    Presentation,
     Repeat,
     Settings,
     Shapes,
     Sparkles,
-    Table,
     Tag,
     Tags,
+    Target,
     TrendingUp,
+    Upload,
     X,
 } from '@lucide/vue'
 import { computed, defineAsyncComponent, markRaw, nextTick, onMounted, provide, ref, watch } from 'vue'
 import AgentDrawer from './components/AgentDrawer.vue'
 import AppFooter from './components/AppFooter.vue'
+import AppSidebar from './components/AppSidebar.vue'
 import BootLoader from './components/BootLoader.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import GroupDock from './components/GroupDock.vue'
-import GroupedTabs from './components/GroupedTabs.vue'
 import GroupSegments from './components/GroupSegments.vue'
 import ImportView from './components/ImportView.vue'
 import PopoverMenu from './components/PopoverMenu.vue'
@@ -320,27 +318,86 @@ window.addEventListener('popstate', () => {
     importRoute.value = parseImportRoute()
 })
 
+// View keys stay stable (saved state, assistant context, report sections); only the labels changed:
+// analytics = Dashboard, list = Transactions, tags = Breakdown, budgets = Goals & Limits.
 const viewItems = {
-    analytics: { key: 'analytics', label: 'Analytics', icon: markRaw(Presentation), tab: Analytics },
+    analytics: { key: 'analytics', label: 'Dashboard', icon: markRaw(LayoutDashboard), tab: Analytics },
+    list: { key: 'list', label: 'Transactions', icon: markRaw(List), tab: TableTab },
     calendar: { key: 'calendar', label: 'Calendar', icon: markRaw(CalendarDays), tab: CalendarTab },
-    list: { key: 'list', label: 'List', icon: markRaw(Table), tab: TableTab },
-    budgets: { key: 'budgets', label: 'Budgets', icon: markRaw(PiggyBank), tab: Budgets },
-    tags: { key: 'tags', label: 'Tags', icon: markRaw(Tags), tab: TagDistribution },
     flow: { key: 'flow', label: 'Flow', icon: markRaw(ArrowLeftRight), tab: MoneyFlow },
     trend: { key: 'trend', label: 'Trend', icon: markRaw(TrendingUp), tab: BalanceTrend },
+    tags: { key: 'tags', label: 'Breakdown', icon: markRaw(ChartPie), tab: TagDistribution },
+    budgets: { key: 'budgets', label: 'Goals & Limits', icon: markRaw(Target), tab: Budgets },
 }
+// Phone dock groups (each group's views become segments under the period bar).
 const viewGroups = [
     {
         id: 'overview',
         label: 'Overview',
         icon: markRaw(LayoutDashboard),
-        items: [viewItems.analytics, viewItems.calendar, viewItems.list],
+        items: [viewItems.analytics, viewItems.list, viewItems.calendar],
     },
-    { id: 'plan', label: 'Plan', icon: markRaw(PiggyBank), items: [viewItems.budgets, viewItems.tags] },
-    { id: 'charts', label: 'Charts', icon: markRaw(TrendingUp), items: [viewItems.flow, viewItems.trend] },
+    {
+        id: 'insights',
+        label: 'Insights',
+        icon: markRaw(TrendingUp),
+        items: [viewItems.flow, viewItems.trend, viewItems.tags],
+    },
+    { id: 'plan', label: 'Goals', icon: markRaw(Target), items: [viewItems.budgets] },
 ]
+
+// Desktop sidebar: views switch the tab, the rest open their manager (modal / drawer / route).
+const sidebarSections = [
+    { id: 'main', items: [viewItems.analytics, viewItems.list, viewItems.calendar] },
+    { id: 'insights', label: 'Insights', items: [viewItems.flow, viewItems.trend, viewItems.tags] },
+    {
+        id: 'plan',
+        label: 'Plan',
+        items: [
+            viewItems.budgets,
+            { key: 'recurring', label: 'Recurring', icon: markRaw(Repeat), modal: 'recurring_modal' },
+        ],
+    },
+    {
+        id: 'library',
+        label: 'Library',
+        items: [
+            { key: 'tags-accounts', label: 'Tags & Accounts', icon: markRaw(Tags), modal: 'tags_modal' },
+            { key: 'types', label: 'Types', icon: markRaw(Shapes), modal: 'types_modal' },
+        ],
+    },
+]
+const sidebarFooter = [
+    { key: 'import', label: 'Import', icon: markRaw(Upload), action: 'import' },
+    { key: 'settings', label: 'Settings', icon: markRaw(Settings), action: 'settings' },
+]
+
+const SIDEBAR_KEY = 'ff:sidebar-collapsed'
+const readSidebarCollapsed = () => {
+    try {
+        return localStorage.getItem(SIDEBAR_KEY) === '1'
+    } catch {
+        return false
+    }
+}
+const sidebarCollapsed = ref(readSidebarCollapsed())
+watch(sidebarCollapsed, (value) => {
+    try {
+        localStorage.setItem(SIDEBAR_KEY, value ? '1' : '0')
+    } catch {
+        // Private mode: the choice just lasts for this visit.
+    }
+})
+
+function selectSidebarItem(item) {
+    if (item.modal) return showModal(item.modal)
+    if (item.action === 'import') return goImport()
+    if (item.action === 'settings') return openSettings()
+    goView(item.key)
+}
+
 const LAST_TABS_KEY = 'ff:last-tabs'
-const defaultLastTabs = { overview: 'analytics', plan: 'budgets', charts: 'flow' }
+const defaultLastTabs = { overview: 'analytics', insights: 'flow', plan: 'budgets' }
 const readLastTabs = () => {
     try {
         return { ...defaultLastTabs, ...JSON.parse(sessionStorage.getItem(LAST_TABS_KEY) || '{}') }
@@ -384,7 +441,10 @@ const goView = (key) => {
 
 const selectGroup = (id) => {
     moreOpen.value = false
-    const key = lastByGroup.value[id] || viewGroups.find((g) => g.id === id)?.items[0]?.key
+    const group = viewGroups.find((g) => g.id === id)
+    const last = lastByGroup.value[id]
+    // Saved tabs from the old grouping may point outside the group now.
+    const key = group?.items.some((item) => item.key === last) ? last : group?.items[0]?.key
     if (key) goView(key)
 }
 

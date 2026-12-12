@@ -1,35 +1,27 @@
 <template>
-    <div v-if="!typeLocked" class="join w-full mb-4" role="group" aria-label="Budget type">
-        <button type="button" class="btn join-item flex-1 gap-1" :class="{ 'btn-active btn-primary': !goal }"
-            :aria-pressed="!goal" @click="form.type = 'limit'">
-            <Gauge :size="18" />
-            Limit
-        </button>
-        <button type="button" class="btn join-item flex-1 gap-1" :class="{ 'btn-active btn-primary': goal }"
-            :aria-pressed="goal" @click="form.type = 'goal'">
-            <Target :size="18" />
-            Goal
-        </button>
-    </div>
-
-    <template v-if="goal">
-        <div class="mb-1.5 text-xs font-semibold">Goal type</div>
-        <div v-if="!form.id" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-4" role="radiogroup" aria-label="Goal type">
-            <button v-for="option in kindOptions" :key="option.value" type="button" role="radio"
-                class="btn h-auto min-h-0 flex-col gap-1 px-1 py-2 text-xs font-medium goal-kind"
-                :class="kind === option.value ? 'btn-primary' : 'btn-soft'" :aria-checked="kind === option.value"
-                :title="option.hint" @click="setKind(option.value)">
-                <component :is="option.icon" :size="18" />
-                {{ option.label }}
+    <!-- One flat picker: a spending limit or any goal kind is a single click. -->
+    <template v-if="!typeLocked && !form.id">
+        <div class="mb-1.5 text-xs font-semibold">Type</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4" role="radiogroup" aria-label="Type">
+            <button v-for="option in typeOptions" :key="option.value" type="button" role="radio"
+                class="type-tile" :class="{ 'type-tile--active': pickedType === option.value }"
+                :aria-checked="pickedType === option.value" @click="selectType(option.value)">
+                <span class="type-tile__icon">
+                    <component :is="option.icon" :size="16" />
+                </span>
+                <span class="min-w-0">
+                    <span class="block text-sm font-semibold leading-tight">{{ option.label }}</span>
+                    <span class="block text-xs text-base-content/60 leading-tight mt-0.5">{{ option.hint }}</span>
+                </span>
             </button>
         </div>
-        <div v-else class="mb-4">
-            <span class="badge badge-soft badge-primary gap-1">
-                <component :is="kindIcon" :size="14" />
-                {{ kindLabel }}
-            </span>
-        </div>
     </template>
+    <div v-else class="mb-4">
+        <span class="badge badge-soft badge-primary gap-1">
+            <component :is="currentOption.icon" :size="14" />
+            {{ currentOption.label }}
+        </span>
+    </div>
 
     <div v-if="goal && kind === 'savings' && !form.id && !form.title?.trim()" class="mb-3">
         <div class="mb-1.5 text-xs font-semibold">Start from</div>
@@ -234,11 +226,39 @@ const limitByOptions = [
 
 const goal = computed(() => form.value.type === 'goal')
 
+// Short hints for the type tiles (2-3 words each).
+const TYPE_HINTS = {
+    limit: 'Cap per period',
+    savings: 'Reach a target',
+    runway: 'Months covered',
+    streak: 'Days under a cap',
+    debt: 'Count down to 0',
+    savings_rate: 'Keep % of income',
+}
+
 const KIND_ICONS = { savings: Target, runway: LifeBuoy, streak: Flame, debt: Landmark, savings_rate: Percent }
 const kindOptions = GOAL_KINDS.map((option) => ({ ...option, icon: KIND_ICONS[option.value] }))
 const kind = computed(() => form.value.goal_type || 'savings')
 const kindIcon = computed(() => KIND_ICONS[kind.value] ?? Target)
 const kindLabel = computed(() => GOAL_KINDS.find((option) => option.value === kind.value)?.label ?? 'Savings')
+
+const typeOptions = [
+    { value: 'limit', label: 'Spending Limit', hint: TYPE_HINTS.limit, icon: Gauge },
+    ...kindOptions.map((option) => ({ ...option, hint: TYPE_HINTS[option.value] ?? option.hint })),
+]
+const pickedType = computed(() => (goal.value ? kind.value : 'limit'))
+const currentOption = computed(() =>
+    goal.value ? { label: kindLabel.value, icon: kindIcon.value } : { label: 'Spending Limit', icon: Gauge },
+)
+
+const selectType = (value) => {
+    if (value === 'limit') {
+        form.value.type = 'limit'
+        return
+    }
+    form.value.type = 'goal'
+    setKind(value)
+}
 
 const setKind = (value) => {
     if (form.value.goal_type === value) return
@@ -421,3 +441,55 @@ const calendarStart = computed(() => {
     return start
 })
 </script>
+
+<style scoped>
+.type-tile {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.625rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background: var(--color-base-100);
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.type-tile:hover {
+    background: var(--color-base-200);
+}
+
+.type-tile:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+}
+
+.type-tile--active,
+.type-tile--active:hover {
+    border-color: var(--color-primary);
+    background: color-mix(in oklab, var(--color-primary) 15%, var(--color-base-100));
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.type-tile__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: var(--radius-field);
+    background: var(--color-base-200);
+    color: var(--color-base-content);
+    transition: background-color 0.2s ease;
+}
+
+.type-tile--active .type-tile__icon {
+    background: var(--color-primary);
+    color: var(--color-primary-content);
+}
+</style>

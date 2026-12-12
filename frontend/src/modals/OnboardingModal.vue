@@ -27,7 +27,7 @@
 
                 <button type="button" class="btn btn-outline btn-info" @click="go('tags')">
                     <Tag :size="20" />
-                    Manage tags
+                    Tags &amp; Accounts
                 </button>
 
                 <button type="button" class="btn btn-ghost btn-sm" @click="finish('dismissed')">

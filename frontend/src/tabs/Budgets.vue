@@ -1,7 +1,16 @@
 <template>
-    <EmptyState v-if="!budgetsStore.budgets.length" :icon="PiggyBank" title="No budgets or goals yet"
-        description="Set a spending limit on a few tags, or a savings goal to see how close you are"
-        action-label="Add Budget or Goal" @action="openAdd" />
+    <div class="flex items-center justify-between gap-2 mb-4 report-hide">
+        <h2 class="text-xl font-semibold tracking-tight">Goals &amp; Limits</h2>
+        <button v-if="budgetsStore.budgets.length" type="button" class="btn btn-primary btn-sm" aria-label="New goal or limit"
+            @click="openAdd">
+            <Plus :size="18" />
+            New
+        </button>
+    </div>
+
+    <EmptyState v-if="!budgetsStore.budgets.length" :icon="Target" title="No goals or limits yet"
+        description="Set a spending limit on a few tags, or a goal to see how close you are"
+        action-label="New" @action="openAdd" />
 
     <template v-else>
         <template v-if="goals.length">
@@ -21,12 +30,6 @@
 
             <div class="flex items-center justify-between gap-2 mb-2">
                 <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60">Goals</h3>
-                <button type="button" class="btn btn-primary btn-sm report-hide" aria-label="Add Budget or Goal"
-                    @click="openAdd">
-                    <Plus :size="20" />
-                    <span class="max-sm:hidden">Add Budget or Goal</span>
-                    <span class="sm:hidden">Add</span>
-                </button>
             </div>
             <div v-if="activeGoalCards.length" class="grid grid-cols-1 md:grid-cols-2 gap-3"
                 :class="{ 'mb-3': completedGoalCards.length, 'mb-5': !completedGoalCards.length && limits.length }">
@@ -49,12 +52,6 @@
 
         <div v-if="limits.length || !goals.length" class="flex items-center justify-between gap-2 mb-2">
             <h3 class="text-sm font-semibold uppercase tracking-wide text-base-content/60">Spending limits</h3>
-            <button v-if="!goals.length" type="button" class="btn btn-primary btn-sm report-hide"
-                aria-label="Add Budget or Goal" @click="openAdd">
-                <Plus :size="20" />
-                <span class="max-sm:hidden">Add Budget or Goal</span>
-                <span class="sm:hidden">Add</span>
-            </button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <LimitCard v-for="budget in limitCards" :key="budget.id" :budget="budget" @edit="openEdit"
@@ -64,7 +61,7 @@
 </template>
 
 <script setup>
-import { Flag, PiggyBank, Plus } from '@lucide/vue'
+import { Flag, Plus, Target } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import GoalCard from '../components/budgets/GoalCard.vue'
 import LimitCard from '../components/budgets/LimitCard.vue'

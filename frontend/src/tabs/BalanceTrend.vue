@@ -19,7 +19,7 @@
                 :hint="item.hint" :hint-placement="item.hintPlacement" :compare="compare && hasPrevious" />
         </div>
 
-        <div class="card card-border border-base-300 bg-base-100 min-w-0 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <div class="card card-border border-base-300 bg-base-100 min-w-0 max-lg:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
             <div class="card-body gap-3 p-3 sm:p-6 max-md:pb-4">
                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                     <h2 class="card-title text-base sm:text-lg min-w-0 gap-2">

@@ -9,7 +9,7 @@
         </header>
 
         <section v-if="sections.analytics" class="report-section">
-            <h2 class="report-tab-title">Analytics</h2>
+            <h2 class="report-tab-title">Dashboard</h2>
             <Analytics :dateRange="dateRange" />
         </section>
 
@@ -19,17 +19,17 @@
         </section>
 
         <section v-if="sections.budgets" class="report-section">
-            <h2 class="report-tab-title">Budgets</h2>
+            <h2 class="report-tab-title">Goals &amp; Limits</h2>
             <Budgets />
         </section>
 
         <section v-if="sections.tags" class="report-section">
-            <h2 class="report-tab-title">Tags · Donuts</h2>
+            <h2 class="report-tab-title">Breakdown · Donuts</h2>
             <TagDistribution :dateRange="dateRange" forced-view-mode="donuts" />
         </section>
 
         <section v-if="sections.tags" class="report-section">
-            <h2 class="report-tab-title">Tags · List</h2>
+            <h2 class="report-tab-title">Breakdown · List</h2>
             <TagDistribution :dateRange="dateRange" forced-view-mode="list" />
         </section>
 
@@ -44,7 +44,7 @@
         </section>
 
         <section v-if="sections.list" class="report-section">
-            <h2 class="report-tab-title">List</h2>
+            <h2 class="report-tab-title">Transactions</h2>
             <TableTab :dateRange="dateRange" />
         </section>
     </div>

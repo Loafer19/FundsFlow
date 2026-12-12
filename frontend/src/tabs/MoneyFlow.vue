@@ -25,9 +25,9 @@
                 :lower-is-better="item.lowerIsBetter" />
         </div>
 
-        <div class="card card-border border-base-300 bg-base-100 min-w-0 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <div class="card card-border border-base-300 bg-base-100 min-w-0 max-lg:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
             <div class="card-body gap-3 p-3 sm:p-6 max-md:pb-6">
-                <div class="h-56 sm:h-96 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
+                <div class="h-56 sm:h-96 max-lg:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]">
                     <BarChart :balances="moneyFlow" :previous="compare && hasPrevious ? previousFlow : null"
                         :label-format="groupBy === 'month' ? monthTick : undefined"
                         :tooltip-format="groupBy === 'month' ? monthTitle : undefined" legend fill clickable

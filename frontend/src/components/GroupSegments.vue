@@ -1,6 +1,6 @@
 <template>
-    <div class="mb-4 md:hidden">
-        <SegmentedControl v-if="segments.length" :options="segments" :label="activeLabel" size="sm"
+    <div v-if="segments.length > 1" class="mb-4 lg:hidden">
+        <SegmentedControl :options="segments" :label="activeLabel" size="sm" block
             v-model="segmentProxy" />
     </div>
 </template>

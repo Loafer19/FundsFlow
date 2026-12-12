@@ -41,7 +41,7 @@ const dockClearance = () => {
     if (!dock) return 0
 
     const rect = dock.getBoundingClientRect()
-    // md:hidden leaves a 0×0 box; don't treat that as "the dock is at y=0".
+    // lg:hidden leaves a 0×0 box; don't treat that as "the dock is at y=0".
     if (rect.height < 8 || rect.width < 8) return 0
 
     return Math.max(0, window.innerHeight - rect.top) + 8
