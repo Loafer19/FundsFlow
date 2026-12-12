@@ -2,16 +2,13 @@
     <Toasts />
     <ConfirmDialog />
     <AuthModal />
-    <TagsModal />
     <TagFormModal />
-    <TypesModal />
     <TypeAnalyticsModal />
     <TransactionFormModal />
     <AttachmentPreviewModal />
 
     <BudgetAddModal />
     <BudgetEditModal />
-    <RecurringModal />
     <RecurringFormModal />
     <SettingsDrawer />
     <OnboardingModal />
@@ -63,13 +60,14 @@
         <main>
             <!-- Desktop top bar (sticky): period, tag filter and Ask AI. On phones the same controls wrap under the header. -->
             <div class="app-topbar flex gap-2 mb-3 items-center flex-wrap"
-                :class="{ 'lg:sticky lg:top-0 lg:z-30 lg:-mx-6 lg:px-6 lg:min-h-16 lg:py-2.5 lg:mb-4 lg:border-b lg:border-base-300 lg:bg-base-100/90 lg:backdrop-blur': authStore.isAuthenticated, 'max-lg:hidden': importRoute !== null }">
-              <template v-if="importRoute === null">
+                :class="{ 'lg:sticky lg:top-0 lg:z-30 lg:-mx-6 lg:px-6 lg:min-h-16 lg:py-2.5 lg:mb-4 lg:border-b lg:border-base-300 lg:bg-base-100/90 lg:backdrop-blur': authStore.isAuthenticated, 'max-lg:hidden': importRoute !== null || isStandaloneView }">
+              <template v-if="importRoute === null && !isStandaloneView">
                 <!-- Desktop: Week | Month | Year as text. -->
-                <div class="hidden lg:flex join p-0.5 rounded-field border border-base-300 bg-base-100" role="radiogroup" aria-label="Date range type">
+                <!-- Three equal columns and one font weight: switching changes colors only, never the width. -->
+                <div class="period-switch hidden lg:inline-grid grid-cols-3 gap-[3px] h-9 box-border p-[3px] rounded-field border border-base-300 bg-base-100" role="radiogroup" aria-label="Date range type">
                     <button v-for="option in periodTypes" :key="option.value" type="button" role="radio"
-                        class="join-item btn btn-sm h-8 min-h-0 px-3 border-0 rounded-[calc(var(--radius-field)-2px)]! font-medium shadow-none"
-                        :class="dateSelectionType === option.value ? 'btn-primary font-semibold' : 'btn-ghost text-base-content/70'"
+                        class="btn btn-sm h-[28px] min-h-0 px-3.5 border-0 font-medium shadow-none"
+                        :class="dateSelectionType === option.value ? 'btn-primary' : 'btn-ghost text-base-content/70'"
                         :aria-checked="dateSelectionType === option.value" @click="setDateSelectionType(option.value)">
                         {{ option.label }}
                     </button>
@@ -154,7 +152,7 @@
                     </button>
                 </div>
               </template>
-                <div v-else class="hidden lg:flex items-center gap-2 font-semibold">
+                <div v-else-if="importRoute !== null" class="hidden lg:flex items-center gap-2 font-semibold">
                     <Upload :size="18" class="text-base-content/60" />
                     Import
                 </div>
@@ -169,7 +167,7 @@
 
             <ImportView v-if="importRoute !== null" :uuid="importRoute" />
             <template v-else>
-            <GroupSegments :groups="viewGroups" :active-group="activeGroup" :model-value="currentKey"
+            <GroupSegments v-if="!isStandaloneView" :groups="viewGroups" :active-group="activeGroup" :model-value="currentKey"
                 @update:model-value="goView" />
 
             <!-- First data load: a loader instead of the tab (its empty state would flash). Invisible for the
@@ -184,9 +182,9 @@
 
         <GroupDock v-if="authStore.isAuthenticated" :groups="viewGroups" :active-group="activeGroup"
             v-model:more-open="moreOpen" @select-group="selectGroup" @add="transactionsStore.openForm()"
-            @import="goImport(); moreOpen = false" @recurring="showModal('recurring_modal'); moreOpen = false"
+            @import="goImport(); moreOpen = false" @recurring="goView('recurring')"
             @settings="openSettings(); moreOpen = false" @assistant="agentStore.toggle(); moreOpen = false"
-            @tags="showModal('tags_modal'); moreOpen = false" @types="showModal('types_modal'); moreOpen = false" @feedback="showModal('support_modal'); moreOpen = false"
+            @tags="goView('tags-accounts')" @types="goView('types')" @feedback="showModal('support_modal'); moreOpen = false"
             @logout="authStore.logout" />
     </div>
     </div>
@@ -240,20 +238,18 @@ import BudgetAddModal from './modals/BudgetAddModal.vue'
 import BudgetEditModal from './modals/BudgetEditModal.vue'
 import OnboardingModal from './modals/OnboardingModal.vue'
 import RecurringFormModal from './modals/RecurringFormModal.vue'
-import RecurringModal from './modals/RecurringModal.vue'
 import SupportModal from './modals/SupportModal.vue'
 import TagFormModal from './modals/TagFormModal.vue'
-import TagsModal from './modals/TagsModal.vue'
 import TransactionFormModal from './modals/TransactionFormModal.vue'
 import TypeAnalyticsModal from './modals/TypeAnalyticsModal.vue'
-import TypesModal from './modals/TypesModal.vue'
 import { useAgentStore } from './services/agent.js'
 import { useAuthStore } from './services/auth.js'
 import { bootstrapStores, isBootstrapping } from './services/bootstrap.js'
 import { useBudgetsStore } from './services/budgets.js'
 import { resetCachedNotice } from './services/cache.js'
+import { askConfirm } from './services/confirmDialog.js'
 import { parseLocalDate, toLocalDateStr } from './services/formatters.js'
-import { closeSettings, openSettingsTab, showModal } from './services/modal.js'
+import { closeSettings, openSettingsTab, showModal, viewRequest } from './services/modal.js'
 import { reportOnboarding, shouldShowOnboarding, syncOnboardingFromUser } from './services/onboarding.js'
 import { useRecurringTransactionsStore } from './services/recurringTransactions.js'
 import { lazyImport } from './services/staleChunk.js'
@@ -270,6 +266,7 @@ import {
 } from './services/telegramWebApp.js'
 import { useTransactionsStore } from './services/transactions.js'
 import { patchUiState, readUiState } from './services/uiState.js'
+import { typesUnsaved } from './services/unsaved.js'
 import { hasUnseenWhatsNew, markWhatsNewSeen } from './services/whatsNew.js'
 import Analytics from './tabs/Analytics.vue'
 import TabLoadError from './tabs/TabLoadError.vue'
@@ -294,6 +291,9 @@ const CalendarTab = lazyTab(() => import('./tabs/Calendar.vue'))
 const MoneyFlow = lazyTab(() => import('./tabs/MoneyFlow.vue'))
 const TableTab = lazyTab(() => import('./tabs/TableTab.vue'))
 const TagDistribution = lazyTab(() => import('./tabs/TagDistribution.vue'))
+const TypesTab = lazyTab(() => import('./tabs/Types.vue'))
+const TagsTab = lazyTab(() => import('./tabs/Tags.vue'))
+const RecurringTab = lazyTab(() => import('./tabs/Recurring.vue'))
 
 const authStore = useAuthStore()
 const agentStore = useAgentStore()
@@ -328,6 +328,10 @@ const viewItems = {
     trend: { key: 'trend', label: 'Trend', icon: markRaw(TrendingUp), tab: BalanceTrend },
     tags: { key: 'tags', label: 'Breakdown', icon: markRaw(ChartPie), tab: TagDistribution },
     budgets: { key: 'budgets', label: 'Goals & Limits', icon: markRaw(Target), tab: Budgets },
+    // Pages of the Plan and Library sections: in the sidebar and in More, but in no dock group.
+    recurring: { key: 'recurring', label: 'Recurring', icon: markRaw(Repeat), tab: RecurringTab },
+    'tags-accounts': { key: 'tags-accounts', label: 'Tags & Accounts', icon: markRaw(Tags), tab: TagsTab },
+    types: { key: 'types', label: 'Types', icon: markRaw(Shapes), tab: TypesTab },
 }
 // Phone dock groups (each group's views become segments under the period bar).
 const viewGroups = [
@@ -353,18 +357,12 @@ const sidebarSections = [
     {
         id: 'plan',
         label: 'Plan',
-        items: [
-            viewItems.budgets,
-            { key: 'recurring', label: 'Recurring', icon: markRaw(Repeat), modal: 'recurring_modal' },
-        ],
+        items: [viewItems.budgets, viewItems.recurring],
     },
     {
         id: 'library',
         label: 'Library',
-        items: [
-            { key: 'tags-accounts', label: 'Tags & Accounts', icon: markRaw(Tags), modal: 'tags_modal' },
-            { key: 'types', label: 'Types', icon: markRaw(Shapes), modal: 'types_modal' },
-        ],
+        items: [viewItems['tags-accounts'], viewItems.types],
     },
 ]
 const sidebarFooter = [
@@ -415,8 +413,11 @@ const currentKey = computed(() => {
     const found = Object.values(viewItems).find((item) => item.tab === selectedTab.value)
     return found?.key || 'analytics'
 })
+// Pages that belong to no dock group (they have no period bar or view segments).
+const STANDALONE_VIEWS = ['recurring', 'tags-accounts', 'types']
+const isStandaloneView = computed(() => importRoute.value === null && STANDALONE_VIEWS.includes(currentKey.value))
 const activeGroup = computed(() => {
-    if (importRoute.value !== null) return ''
+    if (importRoute.value !== null || isStandaloneView.value) return ''
     const group = viewGroups.find((g) => g.items.some((item) => item.key === currentKey.value))
     return group?.id || 'overview'
 })
@@ -429,7 +430,31 @@ const leaveImport = () => {
     }
 }
 
+// Leaving the Types page with unsaved edits asks first; every other way out goes straight through.
+const confirmLeaveTypes = () =>
+    askConfirm({
+        title: 'Discard changes?',
+        message: "Your edits to the type haven't been saved.",
+        actionLabel: 'Discard',
+        danger: true,
+    })
+const guardLeave = (go) => {
+    if (!typesUnsaved.value) return go()
+    confirmLeaveTypes().then((ok) => {
+        if (ok) {
+            typesUnsaved.value = false
+            go()
+        }
+    })
+}
+
 const goView = (key) => {
+    if (!viewItems[key]) return
+    if (key === currentKey.value) return switchView(key)
+    guardLeave(() => switchView(key))
+}
+
+const switchView = (key) => {
     const item = viewItems[key]
     if (!item) return
     selectedTab.value = item.tab
@@ -450,7 +475,7 @@ const selectGroup = (id) => {
 
 const goHome = () => {
     moreOpen.value = false
-    leaveImport()
+    guardLeave(leaveImport)
 }
 
 const openSettings = () => openSettingsTab()
@@ -458,9 +483,16 @@ const openSettings = () => openSettingsTab()
 const goImport = () => {
     moreOpen.value = false
     closeSettings()
-    window.history.pushState({}, '', '/import')
-    importRoute.value = ''
+    guardLeave(() => {
+        window.history.pushState({}, '', '/import')
+        importRoute.value = ''
+    })
 }
+
+// Other parts of the app (Settings, old modal calls) ask for a page through the modal service.
+watch(viewRequest, (request) => {
+    if (request) goView(request.key)
+})
 
 watch(currentKey, (key) => {
     const group = viewGroups.find((g) => g.items.some((item) => item.key === key))

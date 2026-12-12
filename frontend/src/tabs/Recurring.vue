@@ -1,15 +1,13 @@
 <template>
-    <dialog id="recurring_modal" class="modal" aria-labelledby="recurring_modal_title" @close="recurringStore.clearFilter()">
-        <div class="modal-box max-w-xl">
-            <ModalHeader title-id="recurring_modal_title" :icon="Repeat">
-                Recurring
-                <template #actions>
-                    <button type="button" @click="recurringStore.openForm()" class="btn btn-primary btn-sm">
-                        <Plus :size="20" />
-                        Add Recurring
-                    </button>
-                </template>
-            </ModalHeader>
+    <section class="min-w-0 max-w-5xl" aria-labelledby="recurring_page_title">
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <h2 id="recurring_page_title" class="text-xl font-semibold tracking-tight">Recurring</h2>
+                <button type="button" @click="recurringStore.openForm()" class="btn btn-primary btn-sm" aria-label="New recurring">
+                    <Plus :size="20" />
+                    <span class="max-sm:hidden">New recurring</span>
+                    <span class="sm:hidden">New</span>
+                </button>
+            </div>
 
             <div v-if="filterType" class="mb-3">
                 <button type="button" class="btn btn-sm btn-soft gap-1" :aria-label="`Clear ${filterType.name} filter`"
@@ -21,12 +19,12 @@
             </div>
 
             <EmptyState v-if="!recurringStore.rules.length" :icon="Repeat" title="No recurring transactions yet"
-                description="Add rent, salary, or a subscription with Add Recurring above" />
+                description="Add rent, salary, or a subscription with New recurring above" />
 
             <EmptyState v-else-if="!recurringStore.visibleRules.length" :icon="Repeat"
                 title="No matching recurring" :description="filterType ? `No ${filterType.name} rules` : 'Nothing to show'" />
 
-            <ul v-else class="flex flex-col divide-y divide-base-300">
+            <ul v-else class="flex flex-col divide-y divide-base-300 rounded-box border border-base-300 bg-base-100 px-3 sm:px-4">
                 <li v-for="rule in recurringStore.visibleRules" :key="rule.id"
                     class="flex cursor-pointer items-center gap-2 py-2.5 transition-opacity duration-200"
                     :class="{ 'opacity-60': !rule.active }" @click="recurringStore.openForm(rule)">
@@ -68,18 +66,13 @@
                     </span>
                 </li>
             </ul>
-        </div>
-        <form method="dialog" class="modal-backdrop">
-            <button>close</button>
-        </form>
-    </dialog>
+    </section>
 </template>
 
 <script setup>
 import { ArrowLeftRight, Plus, Repeat } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import EmptyState from './../components/EmptyState.vue'
-import ModalHeader from '../components/ModalHeader.vue'
 import RecurringMenu from '../components/RecurringMenu.vue'
 import TypeSegments from '../components/TypeSegments.vue'
 import { today } from '../services/clock.js'
@@ -96,6 +89,9 @@ const filterType = computed(() => {
     if (recurringStore.filterTypeId === 'none') return { name: 'No type', emoji: '' }
     return typesStore.byId(recurringStore.filterTypeId)
 })
+
+// The type filter (set from the dashboard card) only lasts while the page is open.
+onBeforeUnmount(() => recurringStore.clearFilter())
 
 const frequencyLabel = (frequency) => frequency.charAt(0).toUpperCase() + frequency.slice(1)
 

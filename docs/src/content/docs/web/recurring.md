@@ -5,7 +5,7 @@ description: Automate rent, salary, and subscriptions with FundsFlow recurring r
 
 Recurring rules add transactions automatically — rent, salary, subscriptions.
 
-Open **Recurring** in the sidebar (under **Plan**; on a phone, **More → Recurring**), then **Add Recurring**:
+Open **Recurring** in the sidebar (under **Plan**; on a phone, **More → Recurring**), then **New recurring**:
 
 - **Amount** (income or expense), **tags**, and an optional **note**.
 - **Frequency** — **Daily**, **Weekly**, **Monthly**, or **Yearly**.

@@ -59,7 +59,7 @@ import { computed, ref } from 'vue'
 import ModalHeader from '../components/ModalHeader.vue'
 import { apiErrorMessage } from '../services/formatters'
 import { openTelegramLinkBot } from '../services/identities'
-import { showModal } from '../services/modal'
+import { showView } from '../services/modal'
 import { isOnboardingDone, markOnboardingDone, reportOnboarding } from '../services/onboarding.js'
 import { useTagsStore } from '../services/tags'
 import toasts from '../services/toasts'
@@ -88,7 +88,7 @@ const runPendingAction = () => {
     if (pendingAction.value === 'add') {
         transactionsStore.openForm()
     } else if (pendingAction.value === 'tags') {
-        showModal('tags_modal')
+        showView('tags-accounts')
     }
 
     pendingAction.value = null

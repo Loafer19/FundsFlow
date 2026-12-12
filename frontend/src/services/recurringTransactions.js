@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import api from './api.js'
 import { persistCache } from './cache.js'
 import { apiErrorMessage } from './formatters.js'
-import { showModal } from './modal.js'
+import { showModal, showView } from './modal.js'
 import toasts from './toasts.js'
 
 const CACHE = 'recurring'
@@ -35,12 +35,12 @@ export const useRecurringTransactionsStore = defineStore('recurringTransactions'
     actions: {
         openAll() {
             this.filterTypeId = null
-            showModal('recurring_modal')
+            showView('recurring')
         },
 
         openFiltered(typeId) {
             this.filterTypeId = typeId == null ? 'none' : typeId
-            showModal('recurring_modal')
+            showView('recurring')
         },
 
         // Add (no rule) or edit (rule) in the one form modal.

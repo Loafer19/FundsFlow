@@ -1,10 +1,8 @@
 <template>
-    <dialog id="types_modal" ref="dialogRef" class="modal" aria-labelledby="types_modal_title"
-        @cancel.prevent="requestClose" @click.capture="onClickCapture">
-        <div class="modal-box max-w-6xl overflow-x-hidden">
-            <ModalHeader title-id="types_modal_title" :icon="Shapes">
-                Manage Types
-                <template #actions>
+    <section ref="rootRef" class="min-w-0" aria-labelledby="types_page_title">
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <h2 id="types_page_title" class="text-xl font-semibold tracking-tight">Types</h2>
+                <div class="flex items-center gap-1">
                     <div v-if="draft.id" class="tooltip tooltip-bottom" :data-tip="`Analytics for ${savedName}`">
                         <button type="button" class="btn btn-ghost btn-sm max-sm:btn-square"
                             :aria-label="`Analytics for ${savedName}`" @click="openAnalytics(draft.id)">
@@ -17,8 +15,8 @@
                         <Plus :size="20" />
                         <span class="max-sm:hidden">New type</span>
                     </button>
-                </template>
-            </ModalHeader>
+                </div>
+            </div>
 
             <EmptyState v-if="!hasAnyType && !creating" :icon="Shapes" title="No types yet"
                 description="A type adds fields to a transaction: liters and price for Fuel, a rating for a restaurant."
@@ -26,30 +24,30 @@
                 <TypeTemplates :templates="availableTemplates" @pick="applyTemplate" />
             </EmptyState>
 
-            <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)_17rem] items-start">
-                <!-- Types: a sidebar on wide screens, a row of chips on narrow ones -->
-                <aside class="lg:rounded-box lg:border lg:border-base-300 lg:p-2" aria-label="Types">
-                    <div class="flex items-center justify-between px-2 py-1 text-sm font-semibold max-lg:hidden">
+            <div v-else class="grid gap-4 items-start" :class="gridClass">
+                <!-- Types: a list beside the editor when there is room, a row of chips otherwise -->
+                <aside :class="stacked ? '' : 'rounded-box border border-base-300 bg-base-100 p-2'" aria-label="Types">
+                    <div v-if="!stacked" class="flex items-center justify-between px-2 py-1 text-sm font-semibold">
                         <span>Types</span>
                         <span class="text-base-content/50 font-normal">{{ typesStore.active.length }}</span>
                     </div>
                     <p v-if="!typesStore.active.length" class="px-2 py-3 text-sm text-base-content/60">
                         All types are archived. Restore one below or start a new type.
                     </p>
-                    <ul class="flex gap-0.5 lg:flex-col max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:pb-1">
-                        <li v-for="type in typesStore.active" :key="type.id" class="max-lg:shrink-0">
+                    <ul class="flex" :class="stacked ? 'gap-1.5 overflow-x-auto pb-1' : 'flex-col gap-0.5'">
+                        <li v-for="type in typesStore.active" :key="type.id" :class="{ 'shrink-0': stacked }">
                             <button type="button"
-                                class="flex items-center gap-2 rounded-field text-left transition-colors duration-200 hover:bg-base-200 lg:w-full lg:px-2 lg:py-2 max-lg:rounded-full max-lg:border max-lg:border-base-300 max-lg:px-3 max-lg:py-1.5 max-lg:whitespace-nowrap"
-                                :class="draft.id === type.id ? 'bg-primary/15 max-lg:border-primary' : ''"
+                                class="flex items-center gap-2 rounded-field text-left transition-colors duration-200 hover:bg-base-200"
+                                :class="[stacked ? 'rounded-full border border-base-300 bg-base-100 px-3 py-1.5 whitespace-nowrap' : 'w-full px-2 py-2', draft.id === type.id ? (stacked ? 'bg-primary/15 border-primary' : 'bg-primary/15') : '']"
                                 :aria-current="draft.id === type.id" @click="select(type)">
                                 <span class="size-2 rounded-full shrink-0" :class="type.color ? '' : 'bg-base-content/30'"
                                     :style="type.color ? { backgroundColor: type.color } : null" aria-hidden="true"></span>
-                                <span class="text-xl w-7 text-center shrink-0 max-lg:w-auto max-lg:text-base">{{ type.emoji || '🏷️' }}</span>
+                                <span class="text-center shrink-0" :class="stacked ? 'text-base' : 'text-xl w-7'">{{ type.emoji || '🏷️' }}</span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block font-medium truncate">{{ type.name }}</span>
-                                    <span class="block text-xs text-base-content/60 max-lg:hidden">{{ countsLine(type) }}</span>
+                                    <span v-if="!stacked" class="block text-xs text-base-content/60">{{ countsLine(type) }}</span>
                                 </span>
-                                <Check v-if="draft.id === type.id" :size="16" class="shrink-0 max-lg:hidden" />
+                                <Check v-if="draft.id === type.id && !stacked" :size="16" class="shrink-0" />
                             </button>
                         </li>
                     </ul>
@@ -67,7 +65,7 @@
                 </aside>
 
                 <!-- Editor -->
-                <form ref="formRef" class="min-w-0" @submit.prevent="save">
+                <form ref="formRef" class="min-w-0 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" @submit.prevent="save">
                     <div class="flex items-center gap-3 mb-3">
                         <h3 class="font-semibold text-lg min-w-0 truncate">{{ draft.id ? `Edit ${savedName}` : 'New type' }}</h3>
                         <span v-if="dirty" class="inline-flex items-center gap-1.5 text-xs text-warning shrink-0" role="status">
@@ -275,7 +273,7 @@
                     </details>
 
                     <div
-                        class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-base-300 bg-base-100 py-3 max-lg:-mx-6 max-lg:px-6 max-lg:-mb-6">
+                        class="sticky bottom-0 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-b-box border-t border-base-300 bg-base-100 px-4 py-3 sm:px-5">
                         <p v-if="blockMessage" class="basis-full text-xs text-error" role="alert">{{ blockMessage }}</p>
                         <button v-if="draft.id" type="button" class="btn btn-ghost text-error" :disabled="Boolean(typesStore.isLoading)"
                             @click="archive">
@@ -294,17 +292,13 @@
                 </form>
 
                 <!-- Preview -->
-                <aside v-if="wide" class="rounded-box border border-base-300 p-3 flex flex-col gap-3" aria-label="Preview">
+                <aside v-if="wide" class="rounded-box border border-base-300 bg-base-100 p-3 flex flex-col gap-3" aria-label="Preview">
                     <span class="text-sm font-semibold">Preview</span>
                     <TypePreview :color="draft.color" :emoji="draft.emoji" :name="draft.name" :type="previewType"
                         :telegram-example="telegramExample" v-model:data="previewData" />
                 </aside>
             </div>
-        </div>
-        <form method="dialog" class="modal-backdrop">
-            <button>close</button>
-        </form>
-    </dialog>
+    </section>
 </template>
 
 <script setup>
@@ -322,10 +316,9 @@ import {
     Undo2,
     X,
 } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
 import LazyEmojiPicker from '../components/LazyEmojiPicker.js'
-import ModalHeader from '../components/ModalHeader.vue'
 import TagPicker from '../components/TagPicker.vue'
 import TypePreview from '../components/TypePreview.vue'
 import TypeTemplates from '../components/TypeTemplates.vue'
@@ -343,6 +336,7 @@ import {
     slugKey,
 } from '../services/typeFields.js'
 import { TYPE_TEMPLATES } from '../services/typeTemplates.js'
+import { typesUnsaved } from '../services/unsaved.js'
 
 const COLORS = [
     { value: '#f59e0b', name: 'Amber' },
@@ -363,7 +357,7 @@ const EXTRA_KINDS = ['number', 'rating', 'select', 'multiselect', 'computed']
 const typesStore = useTransactionTypesStore()
 const tagsStore = useTagsStore()
 
-const dialogRef = ref(null)
+const rootRef = ref(null)
 const formRef = ref(null)
 const pickerOpen = ref(false)
 const savedName = ref('')
@@ -374,12 +368,21 @@ const snapshot = ref('')
 const limitsOpen = reactive(new Set())
 let uid = 0
 
-// The preview sits in a third column on wide screens and folds into the form on narrow ones.
-const wideQuery = window.matchMedia('(min-width: 1024px)')
-const wide = ref(wideQuery.matches)
-const onWideChange = (event) => {
-    wide.value = event.matches
-}
+// The layout follows the width of the page itself (the sidebar takes a share of the window):
+// chips + form when narrow, list | form when medium, list | form | preview when wide.
+const STACK_BELOW = 760
+const WIDE_FROM = 1040
+const pageWidth = ref(WIDE_FROM)
+const stacked = computed(() => pageWidth.value < STACK_BELOW)
+const wide = computed(() => pageWidth.value >= WIDE_FROM)
+const gridClass = computed(() =>
+    stacked.value
+        ? 'grid-cols-1'
+        : wide.value
+          ? 'grid-cols-[15rem_minmax(0,1fr)_17rem]'
+          : 'grid-cols-[15rem_minmax(0,1fr)]',
+)
+let resizeObserver
 
 const blank = () => ({
     id: null,
@@ -730,46 +733,43 @@ const archive = async () => {
     if (await typesStore.archive(draft.value.id)) load(typesStore.active[0] ?? null)
 }
 
-// Closing (X, backdrop, Esc) asks first when there are unsaved changes.
-const requestClose = async () => {
-    if (await confirmDiscard()) dialogRef.value?.close()
-}
-
-const onClickCapture = (event) => {
-    if (!dirty.value) return
-    const target = event.target
-    if (!target.closest?.('[aria-label="Close"], .modal-backdrop button')) return
-    event.preventDefault()
-    event.stopPropagation()
-    requestClose()
-}
-
 // On the window, so it still works after focus was lost (e.g. a removed field's button).
 const onKeydown = (event) => {
     if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey)) return
-    if (!dialogRef.value?.open || confirmDialog.open) return
+    if (confirmDialog.open || document.querySelector('dialog[open]')) return
     event.preventDefault()
     if (canSave.value) formRef.value?.requestSubmit()
 }
 
-// Opened from Settings / the dock: refresh counts and show the first type.
-let observer
-onMounted(() => {
-    wideQuery.addEventListener('change', onWideChange)
+// Unsaved edits block leaving the page (App.vue asks first) and closing the tab.
+watch(dirty, (value) => (typesUnsaved.value = value), { immediate: true })
+const onBeforeUnload = (event) => {
+    if (dirty.value) event.preventDefault()
+}
+
+onMounted(async () => {
     window.addEventListener('keydown', onKeydown)
-    observer = new MutationObserver(() => {
-        if (!dialogRef.value?.open) return
-        creating.value = false
-        typesStore.fetch()
+    window.addEventListener('beforeunload', onBeforeUnload)
+    if (rootRef.value) {
+        pageWidth.value = rootRef.value.clientWidth || pageWidth.value
+        resizeObserver = new ResizeObserver(([entry]) => {
+            pageWidth.value = entry.contentRect.width
+        })
+        resizeObserver.observe(rootRef.value)
+    }
+    load(typesStore.active[0] ?? null)
+    // Refresh the counts; a draft edited meanwhile is left alone.
+    await typesStore.fetch()
+    if (!dirty.value && !creating.value) {
         const current = draft.value.id && typesStore.byId(draft.value.id)
         load(current && !current.archived_at ? current : (typesStore.active[0] ?? null))
-    })
-    observer.observe(dialogRef.value, { attributes: true, attributeFilter: ['open'] })
+    }
 })
 onBeforeUnmount(() => {
-    observer?.disconnect()
-    wideQuery.removeEventListener('change', onWideChange)
+    resizeObserver?.disconnect()
     window.removeEventListener('keydown', onKeydown)
+    window.removeEventListener('beforeunload', onBeforeUnload)
+    typesUnsaved.value = false
 })
 </script>
 

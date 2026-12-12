@@ -14,11 +14,11 @@ New accounts start with four types you can change or archive:
 - **🔄 Subscription** — Service, Period (Monthly, Yearly) and Next charge; tagged *Bills & subscriptions*.
 - **🍽 Restaurant** — Place, Format (Cafe, Restaurant, Delivery), Tip, and Rating (1–5).
 
-Accounts created before types appeared start with none — add your own in **Manage Types**.
+Accounts created before types appeared start with none — add your own in **Types**.
 
 ## Manage types
 
-Click **Types** in the sidebar (under **Library**), or open **Settings → Data & reports → Manage Types** (on a
+Click **Types** in the sidebar (under **Library**), or open **Settings → Data & reports → Types** (on a
 phone: **More → Types**). The list on the left shows each
 type with its number of fields and transactions; **New type** starts an empty one.
 
@@ -80,7 +80,7 @@ recent list. Search also finds the type and any of its field values.
 ## Type analytics
 
 Click the type segment (the tinted *⛽ Fuel* part) in the List, Calendar, or other type columns, or press **Analytics**
-in **Manage Types**, to open a panel for that type in the period you are viewing. **Overview** shows how many
+in **Types**, to open a panel for that type in the period you are viewing. **Overview** shows how many
 transactions there were, the total and the average, a comparison with the previous period, the most common values of
 each text, select or yes/no field, and month-by-month totals and averages for number fields (for example liters per
 month and the average price per litre). **Breakdown** splits the spend by a field you pick (Fuel by station, Groceries

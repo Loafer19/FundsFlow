@@ -1,10 +1,6 @@
 <template>
-    <footer class="mt-auto pt-10 text-center">
-        <div class="flex flex-col items-center gap-1.5 border-t border-base-300 pt-5">
-            <div class="flex items-center gap-2">
-                <img src="/logo.png" alt="" width="28" height="28" class="size-7 rounded-lg" />
-                <span class="text-base font-semibold">FundsFlow</span>
-            </div>
+    <footer class="mt-auto pt-8 pb-1 text-center">
+        <div class="flex justify-center">
             <nav class="flex flex-wrap items-center justify-center gap-x-2 text-xs text-base-content/50"
                 aria-label="Links">
                 <button type="button" class="link link-hover tabular-nums inline-flex items-center gap-1"

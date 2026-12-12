@@ -328,7 +328,7 @@
                     <div class="grid grid-cols-2 gap-2 mb-4">
                         <button type="button"
                             class="text-left rounded-box border border-base-300 bg-base-100 px-3 py-3 flex items-center gap-3 hover:bg-base-200"
-                            @click="openManager('tags_modal')">
+                            @click="openView('tags-accounts')">
                             <span class="shrink-0 rounded-lg p-1.5 bg-info/15 text-info">
                                 <Tags :size="18" />
                             </span>
@@ -339,12 +339,12 @@
                         </button>
                         <button type="button"
                             class="text-left rounded-box border border-base-300 bg-base-100 px-3 py-3 flex items-center gap-3 hover:bg-base-200"
-                            @click="openManager('types_modal')">
+                            @click="openView('types')">
                             <span class="shrink-0 rounded-lg p-1.5 bg-warning/15 text-warning">
                                 <Shapes :size="18" />
                             </span>
                             <span class="min-w-0">
-                                <span class="block font-medium">Manage Types</span>
+                                <span class="block font-medium">Types</span>
                                 <span class="block text-xs text-base-content/60">Custom fields like liters or rating</span>
                             </span>
                         </button>
@@ -459,7 +459,7 @@ import {
 } from '../services/formatters'
 import { openTelegramLinkBot, unlinkIdentity as unlinkIdentityRequest } from '../services/identities'
 import { goToImport } from '../services/imports.js'
-import { closeSettings, settingsOpen, settingsTabRequest, showModal } from '../services/modal'
+import { closeSettings, settingsOpen, settingsTabRequest, showModal, showView } from '../services/modal'
 import { reportErrorMessage, requestReport, saveBlob } from '../services/report.js'
 import settings, {
     updateDateFormat,
@@ -788,6 +788,11 @@ watch(settingsOpen, (open) => {
 const openManager = (id) => {
     closeSettings()
     showModal(id)
+}
+
+const openView = (key) => {
+    closeSettings()
+    showView(key)
 }
 
 const openImportPreview = () => {

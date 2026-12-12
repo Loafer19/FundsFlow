@@ -24,7 +24,7 @@
         </button>
 
         <button v-if="!inReport" type="button"
-            class="btn btn-sm border-base-300 text-base-content/50 gap-1 tooltip tooltip-bottom report-hide max-sm:btn-square ml-auto"
+            class="btn btn-sm border-base-300 text-base-content/50 gap-1 tooltip tooltip-left report-hide max-sm:btn-square ml-auto"
             data-tip="Import a bank statement"
             aria-label="Import a bank statement"
             @click="goToImport()">

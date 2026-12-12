@@ -401,7 +401,7 @@ const emojiBadgeStyle = computed(() => ({
 }))
 
 const openedFrom = computed(() =>
-    typesStore.analyticsSource === 'manage' ? 'Opened from Manage Types' : 'Opened from the Type column',
+    typesStore.analyticsSource === 'manage' ? 'Opened from Types' : 'Opened from the Type column',
 )
 
 const periodDates = computed(() => {

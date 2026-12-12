@@ -26,6 +26,17 @@ html {
     overflow-y: scroll;
 }
 
+/* Safety net: a tooltip or popover at the right edge never adds a horizontal scrollbar.
+   clip (unlike hidden) makes no scroll container, so the sticky top bar keeps working. */
+.app-shell {
+    overflow-x: clip;
+}
+
+/* Week | Month | Year: the pill follows the container's corners, minus its padding and border. */
+.period-switch > .btn {
+    border-radius: max(0px, calc(var(--radius-field) - 4px));
+}
+
 body {
     min-height: 100vh;
 }

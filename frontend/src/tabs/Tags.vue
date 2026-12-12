@@ -1,19 +1,24 @@
 <template>
-    <dialog id="tags_modal" class="modal" aria-labelledby="tags_modal_title">
-        <div class="modal-box max-w-lg">
-            <ModalHeader title-id="tags_modal_title" :icon="Tag">
-                Tags &amp; Accounts
-                <span v-if="active.length" class="font-normal text-base-content/50">· {{ active.length }}</span>
-                <template #actions>
-                    <button type="button" @click="tagsStore.openForm()" class="btn btn-primary btn-sm">
+    <section class="min-w-0 max-w-5xl" aria-labelledby="tags_page_title">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 id="tags_page_title" class="text-xl font-semibold tracking-tight">
+                    Tags &amp; Accounts
+                    <span v-if="active.length" class="font-normal text-base-content/50">· {{ active.length }}</span>
+                </h2>
+                <div class="flex items-center gap-2 max-sm:w-full">
+                    <label v-if="searchable" class="input input-sm w-full sm:w-64 border-base-300">
+                        <Search :size="14" class="text-base-content/60" />
+                        <input v-model="query" type="search" placeholder="Search tags" aria-label="Search tags" />
+                    </label>
+                    <button type="button" @click="tagsStore.openForm()" class="btn btn-primary btn-sm shrink-0">
                         <Plus :size="20" />
-                        Add Tag
+                        New tag
                     </button>
-                </template>
-            </ModalHeader>
+                </div>
+            </div>
 
             <EmptyState v-if="!active.length && !archived.length" :icon="Tag" title="No tags yet"
-                description="Create a few to organize transactions" action-label="Add Tag"
+                description="Create a few to organize transactions" action-label="New tag"
                 @action="tagsStore.openForm()">
                 <div v-if="starterSets.length" class="flex flex-col gap-1">
                     <span class="text-sm text-base-content/80">Or start from a set</span>
@@ -30,12 +35,7 @@
             </EmptyState>
 
             <div v-else>
-                <label v-if="searchable" class="input input-sm w-full border-base-300 mb-2">
-                    <Search :size="14" class="text-base-content/60" />
-                    <input v-model="query" type="search" placeholder="Search tags" aria-label="Search tags" />
-                </label>
-
-                <div class="tags-list">
+                <div class="rounded-box border border-base-300 bg-base-100 p-2 sm:p-4">
                     <ul v-if="visible.length" class="flex flex-col" role="tree" aria-label="Tags">
                         <li v-for="tag in visible" :key="tag.id" role="treeitem" :aria-level="tag.depth + 1"
                             :aria-expanded="tag.hasChildren ? isOpen(tag) : undefined"
@@ -103,34 +103,25 @@
                     </details>
                 </div>
             </div>
-        </div>
-        <form method="dialog" class="modal-backdrop">
-            <button>close</button>
-        </form>
-    </dialog>
+    </section>
 </template>
 
 <script setup>
 import { ChevronRight, Plus, Search, Tag, Wallet } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import EmptyState from '../components/EmptyState.vue'
-import ModalHeader from '../components/ModalHeader.vue'
 import TagMenu from '../components/tags/TagMenu.vue'
 import { askConfirm } from '../services/confirmDialog.js'
-import { useDialogOpen } from '../services/dialogOpen.js'
 import { TAG_STARTER_SETS } from '../services/tagStarterSets.js'
 import { useTagsStore } from '../services/tags.js'
 
 const tagsStore = useTagsStore()
-const { isOpen: dialogOpen } = useDialogOpen('tags_modal')
 
 const active = computed(() => tagsStore.list())
 const archived = computed(() => tagsStore.archived)
 
-// Counts are read once per open, so they are fresh without polling.
-watch(dialogOpen, (open) => {
-    if (open) tagsStore.refreshCounts()
-})
+// Counts are read once per visit, so they are fresh without polling.
+onMounted(() => tagsStore.refreshCounts())
 
 // Starter sets: not offered when a tag with that title already exists.
 const starterSets = computed(() =>
@@ -303,10 +294,5 @@ const archive = async (tag) => {
     .tag-account-pill > span {
         display: none;
     }
-}
-
-.tags-list {
-    max-height: 60vh;
-    overflow-y: auto;
 }
 </style>

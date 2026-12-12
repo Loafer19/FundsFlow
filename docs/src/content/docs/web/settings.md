@@ -46,7 +46,7 @@ Changes apply right away and sync to your account a moment after you stop clicki
 
 ## Data & reports
 
-- **Tags & Accounts** and **Manage Types** — open the [tags and accounts](/docs/web/tags/) and [transaction types](/docs/web/types/)
+- **Tags & Accounts** and **Types** (pages in the sidebar) — open the [tags and accounts](/docs/web/tags/) and [transaction types](/docs/web/types/)
   editors.
 - **Import statement** — opens the [import page](/docs/web/import/) to check a bank file before anything is saved.
 - **Report** — pick the sections and **Download PDF** or **Send to Telegram**. See [Reports](/docs/web/reports/).
