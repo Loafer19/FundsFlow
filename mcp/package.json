@@ -1,13 +1,15 @@
 {
   "name": "fundsflow-mcp",
-  "version": "1.7.0",
+  "version": "2.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "module": "index.ts",
   "scripts": {
     "start": "bun --env-file=.env run index.ts",
-    "dev": "bun --env-file=.env --watch run index.ts"
+    "dev": "bun --env-file=.env --watch run index.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "@types/bun": "latest",

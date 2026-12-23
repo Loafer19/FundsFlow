@@ -41,6 +41,12 @@ class TransactionBulkStoreRequest extends FormRequest
             'transactions.*.fee' => 'sometimes|nullable|numeric',
             'transactions.*.received_amount' => 'sometimes|nullable|numeric',
             'transactions.*.fee_tag_id' => 'sometimes|nullable|integer',
+            // Where it happened ({lat, lng, title?, address?}); null clears it. Same rules as a single row.
+            'transactions.*.location' => 'nullable|array',
+            'transactions.*.location.lat' => 'required_with:transactions.*.location|numeric|between:-90,90',
+            'transactions.*.location.lng' => 'required_with:transactions.*.location|numeric|between:-180,180',
+            'transactions.*.location.title' => 'nullable|string|max:120',
+            'transactions.*.location.address' => 'nullable|string|max:255',
             'transactions.*.tags' => 'nullable|array',
             'transactions.*.tags.*' => [
                 'integer',
