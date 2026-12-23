@@ -1,5 +1,6 @@
 <template>
     <dialog id="tag_form_modal" ref="dialogRef" class="modal modal-end" aria-labelledby="tag_form_modal_title"
+        @close="endAgentEdit"
         @cancel.prevent="requestClose" @click.capture="onClickCapture">
         <DrawerBox title-id="tag_form_modal_title" :icon="form.id ? PencilLine : CirclePlus">
             <template #title>{{ form.id ? 'Edit Tag' : 'Add Tag' }}</template>
@@ -10,6 +11,23 @@
                     Unsaved
                 </span>
             </template>
+
+            <!-- Edit on an assistant card that proposes several tags: one chip per tag, each editable or removable. -->
+            <fieldset v-if="multiTitles.length" class="fieldset pt-0">
+                <legend class="fieldset-legend pb-1">Tags to create · {{ multiTitles.length }}</legend>
+                <div class="flex flex-wrap gap-1.5" role="list">
+                    <span v-for="(title, index) in multiTitles" :key="index" role="listitem"
+                        class="badge gap-1 pr-0.5" :class="index === multiIndex ? 'badge-primary' : 'badge-soft'">
+                        <button type="button" class="cursor-pointer" :aria-pressed="index === multiIndex"
+                            @click="selectMulti(index)">{{ title || 'Untitled' }}</button>
+                        <button type="button" class="btn btn-ghost btn-xs btn-circle size-4"
+                            :aria-label="'Remove ' + title" @click="removeMulti(index)">
+                            <X :size="11" aria-hidden="true" />
+                        </button>
+                    </span>
+                </div>
+                <p class="text-xs text-base-content/60">Pick a tag to change its name. Save creates them all.</p>
+            </fieldset>
 
             <form id="tag_form" ref="formRef" @submit.prevent="handleSubmit">
                 <TagFormFields :key="formKey" v-model="form" :exclude-ids="excludedParentIds" />
@@ -25,7 +43,7 @@
                     <button type="submit" form="tag_form" class="btn btn-primary tg-primary" :disabled="!canSave">
                         <span v-if="tagsStore.isLoading" class="loading loading-spinner loading-sm"></span>
                         <Save v-else :size="20" />
-                        Save
+                        {{ multiTitles.length > 1 ? 'Save all' : 'Save' }}
                     </button>
                 </div>
             </template>
@@ -37,10 +55,11 @@
 </template>
 
 <script setup>
-import { CirclePlus, PencilLine, Save } from '@lucide/vue'
+import { CirclePlus, PencilLine, Save, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DrawerBox from '../components/DrawerBox.vue'
 import TagFormFields from '../components/tags/TagFormFields.vue'
+import { endAgentEdit, markAgentEditSaved } from '../services/agentEdit.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { randomEmoji } from '../services/emojiDefaults.js'
 import { useTagsStore } from '../services/tags.js'
@@ -83,7 +102,12 @@ const signature = (value) =>
 const snapshot = ref(signature(form.value))
 const dirty = computed(() => signature(form.value) !== snapshot.value)
 
-const canSave = computed(() => Boolean(form.value.title.trim()) && dirty.value && !tagsStore.isLoading)
+// A proposal opened from an assistant card is new content even before the user changes it.
+const canSave = computed(() =>
+    multiTitles.value.length
+        ? multiTitles.value.every((title) => title.trim()) && !tagsStore.isLoading
+        : Boolean(form.value.title.trim()) && (dirty.value || fromDraft.value) && !tagsStore.isLoading,
+)
 const saveKeys = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘S' : 'Ctrl+S'
 const saveTip = computed(() => {
     if (!form.value.title.trim()) return 'Enter a title first'
@@ -92,7 +116,36 @@ const saveTip = computed(() => {
     return `Save (${saveKeys})`
 })
 
+const fromDraft = ref(false)
+const multiTitles = ref([])
+const multiIndex = ref(0)
+const multiBase = ref(null)
+
+const selectMulti = (index) => {
+    multiIndex.value = index
+    form.value = { ...form.value, title: multiTitles.value[index] }
+}
+
+const removeMulti = (index) => {
+    multiTitles.value = multiTitles.value.filter((_, i) => i !== index)
+    if (!multiTitles.value.length) multiTitles.value = ['']
+    selectMulti(
+        Math.min(multiIndex.value > index ? multiIndex.value - 1 : multiIndex.value, multiTitles.value.length - 1),
+    )
+}
+
+watch(
+    () => form.value.title,
+    (title) => {
+        if (multiTitles.value.length) multiTitles.value[multiIndex.value] = title
+    },
+)
+
 const load = (tag, parentId, draft = null) => {
+    fromDraft.value = Boolean(draft) && !tag
+    const titles = Array.isArray(draft?.titles) ? draft.titles.map((t) => String(t).trim()).filter(Boolean) : []
+    multiTitles.value = !tag && titles.length > 1 ? titles : []
+    multiIndex.value = 0
     form.value = tag
         ? {
               id: tag.id,
@@ -108,7 +161,7 @@ const load = (tag, parentId, draft = null) => {
               // Prefill from an assistant Confirm card (Edit).
               ...(draft
                   ? {
-                        title: draft.title ?? (Array.isArray(draft.titles) ? draft.titles.join(', ') : ''),
+                        title: draft.title ?? (titles.length ? titles[0] : ''),
                         ...(draft.emoji ? { emoji: draft.emoji } : {}),
                         role: draft.role === 'account' ? 'account' : 'category',
                         initial_balance: draft.initial_balance ?? null,
@@ -169,9 +222,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 const handleSubmit = async () => {
     if (!canSave.value) return
 
+    if (multiTitles.value.length) {
+        let created = 0
+        for (const title of [...multiTitles.value]) {
+            if (await tagsStore.create({ ...form.value, title: title.trim() })) created++
+        }
+        if (!created) return
+        multiTitles.value = []
+        snapshot.value = signature(form.value)
+        markAgentEditSaved()
+        dialogRef.value?.close()
+        return
+    }
+
     const ok = form.value.id ? await tagsStore.update(form.value) : await tagsStore.create(form.value)
 
     if (!ok) return
+    markAgentEditSaved()
 
     snapshot.value = signature(form.value)
     dialogRef.value?.close()

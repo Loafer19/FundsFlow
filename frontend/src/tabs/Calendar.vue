@@ -134,25 +134,26 @@
                                 :style="{ '--value': ringValue(item), '--size': '2.5rem', '--thickness': '3px' }">
                                 {{ item.daysAway === 0 ? 'now' : item.daysAway + 'd' }}
                             </div>
-                            <div class="flex-1 min-w-0 flex items-center gap-1 text-sm">
-                                <span class="shrink-0 text-base-content/60">{{ formatDate(item.date) }}</span>
-                                <span class="text-base-content/50">·</span>
-                                <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
-                                    class="shrink min-w-0" />
-<span v-if="item.transfer" class="flex min-w-0 shrink items-center gap-1 truncate"
-                                    :aria-label="'Transfer ' + item.label">
-                                    <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
-                                    <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
-                                    <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
-                                </span>
-                                <template v-else>
-                                    <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
-                                        :data-tip="tag.title">{{ tag.emoji }}</span>
-                                </template>
-                                <template v-if="item.note">
-                                    <span class="text-base-content/50">·</span>
-                                    <span class="truncate">{{ item.note }}</span>
-                                </template>
+                            <!-- Narrow side panel: title on top, date (and tag names) on a second line, no type chips. -->
+                            <div class="flex-1 min-w-0 flex flex-col gap-0.5 text-sm">
+                                <div class="flex min-w-0 items-center gap-1">
+                                    <span v-if="item.transfer" class="flex min-w-0 flex-1 items-center gap-1"
+                                        :aria-label="'Transfer ' + item.label">
+                                        <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
+                                        <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
+                                        <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
+                                    </span>
+                                    <span v-else class="min-w-0 flex-1 truncate font-medium">
+                                        <span v-for="tag in item.tags" :key="tag.id" class="mr-0.5" aria-hidden="true">{{ tag.emoji }}</span>{{ item.note || upcomingTagsLabel(item) || 'Upcoming' }}
+                                    </span>
+                                </div>
+                                <div class="flex min-w-0 items-center gap-1 text-xs text-base-content/60">
+                                    <span class="shrink-0">{{ formatDate(item.date) }}</span>
+                                    <template v-if="item.transfer ? item.note : item.note && upcomingTagsLabel(item)">
+                                        <span aria-hidden="true">·</span>
+                                        <span class="truncate">{{ item.transfer ? item.note : upcomingTagsLabel(item) }}</span>
+                                    </template>
+                                </div>
                             </div>
                             <div class="badge badge-outline shrink-0"
                                 :class="item.transfer ? 'badge-neutral' : item.amount > 0 ? 'badge-success' : 'badge-error'">
@@ -197,6 +198,13 @@ const tagTip = (item, tag) => {
     return part == null ? tag.title : `${tag.title} · ${formatMoney(part)}`
 }
 const transferInfo = (row) => (isTransfer(row) ? { transfer: true, label: transferLabel(row) } : { transfer: false })
+// Upcoming side panel: tag names for the second line (or the title when there is no note).
+const upcomingTagsLabel = (item) =>
+    (item.tags ?? [])
+        .map((tag) => tag.title)
+        .filter(Boolean)
+        .join(', ')
+
 const itemTypeColor = (item) => typesStore.byId(item.transaction?.transaction_type_id)?.color
 
 const props = defineProps({

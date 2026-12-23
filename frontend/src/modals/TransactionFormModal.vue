@@ -82,7 +82,7 @@
                                 </template>
                                 <span v-else class="text-sm text-base-content/50">Add tags</span>
                             </template>
-                            <TagPicker :key="formKey" v-model="transaction.tags" compact bare />
+                            <TagPicker :key="formKey" v-model="transaction.tags" compact bare grouped />
                             <p v-if="defaultTagNote" class="text-xs text-base-content/60 mt-2">{{ defaultTagNote }}</p>
                             <SplitAmountsField v-model="transaction.splits" v-model:enabled="transaction.split_on"
                                 :tags="splitTags" :total="Math.abs(Number(transaction.amount) || 0)" />
@@ -188,6 +188,7 @@ import TransferFeeField from '../components/TransferFeeField.vue'
 import TypeAmountHint from '../components/TypeAmountHint.vue'
 import TypeChips from '../components/TypeChips.vue'
 import TypeFieldsCard from '../components/TypeFieldsCard.vue'
+import { endAgentEdit, markAgentEditSaved } from '../services/agentEdit.js'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { formatMoney, toLocalDateStr } from '../services/formatters.js'
@@ -586,6 +587,8 @@ const load = (request) => {
     }
 
     snapshot.value = signature()
+    // A proposal from an assistant card is unsaved content: allow saving it unchanged.
+    if (!request?.transaction && request?.draft) snapshot.value = '__agent_draft__'
 }
 
 watch(
@@ -630,6 +633,7 @@ const onClosed = () => {
         if (dialogRef.value?.open) return
         resetForm()
         transactionsStore.transactionForm = null
+        endAgentEdit()
     }, 250)
 }
 
@@ -697,6 +701,7 @@ const handleSubmit = async () => {
     }
 
     if (!ok) return
+    markAgentEditSaved()
     if (payload.add_options) typesStore.fetch()
     if (!isTransfer.value && expressAccountId.value != null) rememberAccount(expressAccountId.value)
 

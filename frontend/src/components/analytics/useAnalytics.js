@@ -174,6 +174,7 @@ export function useAnalytics(props, { inReport = false, onJumpToList = () => {} 
             {
                 key: 'daily',
                 label: 'Avg daily expense',
+                shortLabel: 'Avg / day',
                 current: cur.expenses / activeDays,
                 previous: prev.expenses / previousActiveDays,
                 lowerIsBetter: true,

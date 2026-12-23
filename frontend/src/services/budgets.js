@@ -14,6 +14,8 @@ export const useBudgetsStore = defineStore('budgets', {
     state: () => ({
         budgets: [],
         budgetForEdit: null,
+        // Prefill for the add form (Edit on an assistant Confirm card).
+        budgetDraft: null,
         isLoading: false,
     }),
 

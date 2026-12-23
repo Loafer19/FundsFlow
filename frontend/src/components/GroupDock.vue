@@ -33,9 +33,6 @@
                 <button type="button" class="btn btn-ghost h-auto flex-col gap-1 py-3 border border-base-300" @click="$emit('import')">
                     <Upload :size="20" /><span class="text-xs font-medium">Import</span>
                 </button>
-                <button type="button" class="btn btn-ghost h-auto flex-col gap-1 py-3 border border-base-300" @click="$emit('recurring')">
-                    <Repeat :size="20" /><span class="text-xs font-medium">Recurring</span>
-                </button>
                 <button type="button" class="btn btn-ghost h-auto flex-col gap-1 py-3 border border-base-300" @click="$emit('tags')">
                     <Tags :size="20" /><span class="text-xs font-medium">Tags &amp; Accounts</span>
                 </button>
@@ -62,7 +59,7 @@
 </template>
 
 <script setup>
-import { CircleHelp, LifeBuoy, LogOut, Menu, Plus, Repeat, Settings, Shapes, Sparkles, Tags, Upload } from '@lucide/vue'
+import { CircleHelp, LifeBuoy, LogOut, Menu, Plus, Settings, Shapes, Sparkles, Tags, Upload } from '@lucide/vue'
 
 defineProps({
     groups: { type: Array, required: true },

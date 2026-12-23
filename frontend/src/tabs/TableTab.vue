@@ -43,7 +43,64 @@
             :description="listDay ? 'Try a different search term, clear the tag filter or show the whole period' : 'Try a different search term or clear the tag filter (including Untagged)'"
             action-label="Clear all" :action-icon="X" @action="clearAllFilters" />
 
-        <div v-else class="card card-border border-base-300 bg-base-100 overflow-hidden" data-type-row-list>
+        <!-- Phones: a stacked list grouped by day, no sideways scrolling. Tap a row to edit it. -->
+        <div v-if="filteredTransactions.length" class="sm:hidden flex flex-col gap-3" data-mobile-tx-list>
+            <section v-for="group in mobileGroups" :key="group.day"
+                class="card card-border border-base-300 bg-base-100 overflow-hidden">
+                <h3 class="flex items-center justify-between gap-2 px-3 py-2 bg-base-200/60 text-xs font-medium text-base-content/70">
+                    <span>{{ formatDate(parseLocalDate(group.day)) }}</span>
+                    <span class="tabular-nums">{{ group.countLabel }}</span>
+                </h3>
+                <ul class="divide-y divide-base-200">
+                    <li v-for="transaction in group.items" :key="transaction.id" :data-tx-id="transaction.id">
+                        <button type="button" class="relative flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-base-200"
+                            :aria-label="'Edit transaction ' + mobileTitle(transaction)" @click="editTransaction(transaction)">
+                            <span v-if="typeColor(transaction)" class="absolute inset-y-0 left-0 w-1 rounded-r-full"
+                                :style="{ backgroundColor: typeColor(transaction) }" aria-hidden="true" />
+                            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                                    <template v-if="isTransfer(transaction)">
+                                        <template v-for="(tag, index) in transferPair(transaction)" :key="index">
+                                            <ArrowLeftRight v-if="index === 1" :size="13" class="shrink-0 text-base-content/50" aria-hidden="true" />
+                                            <span class="truncate"><span v-if="tag.emoji">{{ tag.emoji }} </span>{{ tag.title }}</span>
+                                        </template>
+                                    </template>
+                                    <span v-else class="truncate">
+                                        <template v-if="transaction.tags?.length">
+                                            <template v-for="(tag, index) in transaction.tags" :key="tag.id"><span v-if="index"> · </span><span v-if="tag.emoji">{{ tag.emoji }} </span>{{ tag.title }}<span
+                                                    v-if="splitAmountOf(transaction, tag) != null" class="font-normal tabular-nums text-base-content/60"> {{ formatMoney(splitAmountOf(transaction, tag)) }}</span></template>
+                                        </template>
+                                        <span v-else class="text-base-content/50">No tags</span>
+                                    </span>
+                                </span>
+                                <span v-if="transaction.note || transaction.attachments?.length || typesStore.byId(transaction.transaction_type_id)"
+                                    class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">
+                                    <span v-if="typesStore.byId(transaction.transaction_type_id)" class="shrink-0">{{ typesStore.byId(transaction.transaction_type_id).name }}</span>
+                                    <span v-if="typesStore.byId(transaction.transaction_type_id) && transaction.note" aria-hidden="true">·</span>
+                                    <span v-if="transaction.note" class="truncate">{{ transaction.note }}</span>
+                                    <Paperclip v-if="transaction.attachments?.length" :size="12" class="shrink-0" aria-hidden="true" />
+                                </span>
+                            </span>
+                            <span class="flex shrink-0 flex-col items-end gap-0.5">
+                                <span v-if="isTransfer(transaction)" class="badge badge-outline badge-neutral font-semibold gap-1">
+                                    <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                </span>
+                                <span v-else class="badge badge-outline font-semibold"
+                                    :class="transaction.amount > 0 ? 'badge-success' : 'badge-error'">
+                                    {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
+                                </span>
+                                <TransferExtras v-if="isTransfer(transaction)" :transaction="transaction" />
+                                <span v-else-if="isSplit(transaction)" class="inline-flex items-center gap-0.5 text-[11px] text-base-content/60">
+                                    <Split :size="11" aria-hidden="true" />Split
+                                </span>
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+            </section>
+        </div>
+
+        <div v-if="filteredTransactions.length" class="card card-border border-base-300 bg-base-100 overflow-hidden max-sm:hidden" data-type-row-list>
             <div class="overflow-x-auto">
                 <table class="table">
                     <thead>
@@ -79,7 +136,7 @@
                     </thead>
                     <tbody>
                         <tr v-for="transaction in filteredTransactions" :key="transaction.id"
-                            :data-tx-id="transaction.id" class="type-list-row transition-colors duration-200">
+                            :data-tx-id="transaction.id" class="type-list-row group/row transition-colors duration-200">
                                 <td class="relative">
                                     <span v-if="typeColor(transaction)"
                                         class="absolute inset-y-0 left-0 w-1 rounded-r-full"
@@ -166,6 +223,9 @@
                                     </button>
                                 </td>
                                 <td class="table-actions-col flex gap-1">
+                                    <!-- Quiet until the row is hovered or focused; always shown while a delete runs. -->
+                                    <div class="flex gap-1 transition-opacity"
+                                        :class="transactionsStore.isLoading == transaction.id ? '' : 'row-actions-quiet'">
                                     <button v-if="transactionsStore.isLoading == transaction.id"
                                         class="btn btn-outline btn-error btn-square btn-sm" disabled>
                                         <span class="loading loading-spinner text-error"></span>
@@ -178,6 +238,7 @@
                                     <DeleteHold :id="transaction.id" :disabled="transactionsStore.isLoading"
                                         :isLoading="transactionsStore.isLoading == transaction.id"
                                         @delete="(id) => transactionsStore.delete(id)" />
+                                    </div>
                                 </td>
                             </tr>
                     </tbody>
@@ -277,6 +338,7 @@ import {
     Repeat,
     Search,
     Send,
+    Split,
     X,
 } from '@lucide/vue'
 
@@ -290,7 +352,7 @@ import { useAuthStore } from '../services/auth.js'
 import { today } from '../services/clock.js'
 import { getTransactionSourceLabel, parseLocalDate, toLocalDateStr } from '../services/formatters'
 import { goToImport } from '../services/imports.js'
-import { feeShare, splitAmountOf } from '../services/splits.js'
+import { feeShare, isSplit, splitAmountOf } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { isTransfer, transferLabel, transferSides } from '../services/transfers.js'
@@ -484,6 +546,35 @@ const averages = computed(() => {
     }
 })
 
+// Phone list: rows grouped by day, in the order the current sort shows them.
+const mobileGroups = computed(() => {
+    const groups = []
+    const byDay = new Map()
+
+    for (const transaction of filteredTransactions.value) {
+        const day = toLocalDateStr(transaction.at)
+        let group = byDay.get(day)
+        if (!group) {
+            group = { day, items: [] }
+            byDay.set(day, group)
+            groups.push(group)
+        }
+        group.items.push(transaction)
+    }
+
+    for (const group of groups) {
+        group.countLabel = group.items.length + ' ' + (group.items.length === 1 ? 'transaction' : 'transactions')
+    }
+
+    return groups
+})
+
+const mobileTitle = (transaction) =>
+    isTransfer(transaction)
+        ? transferLabel(transaction)
+        : [transaction.tags?.map((tag) => tag.title).join(', '), transaction.note].filter(Boolean).join(', ') ||
+          'without tags'
+
 const openAdd = () => transactionsStore.openForm()
 
 // ReportDocument renders this tab for print: tag pills stay plain text there.
@@ -499,3 +590,17 @@ const previewAttachments = (transaction) => {
     transactionsStore.openAttachmentPreview(transaction)
 }
 </script>
+
+<style scoped>
+/* Desktop row actions stay out of the way until the row is hovered or a button inside gets focus. */
+@media (hover: hover) {
+    .row-actions-quiet {
+        opacity: 0;
+    }
+
+    .group\/row:hover .row-actions-quiet,
+    .row-actions-quiet:focus-within {
+        opacity: 1;
+    }
+}
+</style>

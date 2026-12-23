@@ -81,7 +81,8 @@ const mode = computed(() => {
     return isIncome.value ? 'income' : 'expense'
 })
 
-const sides = computed(() => (props.express ? ['expense', 'income'] : ['income', 'expense']))
+// Expense first on every screen size.
+const sides = computed(() => ['expense', 'income'])
 const sideClass = (side) => {
     if (mode.value !== side) return 'btn-ghost'
     if (props.express) return 'btn-primary'

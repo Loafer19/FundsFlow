@@ -167,7 +167,7 @@
 
             <ImportView v-if="importRoute !== null" :uuid="importRoute" />
             <template v-else>
-            <GroupSegments v-if="!isStandaloneView" :groups="viewGroups" :active-group="activeGroup" :model-value="currentKey"
+            <GroupSegments v-if="!isStandaloneView || currentKey === 'recurring'" :groups="viewGroups" :active-group="activeGroup" :model-value="currentKey"
                 @update:model-value="goView" />
 
             <!-- First data load: a loader instead of the tab (its empty state would flash). Invisible for the
@@ -347,7 +347,8 @@ const viewGroups = [
         icon: markRaw(TrendingUp),
         items: [viewItems.flow, viewItems.trend, viewItems.tags],
     },
-    { id: 'plan', label: 'Goals', icon: markRaw(Target), items: [viewItems.budgets] },
+    // Goals & Limits and Recurring, like the desktop "Plan" section.
+    { id: 'plan', label: 'Goals', icon: markRaw(Target), items: [viewItems.budgets, viewItems.recurring] },
 ]
 
 // Desktop sidebar: views switch the tab, the rest open their manager (modal / drawer / route).
@@ -417,7 +418,10 @@ const currentKey = computed(() => {
 const STANDALONE_VIEWS = ['recurring', 'tags-accounts', 'types']
 const isStandaloneView = computed(() => importRoute.value === null && STANDALONE_VIEWS.includes(currentKey.value))
 const activeGroup = computed(() => {
-    if (importRoute.value !== null || isStandaloneView.value) return ''
+    if (importRoute.value !== null) return ''
+    // Recurring keeps its standalone page (no period bar) but belongs to the Goals group on the dock.
+    if (currentKey.value === 'recurring') return 'plan'
+    if (isStandaloneView.value) return ''
     const group = viewGroups.find((g) => g.items.some((item) => item.key === currentKey.value))
     return group?.id || 'overview'
 })

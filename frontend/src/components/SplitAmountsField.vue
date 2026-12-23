@@ -53,7 +53,12 @@ const remaining = computed(() => splitRemaining(parts.value, props.tags, props.t
 
 const statusText = computed(() => {
     if (remaining.value < -0.004) return `Over by ${formatMoney(-remaining.value)}`
-    if (remaining.value > 0.004) return `Remaining: ${formatMoney(remaining.value)} (left without a tag)`
+    if (remaining.value > 0.004) {
+        const empty = props.tags.every((tag) => !(Number(parts.value[tag.id]) > 0))
+        return empty
+            ? "Enter each tag's part of " + formatMoney(props.total)
+            : formatMoney(remaining.value) + ' of ' + formatMoney(props.total) + ' not assigned yet'
+    }
     return 'Fully split'
 })
 const statusClass = computed(() =>

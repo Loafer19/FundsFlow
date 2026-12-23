@@ -360,11 +360,16 @@
                 </div>
                 </Transition>
 
-                <p v-if="recording || transcribing" class="px-3 pt-2 text-xs text-base-content/60 flex items-center gap-2" role="status">
+                <div v-if="recording || transcribing" class="px-3 pt-2 text-xs text-base-content/60 flex items-center gap-2" role="status">
                     <span v-if="recording" class="inline-block size-2 rounded-full bg-error animate-pulse" aria-hidden="true" />
-                    {{ recording ? `Recording ${recordTime} / 2:00 · tap stop to transcribe` : 'Transcribing…' }}
-                </p>
-                <form class="p-3 flex gap-2 items-end"
+                    <span class="min-w-0 flex-1">{{ recording ? `Recording ${recordTime} / 2:00 · stop to transcribe` : 'Transcribing…' }}</span>
+                    <button v-if="recording" type="button" class="btn btn-ghost btn-xs gap-1" aria-label="Discard recording"
+                        @click="cancelRecording">
+                        <X :size="12" aria-hidden="true" />
+                        Discard
+                    </button>
+                </div>
+                <form class="p-3 flex gap-1.5 sm:gap-2 items-end"
                     :class="{ 'border-t border-base-300': !attachments.length && !preparing && !editing && !attachedDocuments.length }"
                     @submit.prevent="send(input)">
                     <input ref="fileInput" type="file" class="hidden" multiple :accept="FILE_ACCEPT" tabindex="-1"
@@ -374,7 +379,7 @@
                         <Paperclip :size="18" aria-hidden="true" />
                     </button>
                     <textarea ref="textarea" v-model="input" rows="1" maxlength="2000"
-                        class="textarea agent-input flex-1 min-h-10 max-h-40 resize-none leading-snug" :placeholder="inputPlaceholder"
+                        class="textarea agent-input flex-1 min-w-0 min-h-10 max-h-40 resize-none leading-snug max-sm:px-2.5" :placeholder="inputPlaceholder"
                         :disabled="agent.quotaExhausted" aria-label="Message the assistant"
                         aria-keyshortcuts="ArrowUp" @keydown.enter.exact.prevent="send(input)"
                         @keydown.up.exact="editLast" @keydown.esc="onComposerEscape" @input="autoGrow" @paste="onPaste" />
@@ -440,12 +445,14 @@ import {
     MAX_DOCUMENTS,
     MAX_DOCUMENTS_TOTAL_BYTES,
 } from '../services/agentDocuments.js'
+import { AGENT_EDIT_SAVED, startAgentEdit } from '../services/agentEdit.js'
 import { suggestionPool, topExpenseTag, useSuggestionChips } from '../services/agentSuggestions.js'
 import api from '../services/api.js'
 import { useBudgetsStore } from '../services/budgets.js'
 import { apiErrorMessage } from '../services/formatters.js'
 import { renderMarkdown } from '../services/markdown.js'
 import { showModal } from '../services/modal.js'
+import { useMediaQuery } from '../services/quickAdd.js'
 import {
     ACCEPT,
     isSupportedImage,
@@ -558,6 +565,9 @@ const cardRows = (card) => {
         rows.push({ key: 'route', icon: '↔️ ', value: card.route, before: before.route })
         return rows
     }
+    // A split lists its tags with their parts below ("✂️ Split: Groceries 640 · Home 210"): no "No tags" line.
+    const splitListed = (card.extra_lines ?? []).some((line) => String(line).includes('Split:'))
+    if (!card.tags?.length && before.tags === undefined && splitListed) return rows
     rows.push({
         key: 'tags',
         icon: tagIcon,
@@ -634,8 +644,9 @@ const noticeMotion = (item) => (['error', 'warning'].includes(item.tone) ? 'agen
 
 // Confirms resolved in this session: only these flash success / shake on failure (not history).
 const resolvedHere = ref(new Set())
-// Edit on a Confirm card: open the matching form prefilled with the proposal; saving there is a normal save,
-// so the card is cancelled afterwards to avoid saving it twice.
+// Edit on a Confirm card: open the matching form prefilled with the proposal. The card stays pending while
+// the form is open; once the form saves, the card is dismissed silently so it cannot be saved twice.
+// Closing the form without saving leaves the card as it was.
 const canEditDraft = (item) => Boolean(item.draft)
 const tagsStore = useTagsStore()
 const editDraft = async (item) => {
@@ -662,10 +673,21 @@ const editDraft = async (item) => {
             showModal('budgets_edit_modal')
         }
     } else if (action === 'create_budget') {
+        budgetsStore.budgetDraft = draft.payload ?? {}
         showModal('budgets_add_modal')
+    } else {
+        return
     }
-    await resolvePending(item, 'cancel')
+    startAgentEdit(item)
 }
+
+const onAgentEditSaved = (event) => {
+    const item = event.detail
+    // Already confirmed or cancelled meanwhile (e.g. from Telegram): nothing to dismiss.
+    if (item?.status === 'pending') agent.resolve(item, 'cancel', { silent: true })
+}
+onMounted(() => window.addEventListener(AGENT_EDIT_SAVED, onAgentEditSaved))
+onBeforeUnmount(() => window.removeEventListener(AGENT_EDIT_SAVED, onAgentEditSaved))
 
 // Proposal fields laid over the stored transaction, in the shape the form reads.
 const draftAsRow = (draft, existing) => {
@@ -778,13 +800,15 @@ const quotaAriaLabel = computed(() => {
     return `${quota.remaining} of ${quota.limit} AI assists left today${reset}`
 })
 
+const narrowComposer = useMediaQuery('(max-width: 639px)')
 const inputPlaceholder = computed(() => {
     if (agent.quotaExhausted) {
         return countdown.value ? `AI assists reset in ${countdown.value}` : 'No AI assists left today'
     }
     if (attachments.value.length) return 'Note or amount (optional), e.g. -350'
     if (attachedDocument.value) return 'Note (optional), e.g. card statement'
-    return 'Ask anything about your finances…'
+    // Short enough to stay on one line in the narrow phone composer.
+    return narrowComposer.value ? 'Ask about your finances…' : 'Ask anything about your finances…'
 })
 
 // Once midnight passes, pull the fresh counter instead of showing a stale "0 left".
@@ -1364,8 +1388,8 @@ const startRecording = async () => {
     if (recording.value || transcribing.value) return
     try {
         recordStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    } catch {
-        toasts.error('Microphone access was denied.')
+    } catch (error) {
+        toasts.error(micErrorMessage(error))
         return
     }
     const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((type) =>
@@ -1376,7 +1400,15 @@ const startRecording = async () => {
     recorder.ondataavailable = (event) => {
         if (event.data?.size) recordChunks.push(event.data)
     }
-    recorder.onstop = () => transcribeRecording(recorder?.mimeType || mime || 'audio/webm')
+    recorder.onstop = () => {
+        if (discardRecording) {
+            discardRecording = false
+            recordChunks = []
+            releaseRecorder()
+            return
+        }
+        transcribeRecording(recorder?.mimeType || mime || 'audio/webm')
+    }
     recorder.start()
     recording.value = true
     recordSeconds.value = 0
@@ -1384,6 +1416,30 @@ const startRecording = async () => {
         recordSeconds.value += 1
         if (recordSeconds.value >= MAX_RECORD_SECONDS) stopRecording()
     }, 1000)
+}
+
+const micErrorMessage = (error) => {
+    switch (error?.name) {
+        case 'NotAllowedError':
+        case 'SecurityError':
+            return 'Microphone access is blocked. Allow it for this site in your browser settings.'
+        case 'NotFoundError':
+        case 'OverconstrainedError':
+            return 'No microphone was found. Connect one and try again.'
+        case 'NotReadableError':
+        case 'AbortError':
+            return 'The microphone is busy or unavailable. Close other apps using it and try again.'
+        default:
+            return 'Could not start recording.'
+    }
+}
+
+// Discard: stop the recorder without sending the audio for transcription.
+let discardRecording = false
+const cancelRecording = () => {
+    if (!recording.value) return
+    discardRecording = true
+    stopRecording()
 }
 
 const stopRecording = () => {

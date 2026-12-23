@@ -37,7 +37,9 @@
                             <span>{{ frequencyLabel(rule.frequency) }}</span>
                             <template v-if="rule.active && rule.next_run_at">
                                 <span aria-hidden="true">·</span>
-                                <span>Next {{ dateLabel(rule.next_run_at) }}</span>
+                                <span v-if="isOverdue(rule)" class="badge badge-warning badge-soft badge-sm"
+                                    :title="'Was due ' + dateLabel(rule.next_run_at)">Overdue · was due {{ dateLabel(rule.next_run_at) }}</span>
+                                <span v-else>Next {{ dateLabel(rule.next_run_at) }}</span>
                             </template>
                             <template v-if="isTransfer(rule)">
                                 <span aria-hidden="true">·</span>
@@ -96,6 +98,9 @@ onBeforeUnmount(() => recurringStore.clearFilter())
 const frequencyLabel = (frequency) => frequency.charAt(0).toUpperCase() + frequency.slice(1)
 
 // "05 Dec", plus the year when it is not this year ("05 Dec, 2027") unless the format already has one.
+// A next run before today means the payment was not created or confirmed yet.
+const isOverdue = (rule) => Boolean(rule.next_run_at) && toLocalDateStr(rule.next_run_at) < today.value
+
 const dateLabel = (date) => {
     const text = formatDate(date)
     if (!text || dateFormatMap[settings.dateFormat]?.year) return text

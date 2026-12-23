@@ -9,31 +9,50 @@
 
         <div v-if="!hasCatalog" class="text-sm text-base-content/60">No tags yet — create one first</div>
 
-        <div v-else class="tags-tree flex flex-col justify-start gap-1 min-w-0"
-            :class="{ 'tags-tree-nested': !compact }">
-            <div v-for="tag in visibleTags" :key="tag.id" class="flex items-center gap-0.5 min-w-0"
-                :style="{ paddingLeft: `${tag.depth * 20}px` }">
-                <button v-if="tag.hasChildren" type="button" class="btn btn-ghost btn-xs btn-square shrink-0"
-                    :aria-expanded="isExpanded(tag)" :aria-label="`${isExpanded(tag) ? 'Collapse' : 'Expand'} ${tag.title}`"
-                    @click="toggleExpanded(tag)">
-                    <ChevronRight :size="14" class="transition-transform" :class="{ 'rotate-90': isExpanded(tag) }" />
-                </button>
-                <span v-else-if="hasTree" class="w-6 shrink-0" aria-hidden="true"></span>
-
-                <button type="button" @click="toggle(tag.id)"
-                    class="badge badge-info gap-0 px-1 text-lg cursor-pointer min-w-0 max-w-full"
-                    :class="{ 'badge-soft': !has(tag.id), tooltip: tag.archived_at }"
-                    :data-tip="tag.archived_at ? 'Archived tag' : undefined"
-                    :aria-label="[tag.emoji, tag.title].filter(Boolean).join(' ')"
-                    :aria-pressed="has(tag.id)">
+        <div v-else class="flex flex-col gap-2 min-w-0">
+            <!-- Selected tags stay on top, so they are visible without scrolling the list. -->
+            <div v-if="grouped && selectedTags.length" class="flex flex-wrap gap-1 pb-1" aria-label="Selected tags">
+                <button v-for="tag in selectedTags" :key="'sel-' + tag.id" type="button"
+                    class="badge badge-info gap-1 px-1.5 text-sm cursor-pointer max-w-full" :aria-pressed="true"
+                    :aria-label="'Remove ' + [tag.emoji, tag.title].filter(Boolean).join(' ')" @click="toggle(tag.id)">
                     <span class="shrink-0">{{ tag.emoji }}</span>
                     <span class="truncate">{{ tag.title }}</span>
+                    <X :size="12" class="shrink-0 opacity-70" aria-hidden="true" />
                 </button>
-
-                <span v-if="tag.hasChildren && !isExpanded(tag)" class="text-xs text-base-content/40 ml-1 shrink-0">
-                    {{ tag.childCount }}
-                </span>
             </div>
+
+            <template v-for="section in sections" :key="section.key">
+                <div v-if="section.label && section.tags.length"
+                    class="text-[11px] font-medium uppercase tracking-wide text-base-content/50 mt-1">
+                    {{ section.label }}
+                </div>
+                <div v-if="section.tags.length" class="tags-tree flex flex-col justify-start gap-1 min-w-0"
+                    :class="[{ 'tags-tree-nested': !compact }, grouped && section.key === 'accounts' ? 'flex-row flex-wrap' : '']">
+                    <div v-for="tag in section.tags" :key="tag.id" class="flex items-center gap-0.5 min-w-0"
+                        :style="{ paddingLeft: (grouped && section.key === 'accounts' ? 0 : tag.depth * 20) + 'px' }">
+                        <button v-if="tag.hasChildren" type="button" class="btn btn-ghost btn-xs btn-square shrink-0"
+                            :aria-expanded="isExpanded(tag)" :aria-label="(isExpanded(tag) ? 'Collapse ' : 'Expand ') + tag.title"
+                            @click="toggleExpanded(tag)">
+                            <ChevronRight :size="14" class="transition-transform" :class="{ 'rotate-90': isExpanded(tag) }" />
+                        </button>
+                        <span v-else-if="hasTree && !(grouped && section.key === 'accounts')" class="w-6 shrink-0" aria-hidden="true"></span>
+
+                        <button type="button" @click="toggle(tag.id)"
+                            class="badge badge-info gap-0 px-1 text-lg cursor-pointer min-w-0 max-w-full"
+                            :class="{ 'badge-soft': !has(tag.id), tooltip: tag.archived_at }"
+                            :data-tip="tag.archived_at ? 'Archived tag' : undefined"
+                            :aria-label="[tag.emoji, tag.title].filter(Boolean).join(' ')"
+                            :aria-pressed="has(tag.id)">
+                            <span class="shrink-0">{{ tag.emoji }}</span>
+                            <span class="truncate">{{ tag.title }}</span>
+                        </button>
+
+                        <span v-if="tag.hasChildren && !isExpanded(tag)" class="text-xs text-base-content/40 ml-1 shrink-0">
+                            {{ tag.childCount }}
+                        </span>
+                    </div>
+                </div>
+            </template>
 
             <div v-if="!visibleTags.length" class="text-sm text-base-content/60">No tags match</div>
         </div>
@@ -41,7 +60,7 @@
 </template>
 
 <script setup>
-import { ChevronRight, Search } from '@lucide/vue'
+import { ChevronRight, Search, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useTagsStore } from '../services/tags.js'
 import { haptic } from '../services/telegramWebApp.js'
@@ -59,6 +78,8 @@ const props = defineProps({
     compact: { type: Boolean, default: false },
     // The surrounding row already says "Tags" (a CollapseRow): no compact label, no bottom margin.
     bare: { type: Boolean, default: false },
+    // Transaction form: accounts in their own section, selected tags pinned on top.
+    grouped: { type: Boolean, default: false },
 })
 
 // Child tags sit collapsed under their parent. A parent opens on its chevron, and on its own when one of
@@ -128,6 +149,28 @@ const visibleTags = computed(() => {
     }
 
     return tree.value.filter(open)
+})
+
+const isAccount = (tag) => tag.role === 'account'
+
+const selectedTags = computed(() =>
+    [...tree.value.filter((tag) => has(tag.id))].sort(
+        (a, b) =>
+            modelValue.value.findIndex((v) => Number(v) === Number(a.id)) -
+            modelValue.value.findIndex((v) => Number(v) === Number(b.id)),
+    ),
+)
+
+// Grouped: accounts first (their own row), then categories. Ungrouped: one list, as before.
+const sections = computed(() => {
+    if (!props.grouped) return [{ key: 'all', label: '', tags: visibleTags.value }]
+    const accounts = visibleTags.value.filter(isAccount).map((tag) => ({ ...tag, depth: 0 }))
+    const categories = visibleTags.value.filter((tag) => !isAccount(tag))
+    const both = accounts.length > 0 && categories.length > 0
+    return [
+        { key: 'accounts', label: both ? 'Accounts' : '', tags: accounts },
+        { key: 'categories', label: both ? 'Categories' : '', tags: categories },
+    ]
 })
 
 const toggle = (id) => {

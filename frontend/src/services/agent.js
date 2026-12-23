@@ -397,7 +397,7 @@ export const useAgentStore = defineStore('agent', {
             return this.send(user.text, [], { mode: 'regenerate', turnId: user.id })
         },
 
-        async resolve(item, action) {
+        async resolve(item, action, { silent = false } = {}) {
             if (!item?.pending_id || this.busyPendingId) return
             this.busyPendingId = item.pending_id
 
@@ -416,9 +416,9 @@ export const useAgentStore = defineStore('agent', {
                 if (error?.response?.status === 409) {
                     item.status = 'outdated'
                     const data = error.response.data ?? {}
-                    toasts.info(data.message || 'This preview is outdated')
+                    if (!silent) toasts.info(data.message || 'This preview is outdated')
                 } else {
-                    toasts.error(apiErrorMessage(error, 'Could not apply the change: '))
+                    if (!silent) toasts.error(apiErrorMessage(error, 'Could not apply the change: '))
                 }
             } finally {
                 this.busyPendingId = null

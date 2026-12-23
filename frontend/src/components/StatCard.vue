@@ -6,7 +6,8 @@
                     <component :is="iconMeta.component" :size="16" />
                 </span>
                 <div class="text-xs uppercase tracking-wide text-base-content/60 flex items-center gap-1 min-w-0">
-                    <span class="truncate">{{ label }}</span>
+                    <span class="truncate" :class="shortLabel && 'max-sm:hidden'">{{ label }}</span>
+                    <span v-if="shortLabel" class="truncate sm:hidden">{{ shortLabel }}</span>
                     <span v-if="hint" class="tooltip shrink-0 normal-case tracking-normal report-hide" :class="hintPlacement" :data-tip="hint">
                         <Info :size="12" class="opacity-60" />
                     </span>
@@ -22,7 +23,7 @@
                 </span>
                 <span v-if="diff.delta !== null" class="badge badge-sm tabular-nums" :class="diff.badge">
                     {{ diff.delta >= 0 ? '+' : '' }}{{ displayDelta(diff.delta) }}
-                    <template v-if="diff.pct !== null"> ({{ diff.pct >= 0 ? '+' : '' }}{{ formatPercentage(diff.pct) }})</template>
+                    <template v-if="diff.pct !== null"> ({{ formatDeltaPct(diff.pct) }})</template>
                 </span>
             </div>
         </div>
@@ -52,6 +53,8 @@ import settings from '../services/settings.js'
 
 const props = defineProps({
     label: { type: String, required: true },
+    // Shorter label for narrow phone cards (falls back to label).
+    shortLabel: { type: String, default: '' },
     // null renders as "—" (e.g. a savings rate without income).
     current: { type: [Number, null], default: null },
     previous: { type: [Number, null], default: null },
@@ -119,6 +122,13 @@ const displayDelta = (value) => {
     if (props.format === 'percent') return `${value.toFixed(1)} pp`
     if (props.format === 'count') return integer.value.format(value)
     return formatMoney(value)
+}
+
+// Extreme changes against a tiny previous value read as noise ("+124 731.2%"): cap them.
+const formatDeltaPct = (pct) => {
+    if (!Number.isFinite(pct)) return formatPercentage(pct)
+    if (Math.abs(pct) > 999) return (pct > 0 ? '+' : '−') + '>999%'
+    return (pct >= 0 ? '+' : '') + formatPercentage(pct)
 }
 
 const diff = computed(() =>
