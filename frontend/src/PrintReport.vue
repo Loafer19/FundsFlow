@@ -18,6 +18,7 @@ import { useRecurringTransactionsStore } from './services/recurringTransactions.
 import { waitForCharts } from './services/report.js'
 import settings, { normalizeTimezone } from './services/settings.js'
 import { useTagsStore } from './services/tags.js'
+import { normalizeTheme } from './services/themes.js'
 import { useTransactionsStore } from './services/transactions.js'
 
 const report = shallowRef(null)
@@ -103,7 +104,7 @@ onMounted(async () => {
     }
 
     const { user, report: params, data } = payload
-    document.documentElement.setAttribute('data-theme', params.theme || 'bumblebee')
+    document.documentElement.setAttribute('data-theme', normalizeTheme(params.theme))
     applyPreferences(user?.preferences)
     useAuthStore().user = { name: user?.name, email: user?.email }
     tagsStore.tags = data?.tags ?? []

@@ -72,7 +72,7 @@
     <script type="module" src="/src/main.js"></script>
     <!-- Inline so the theme is set before first paint without a render-blocking request.
          The CSP allows it by hash, computed at image build time (docker/csp-hashes.mjs). -->
-    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'bumblebee')</script>
+    <script>(() => { const t = localStorage.getItem('theme'); const ok = ['bumblebee', 'light', 'winter', 'nord', 'corporate', 'emerald', 'caramellatte', 'silk', 'dark', 'dim', 'night', 'dracula', 'sunset', 'coffee', 'synthwave', 'halloween', 'aqua', 'valentine']; document.documentElement.setAttribute('data-theme', ok.includes(t) ? t : 'bumblebee') })()</script>
 </head>
 
 <body class="bg-base-200">

@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { DEFAULT_THEME, normalizeTheme } from './themes.js'
 
 /** ICU still exposes these; PHP DateTimeZone::getName() stores the canonical id. */
 const TZ_ALIASES = {
@@ -31,7 +32,7 @@ const defaults = {
     moneyFormat: 'uk-UA',
     decimals: true,
     timezone: browserTimezone(),
-    theme: 'bumblebee',
+    theme: DEFAULT_THEME,
 }
 
 function loadSaved() {
@@ -50,7 +51,11 @@ function loadSaved() {
     if (timezone) settings.timezone = validTimezone(timezone)
 
     const theme = localStorage.getItem('theme')
-    if (theme) settings.theme = theme
+    if (theme) {
+        settings.theme = normalizeTheme(theme)
+        // A theme dropped from the curated list: rewrite it so the pre-paint script in index.html stops asking for it.
+        if (settings.theme !== theme) save('theme', settings.theme)
+    }
 
     return settings
 }
@@ -60,6 +65,11 @@ function save(key, value) {
 }
 
 const settings = reactive(loadSaved())
+
+// index.html paints the raw saved theme before the bundle loads; correct a dropped one as soon as settings exist.
+if (document.documentElement.getAttribute('data-theme') !== settings.theme) {
+    document.documentElement.setAttribute('data-theme', settings.theme)
+}
 
 export function updateDateFormat(format) {
     settings.dateFormat = format
@@ -83,9 +93,10 @@ export function updateTimezone(timezone) {
 }
 
 export function updateTheme(theme) {
-    settings.theme = theme
-    save('theme', theme)
-    document.documentElement.setAttribute('data-theme', theme)
+    const normalized = normalizeTheme(theme)
+    settings.theme = normalized
+    save('theme', normalized)
+    document.documentElement.setAttribute('data-theme', normalized)
 }
 
 export function applyUserPreferences(preferences) {

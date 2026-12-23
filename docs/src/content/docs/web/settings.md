@@ -11,8 +11,8 @@ Open **Settings** at the bottom of the sidebar (on a phone, **More → Settings*
   the default is `DD.MM.YYYY`.
 - **Money** format: `1.234,56`, `1 234,56`, `1,234.56`, `1'234.56`, or `12,34,567.89`, and **Show decimals**.
 - **Timezone** — starts as your browser's timezone; used for “today”, dates of transactions you log in Telegram, and the daily AI limit reset.
-- **Theme** — pick one of the built-in color themes (the default is *Bumblebee*). Star themes to keep them in
-  **Favorites** at the top.
+- **Theme** — pick one of 18 built-in color themes grouped into **Light**, **Dark**, and **Fun** (the default is
+  *Bumblebee*).
 
 Changes apply right away and sync to your account a moment after you stop clicking (you'll see **Settings saved!**).
 

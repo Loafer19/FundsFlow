@@ -105,10 +105,11 @@
 
                 
                             
-                    <template v-if="favoriteThemes.length">
-                        <div class="text-xs text-base-content/60 mb-2">Favorites</div>
-                        <div class="grid grid-cols-2 gap-2 mb-3">
-                            <button v-for="theme in favoriteThemes" :key="'fav-' + theme" type="button"
+                    <div v-for="group in THEME_GROUPS" :key="group.label" class="mb-3 last:mb-0" role="group"
+                        :aria-label="group.label + ' themes'">
+                        <div class="text-xs text-base-content/60 mb-2">{{ group.label }}</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button v-for="theme in group.themes" :key="theme" type="button"
                                 class="theme-swatch btn btn-ghost h-auto min-h-0 p-3 gap-2 justify-start border w-full"
                                 :class="themeSelected === theme ? 'border-primary' : 'border-base-300'"
                                 :aria-label="themeLabel(theme)" :aria-pressed="themeSelected === theme"
@@ -120,35 +121,10 @@
                                     <span class="chip bg-base-100 border border-base-300"></span>
                                 </span>
                                 <span class="text-sm truncate flex-1 text-left">{{ themeLabel(theme) }}</span>
-                                <span class="text-sm shrink-0 hover:opacity-70" role="button" tabindex="0"
-                                    :aria-label="'Unfavorite ' + theme"
-                                    @click.stop="toggleFavorite(theme)"
-                                    @keydown.enter.stop.prevent="toggleFavorite(theme)">★</span>
                             </button>
                         </div>
-                        <hr class="border-base-300 mb-3" />
-                    </template>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <button v-for="theme in otherThemes" :key="theme" type="button"
-                            class="theme-swatch btn btn-ghost h-auto min-h-0 p-3 gap-2 justify-start border w-full"
-                            :class="themeSelected === theme ? 'border-primary' : 'border-base-300'"
-                            :aria-label="themeLabel(theme)" :aria-pressed="themeSelected === theme"
-                            @click="themeSelected = theme">
-                            <span class="theme-chips flex gap-0.5 shrink-0" :data-theme="theme">
-                                <span class="chip bg-primary"></span>
-                                <span class="chip bg-secondary"></span>
-                                <span class="chip bg-accent"></span>
-                                <span class="chip bg-base-100 border border-base-300"></span>
-                            </span>
-                            <span class="text-sm truncate flex-1 text-left">{{ themeLabel(theme) }}</span>
-                            <span class="text-sm shrink-0 opacity-50 hover:opacity-100" role="button" tabindex="0"
-                                :aria-label="'Favorite ' + theme"
-                                @click.stop="toggleFavorite(theme)"
-                                @keydown.enter.stop.prevent="toggleFavorite(theme)">☆</span>
-                        </button>
                     </div>
-                
+
                         </template>
 
                         <template v-else-if="activeSection === 'account'">
@@ -502,6 +478,7 @@ import {
     onTelegramEvent,
     supportsHomeScreen,
 } from '../services/telegramWebApp.js'
+import { THEME_GROUPS, themeLabel } from '../services/themes.js'
 import toasts from '../services/toasts'
 import { useTransactionsStore } from '../services/transactions'
 import BankSync from './BankSync.vue'
@@ -721,58 +698,7 @@ const formatMoney = ref(settings.moneyFormat)
 const decimals = ref(settings.decimals)
 const timezone = ref(settings.timezone)
 
-const themeOptions = [
-    'acid',
-    'autumn',
-    'bumblebee',
-    'caramellatte',
-    'corporate',
-    'cupcake',
-    'lofi',
-    'light',
-    'cyberpunk',
-    'cmyk',
-    'winter',
-    'emerald',
-    'garden',
-    'lemonade',
-    'fantasy',
-    'nord',
-    'pastel',
-    'retro',
-    'silk',
-    'valentine',
-    'wireframe',
-    'abyss',
-    'aqua',
-    'black',
-    'business',
-    'coffee',
-    'dark',
-    'dim',
-    'dracula',
-    'forest',
-    'halloween',
-    'luxury',
-    'night',
-    'sunset',
-    'synthwave',
-]
-
 const themeSelected = ref(settings.theme)
-const favoriteThemes = ref(JSON.parse(localStorage.getItem('theme:favorites') || '[]'))
-
-const themeLabel = (theme) => theme.charAt(0).toUpperCase() + theme.slice(1)
-
-const otherThemes = computed(() => themeOptions.filter((theme) => !favoriteThemes.value.includes(theme)))
-
-const toggleFavorite = (theme) => {
-    const next = favoriteThemes.value.includes(theme)
-        ? favoriteThemes.value.filter((t) => t !== theme)
-        : [...favoriteThemes.value, theme]
-    favoriteThemes.value = next
-    localStorage.setItem('theme:favorites', JSON.stringify(next))
-}
 
 const syncFromSettings = () => {
     formatDate.value = settings.dateFormat
