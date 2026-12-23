@@ -76,7 +76,14 @@
                         </div>
                     </div>
 
+                    <div v-if="agent.hasEarlier" class="flex justify-center">
+                        <button type="button" class="btn btn-ghost btn-xs" :disabled="agent.loadingEarlier" @click="agent.loadEarlier()">
+                            <span v-if="agent.loadingEarlier" class="loading loading-spinner loading-xs" />
+                            Load earlier
+                        </button>
+                    </div>
                     <template v-for="(item, index) in agent.items" :key="itemKey(item, index)">
+                        <div v-if="dayDivider(index)" class="divider text-xs text-base-content/50 my-1">{{ dayDivider(index) }}</div>
                         <div v-if="item.role === 'user'" class="chat chat-end" :class="enterClass(item)">
                             <div class="chat-bubble chat-bubble-primary break-words flex flex-col gap-1.5">
                                 <div v-if="item.localImages?.length" class="grid gap-1"
@@ -92,11 +99,13 @@
                                 <span v-else-if="item.document" class="text-sm opacity-90 break-all">📄 {{ item.document.name }} · {{ formatSize(item.document.size) }}</span>
                                 <span v-if="item.text" class="whitespace-pre-wrap">{{ item.text }}</span>
                             </div>
+                            <div v-if="item.via === 'telegram'" class="chat-footer opacity-50 text-[10px]">via Telegram</div>
                         </div>
 
                         <div v-else-if="item.kind === 'text'" class="chat chat-start" :class="enterClass(item)">
                             <!-- renderMarkdown escapes all HTML first; only its own tags reach v-html. -->
                             <div class="chat-bubble agent-md break-words" v-html="renderMarkdown(item.text)" />
+                            <div v-if="item.via === 'telegram'" class="chat-footer opacity-50 text-[10px]">via Telegram</div>
                             <div class="chat-footer flex gap-0.5 pt-0.5">
                                 <button type="button" class="btn btn-ghost btn-xs btn-square tooltip tooltip-right agent-press"
                                     :data-tip="copiedId === item.id ? 'Copied' : 'Copy'"
@@ -179,6 +188,12 @@
                                         </template>
                                         {{ row.value }}
                                     </p>
+                                    <!-- Splits, transfer fee / received amount, location, metric readings. -->
+                                    <p v-for="(line, i) in item.card.extra_lines ?? []" :key="`x${i}`" class="break-words text-base-content/80">
+                                        <a v-if="line.startsWith('📍') && item.card.location_url" :href="item.card.location_url"
+                                            target="_blank" rel="noopener" class="link link-hover">{{ line }}</a>
+                                        <template v-else>{{ line }}</template>
+                                    </p>
                                 </div>
                                 <ul v-else-if="item.card?.type === 'transactions'" class="flex flex-col gap-2 text-sm">
                                     <li v-for="(row, i) in item.card.rows" :key="i" class="flex flex-col gap-0.5">
@@ -230,6 +245,10 @@
                                 </ul>
                                 <p v-else class="text-sm whitespace-pre-wrap break-words">{{ item.preview }}</p>
                                 <div v-if="item.status === 'pending'" class="card-actions justify-end">
+                                    <button v-if="canEditDraft(item)" type="button" class="btn btn-sm btn-ghost agent-press"
+                                        :disabled="agent.busyPendingId !== null" @click="editDraft(item)">
+                                        Edit
+                                    </button>
                                     <button type="button" class="btn btn-sm btn-ghost agent-press"
                                         :disabled="agent.busyPendingId !== null" @click="resolvePending(item, 'cancel')">
                                         Cancel
@@ -341,6 +360,10 @@
                 </div>
                 </Transition>
 
+                <p v-if="recording || transcribing" class="px-3 pt-2 text-xs text-base-content/60 flex items-center gap-2" role="status">
+                    <span v-if="recording" class="inline-block size-2 rounded-full bg-error animate-pulse" aria-hidden="true" />
+                    {{ recording ? `Recording ${recordTime} / 2:00 · tap stop to transcribe` : 'Transcribing…' }}
+                </p>
                 <form class="p-3 flex gap-2 items-end"
                     :class="{ 'border-t border-base-300': !attachments.length && !preparing && !editing && !attachedDocuments.length }"
                     @submit.prevent="send(input)">
@@ -355,6 +378,14 @@
                         :disabled="agent.quotaExhausted" aria-label="Message the assistant"
                         aria-keyshortcuts="ArrowUp" @keydown.enter.exact.prevent="send(input)"
                         @keydown.up.exact="editLast" @keydown.esc="onComposerEscape" @input="autoGrow" @paste="onPaste" />
+                    <button v-if="voiceSupported" type="button" class="btn btn-square agent-press"
+                        :class="recording ? 'btn-error' : 'btn-ghost'" :disabled="transcribing || agent.quotaExhausted"
+                        :aria-label="recording ? 'Stop recording' : 'Record a voice message'"
+                        :aria-pressed="recording" @click="recording ? stopRecording() : startRecording()">
+                        <span v-if="transcribing" class="loading loading-spinner loading-xs" />
+                        <Square v-else-if="recording" :size="16" />
+                        <Mic v-else :size="18" />
+                    </button>
                     <button v-if="agent.isStreaming" type="button" class="btn btn-square btn-ghost agent-press agent-stop"
                         aria-label="Stop" @click="agent.stop()">
                         <Square :size="18" />
@@ -386,6 +417,7 @@ import {
     FileSpreadsheet,
     FileText,
     ImagePlus,
+    Mic,
     Paperclip,
     Pencil,
     RefreshCw,
@@ -409,8 +441,11 @@ import {
     MAX_DOCUMENTS_TOTAL_BYTES,
 } from '../services/agentDocuments.js'
 import { suggestionPool, topExpenseTag, useSuggestionChips } from '../services/agentSuggestions.js'
+import api from '../services/api.js'
 import { useBudgetsStore } from '../services/budgets.js'
+import { apiErrorMessage } from '../services/formatters.js'
 import { renderMarkdown } from '../services/markdown.js'
+import { showModal } from '../services/modal.js'
 import {
     ACCEPT,
     isSupportedImage,
@@ -421,6 +456,7 @@ import {
 import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
 import settings from '../services/settings.js'
 import { lazyImport } from '../services/staleChunk.js'
+import { useTagsStore } from '../services/tags.js'
 import toasts from '../services/toasts.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import AgentShowCard from './AgentShowCard.vue'
@@ -551,6 +587,25 @@ const noticeClass = (tone) =>
 
 // User bubbles are keyed by position: the server echo swaps the local id, which must not
 // remount (and re-animate) the bubble that was just sent.
+// "Today", "Yesterday" or a date when the day changes between messages.
+const dayOf = (item) => {
+    const date = item?.at ? new Date(item.at) : null
+    return date && !Number.isNaN(date.getTime()) ? date.toDateString() : null
+}
+const dayDivider = (index) => {
+    const items = agent.items
+    const day = dayOf(items[index])
+    if (!day) return ''
+    let previous = null
+    for (let i = index - 1; i >= 0 && previous === null; i--) previous = dayOf(items[i])
+    if (previous === day) return ''
+    const today = new Date()
+    const yesterday = new Date(today.getTime() - 86400000)
+    if (day === today.toDateString()) return 'Today'
+    if (day === yesterday.toDateString()) return 'Yesterday'
+    return new Date(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 const itemKey = (item, index) => (item.role === 'user' ? `user-${index}` : item.id)
 
 // The final answer replaces the streamed draft in place: no enter animation, or it would blink.
@@ -579,6 +634,51 @@ const noticeMotion = (item) => (['error', 'warning'].includes(item.tone) ? 'agen
 
 // Confirms resolved in this session: only these flash success / shake on failure (not history).
 const resolvedHere = ref(new Set())
+// Edit on a Confirm card: open the matching form prefilled with the proposal; saving there is a normal save,
+// so the card is cancelled afterwards to avoid saving it twice.
+const canEditDraft = (item) => Boolean(item.draft)
+const tagsStore = useTagsStore()
+const editDraft = async (item) => {
+    const draft = item.draft
+    if (!draft) return
+    const action = draft.action
+    if (action === 'create_transaction' || action === 'update_transaction') {
+        const existing =
+            action === 'update_transaction' && draft.id
+                ? transactionsStore.transactions.find((t) => t.id === draft.id)
+                : null
+        if (existing) transactionsStore.openForm({ ...existing, ...draftAsRow(draft, existing) })
+        else transactionsStore.openForm(null, { draft })
+    } else if (action === 'create_tag' || action === 'create_tags') {
+        const p = draft.payload ?? {}
+        tagsStore.openForm(null, null, p)
+    } else if (action === 'update_tag') {
+        const tag = tagsStore.tags.find((t) => t.id === draft.payload?.id)
+        if (tag) tagsStore.openForm({ ...tag, ...(draft.payload?.fields ?? {}) })
+    } else if (action === 'update_budget') {
+        const budget = budgetsStore.budgets.find((b) => b.id === draft.payload?.id)
+        if (budget) {
+            budgetsStore.budgetForEdit = budget
+            showModal('budgets_edit_modal')
+        }
+    } else if (action === 'create_budget') {
+        showModal('budgets_add_modal')
+    }
+    await resolvePending(item, 'cancel')
+}
+
+// Proposal fields laid over the stored transaction, in the shape the form reads.
+const draftAsRow = (draft, existing) => {
+    const row = {}
+    for (const key of ['amount', 'at', 'note', 'transaction_type_id', 'location'])
+        if (draft[key] !== undefined) row[key] = draft[key]
+    if (Array.isArray(draft.tag_ids))
+        row.tags = draft.tag_ids.map(
+            (id) => existing.tags?.find((t) => t.id === id) ?? tagsStore.tags.find((t) => t.id === id) ?? { id },
+        )
+    return row
+}
+
 const resolvePending = (item, action) => {
     resolvedHere.value.add(item.pending_id)
     return agent.resolve(item, action)
@@ -1236,7 +1336,92 @@ onMounted(() => {
     }
 })
 
+// Voice input: record up to 2 minutes, transcribe on the server, put the text into the input box.
+const MAX_RECORD_SECONDS = 120
+const voiceSupported =
+    typeof window !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== 'undefined'
+const recording = ref(false)
+const transcribing = ref(false)
+const recordSeconds = ref(0)
+const recordTime = computed(
+    () => `${Math.floor(recordSeconds.value / 60)}:${String(recordSeconds.value % 60).padStart(2, '0')}`,
+)
+let recorder = null
+let recordStream = null
+let recordTimer = null
+let recordChunks = []
+
+const releaseRecorder = () => {
+    clearInterval(recordTimer)
+    recordTimer = null
+    for (const track of recordStream?.getTracks() ?? []) track.stop()
+    recordStream = null
+}
+
+const startRecording = async () => {
+    if (recording.value || transcribing.value) return
+    try {
+        recordStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch {
+        toasts.error('Microphone access was denied.')
+        return
+    }
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((type) =>
+        MediaRecorder.isTypeSupported?.(type),
+    )
+    recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined)
+    recordChunks = []
+    recorder.ondataavailable = (event) => {
+        if (event.data?.size) recordChunks.push(event.data)
+    }
+    recorder.onstop = () => transcribeRecording(recorder?.mimeType || mime || 'audio/webm')
+    recorder.start()
+    recording.value = true
+    recordSeconds.value = 0
+    recordTimer = setInterval(() => {
+        recordSeconds.value += 1
+        if (recordSeconds.value >= MAX_RECORD_SECONDS) stopRecording()
+    }, 1000)
+}
+
+const stopRecording = () => {
+    if (!recording.value) return
+    recording.value = false
+    clearInterval(recordTimer)
+    if (recorder && recorder.state !== 'inactive') recorder.stop()
+}
+
+const transcribeRecording = async (mime) => {
+    releaseRecorder()
+    const blob = new Blob(recordChunks, { type: mime })
+    recordChunks = []
+    if (!blob.size) return
+    transcribing.value = true
+    try {
+        const form = new FormData()
+        const ext = mime.includes('mp4') ? 'mp4' : mime.includes('ogg') ? 'ogg' : 'webm'
+        form.append('audio', blob, `voice.${ext}`)
+        const { data } = await api.post('/agent/transcribe', form, { timeout: 90000 })
+        const text = String(data?.text ?? '').trim()
+        if (!text) {
+            toasts.error('No speech was recognized.')
+            return
+        }
+        input.value = input.value.trim() ? `${input.value.trim()} ${text}` : text
+        await nextTick()
+        autoGrow()
+        textarea.value?.focus()
+    } catch (error) {
+        toasts.error(apiErrorMessage(error, 'Could not transcribe the recording: '))
+    } finally {
+        transcribing.value = false
+    }
+}
+
 onBeforeUnmount(() => {
+    releaseRecorder()
     document.removeEventListener('keydown', onGlobalKeydown)
     window.visualViewport?.removeEventListener('resize', onViewportResize)
     cancelAnimationFrame(settleFrame)

@@ -5,6 +5,7 @@ namespace App\Actions\Charts;
 use App\Actions\Transactions\ListTransactionsAction;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\AgentFlow;
 use App\Support\PeriodRange;
 use App\Support\TagTree;
 use App\Support\UserFormatter;
@@ -67,11 +68,12 @@ class BuildUserChartAction
 
         // ListTransactionsAction is scoped by the user (authorized + $user->transactions()).
         // Charts plot income and expenses: transfers between accounts are neither.
-        $all = $this->listTransactions->execute($user)->reject(fn (Transaction $tx) => $tx->isTransfer());
+        // Standard rows plus categorised transfer fees as expenses (AgentFlow), like Analytics.
+        $all = AgentFlow::rows($this->listTransactions->execute($user));
+        $accounts = AgentFlow::accountIds($user);
         $inRange = $this->between($all, $fromKey, $toKey);
 
-        $income = (float) $inRange->filter(fn (Transaction $tx) => $tx->amount > 0)->sum('amount');
-        $expenses = (float) $inRange->filter(fn (Transaction $tx) => $tx->amount < 0)->sum('amount');
+        ['income' => $income, 'expenses' => $expenses] = AgentFlow::totals($inRange);
         $net = $income + $expenses;
         $money = fn (float $v): string => UserFormatter::formatMoney($user, $v);
         $range = UserFormatter::formatDate($user, $from) . ' – ' . UserFormatter::formatDate($user, $to);
@@ -82,8 +84,7 @@ class BuildUserChartAction
 
         if ($compare) {
             $prevIn = $this->between($all, $period->previousFrom->toDateString(), $period->previousTo->toDateString());
-            $prevIncome = (float) $prevIn->filter(fn (Transaction $tx) => $tx->amount > 0)->sum('amount');
-            $prevExpenses = (float) $prevIn->filter(fn (Transaction $tx) => $tx->amount < 0)->sum('amount');
+            ['income' => $prevIncome, 'expenses' => $prevExpenses] = AgentFlow::totals($prevIn);
             $previous = [
                 'from' => $period->previousFrom->toDateString(),
                 'to' => $period->previousTo->toDateString(),
@@ -97,7 +98,7 @@ class BuildUserChartAction
 
         switch ($compare ? $type . '_compare' : $type) {
             case 'expenses_by_tag_compare':
-                $rows = $this->compareByTag(TagTree::for($user), $inRange, $prevIn);
+                $rows = $this->compareByTag(TagTree::for($user), $inRange, $prevIn, $accounts);
                 $title = 'Expenses by tag: ' . $periodLabel . ' vs ' . $period->previousLabel;
                 $svg = $this->svgCompareBars($rows, $money, $periodLabel, $period->previousLabel);
                 $caption = "Expenses by tag · {$periodLabel} vs {$period->previousLabel}\n"
@@ -134,7 +135,7 @@ class BuildUserChartAction
 
             case 'expenses_by_tag':
                 $style = ($args['style'] ?? 'donut') === 'bar' ? 'bar' : 'donut';
-                $rows = $this->expensesByTag(TagTree::for($user), $inRange);
+                $rows = $this->expensesByTag(TagTree::for($user), $inRange, $accounts);
                 $title = 'Expenses by tag';
                 $svg = $style === 'bar' ? $this->svgHorizontalBars($rows, $money) : $this->svgDonut($rows, $money, $expenses);
                 $caption = "Expenses by tag · {$periodLabel}\nTotal expenses: " . $money($expenses);
@@ -226,12 +227,12 @@ class BuildUserChartAction
      * @param iterable<Transaction> $previous
      * @return list<array{label: string, value: float, previous: float, id: int|string, emoji: string, title: string, count: int}>
      */
-    private function compareByTag(TagTree $tree, iterable $current, iterable $previous): array
+    private function compareByTag(TagTree $tree, iterable $current, iterable $previous, array $accounts = []): array
     {
         $rows = [];
 
         foreach (['value' => $current, 'previous' => $previous] as $side => $transactions) {
-            foreach ($this->expensesByTagAll($tree, $transactions) as $key => $row) {
+            foreach ($this->expensesByTagAll($tree, $transactions, $accounts) as $key => $row) {
                 $rows[$key] ??= ['label' => $row['label'], 'value' => 0.0, 'previous' => 0.0, 'id' => $row['id'], 'emoji' => $row['emoji'], 'title' => $row['title'], 'count' => 0];
                 $rows[$key][$side] += $row['value'];
 
@@ -258,31 +259,14 @@ class BuildUserChartAction
      * @param iterable<Transaction> $transactions
      * @return array<int|string, array{label: string, value: float, id: int|string, emoji: string, title: string, count: int}>
      */
-    private function expensesByTagAll(TagTree $tree, iterable $transactions): array
+    private function expensesByTagAll(TagTree $tree, iterable $transactions, array $accounts = []): array
     {
         $byTag = [];
 
-        foreach ($transactions as $tx) {
-            if ($tx->amount >= 0) {
-                continue;
-            }
-            $amount = abs((float) $tx->amount);
-
-            if ($tx->tags->isEmpty()) {
-                $byTag['untagged'] ??= ['label' => 'Untagged', 'value' => 0.0, 'id' => 'untagged', 'emoji' => '🏷️', 'title' => 'Untagged', 'count' => 0];
-                $byTag['untagged']['value'] += $amount;
-                $byTag['untagged']['count']++;
-
-                continue;
-            }
-
-            // Top-level tags, each including its child tags; once per top-level tag (like Analytics).
-            foreach ($tree->rootsOf($tx->tags->pluck('id')) as $id) {
-                $meta = $tree->meta($id);
-                $byTag[$id] ??= ['label' => $tree->label($id), 'value' => 0.0, 'id' => $id, 'emoji' => $meta['emoji'], 'title' => $meta['title'], 'count' => 0];
-                $byTag[$id]['value'] += $amount;
-                $byTag[$id]['count']++;
-            }
+        // Top-level tags, each including its child tags; once per top-level tag (like Analytics).
+        // A split gives each tag only its part; categorised transfer fees count for their category.
+        foreach (AgentFlow::byRootTag($tree, $transactions, $accounts) as $key => $row) {
+            $byTag[$key] = ['label' => $row['label'], 'value' => $row['amount'], 'id' => $row['id'] ?? 'untagged', 'emoji' => $row['emoji'], 'title' => $row['title'], 'count' => $row['count']];
         }
 
         return $byTag;
@@ -310,31 +294,14 @@ class BuildUserChartAction
      * @param iterable<Transaction> $transactions
      * @return list<array{label: string, value: float, id: int|string, emoji: string, title: string, count: int}>
      */
-    private function expensesByTag(TagTree $tree, iterable $transactions): array
+    private function expensesByTag(TagTree $tree, iterable $transactions, array $accounts = []): array
     {
         $byTag = [];
 
-        foreach ($transactions as $tx) {
-            if ($tx->amount >= 0) {
-                continue;
-            }
-            $amount = abs((float) $tx->amount);
-
-            if ($tx->tags->isEmpty()) {
-                $byTag['untagged'] ??= ['label' => 'Untagged', 'value' => 0.0, 'id' => 'untagged', 'emoji' => '🏷️', 'title' => 'Untagged', 'count' => 0];
-                $byTag['untagged']['value'] += $amount;
-                $byTag['untagged']['count']++;
-
-                continue;
-            }
-
-            // Top-level tags, each including its child tags; once per top-level tag (like Analytics).
-            foreach ($tree->rootsOf($tx->tags->pluck('id')) as $id) {
-                $meta = $tree->meta($id);
-                $byTag[$id] ??= ['label' => $tree->label($id), 'value' => 0.0, 'id' => $id, 'emoji' => $meta['emoji'], 'title' => $meta['title'], 'count' => 0];
-                $byTag[$id]['value'] += $amount;
-                $byTag[$id]['count']++;
-            }
+        // Top-level tags, each including its child tags; once per top-level tag (like Analytics).
+        // A split gives each tag only its part; categorised transfer fees count for their category.
+        foreach (AgentFlow::byRootTag($tree, $transactions, $accounts) as $key => $row) {
+            $byTag[$key] = ['label' => $row['label'], 'value' => $row['amount'], 'id' => $row['id'] ?? 'untagged', 'emoji' => $row['emoji'], 'title' => $row['title'], 'count' => $row['count']];
         }
 
         $rows = collect($byTag)->sortByDesc('value')->values();

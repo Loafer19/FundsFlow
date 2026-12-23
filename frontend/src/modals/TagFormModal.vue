@@ -92,7 +92,7 @@ const saveTip = computed(() => {
     return `Save (${saveKeys})`
 })
 
-const load = (tag, parentId) => {
+const load = (tag, parentId, draft = null) => {
     form.value = tag
         ? {
               id: tag.id,
@@ -103,7 +103,20 @@ const load = (tag, parentId) => {
               initial_balance: tag.initial_balance ?? null,
               default_transaction_type_id: tag.default_transaction_type_id ?? null,
           }
-        : blank(parentId)
+        : {
+              ...blank(parentId),
+              // Prefill from an assistant Confirm card (Edit).
+              ...(draft
+                  ? {
+                        title: draft.title ?? (Array.isArray(draft.titles) ? draft.titles.join(', ') : ''),
+                        ...(draft.emoji ? { emoji: draft.emoji } : {}),
+                        role: draft.role === 'account' ? 'account' : 'category',
+                        initial_balance: draft.initial_balance ?? null,
+                        parent_id: draft.parent_id ?? parentId ?? '',
+                        default_transaction_type_id: draft.default_transaction_type_id ?? null,
+                    }
+                  : {}),
+          }
     snapshot.value = signature(form.value)
     formKey.value++
 }
@@ -111,7 +124,7 @@ const load = (tag, parentId) => {
 watch(
     () => tagsStore.tagForm,
     (request) => {
-        if (request) load(request.tag, request.parentId)
+        if (request) load(request.tag, request.parentId, request.draft)
     },
 )
 

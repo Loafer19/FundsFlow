@@ -56,8 +56,8 @@ export const useTagsStore = defineStore('tags', {
         },
 
         /** Opens the shared tag form: edit `tag`, or create a new one (optionally under `parentId`). */
-        openForm(tag = null, parentId = null) {
-            this.tagForm = { tag, parentId, at: Date.now() }
+        openForm(tag = null, parentId = null, draft = null) {
+            this.tagForm = { tag, parentId, at: Date.now(), draft }
             showModal('tag_form_modal')
         },
 

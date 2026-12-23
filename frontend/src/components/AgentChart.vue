@@ -9,7 +9,8 @@
             <template v-if="chart.type === 'expenses_by_tag'">
                 <p v-if="!tagRows.length" class="text-sm text-base-content/60">No expenses in this period</p>
                 <ul v-else-if="chart.style === 'compare'" class="flex flex-col gap-2">
-                    <li v-for="row in tagRows" :key="row.id" class="text-xs">
+                    <li v-for="row in tagRows" :key="row.id" class="text-xs" :class="{ 'cursor-pointer': row.id }"
+                        @click="openTag(row)">
                         <div class="flex justify-between gap-2">
                             <span class="truncate">{{ row.emoji }} {{ row.title }}</span>
                             <span class="tabular-nums shrink-0">
@@ -21,9 +22,10 @@
                         <progress class="progress w-full h-1.5 opacity-40" :value="row.previous" :max="maxTag" />
                     </li>
                 </ul>
-                <TagDonutChart v-else-if="chart.style !== 'bar'" :items="tagRows" />
+                <TagDonutChart v-else-if="chart.style !== 'bar'" :items="clickableRows" clickable @select="openTag" />
                 <ul v-else class="flex flex-col gap-1.5">
-                    <li v-for="row in tagRows" :key="row.id" class="text-xs">
+                    <li v-for="row in tagRows" :key="row.id" class="text-xs" :class="{ 'cursor-pointer': row.id }"
+                        @click="openTag(row)">
                         <div class="flex justify-between gap-2">
                             <span class="truncate">{{ row.emoji }} {{ row.title }}</span>
                             <span class="tabular-nums">{{ formatMoney(row.amount) }}</span>
@@ -60,7 +62,9 @@
 
 <script setup>
 import { computed, inject } from 'vue'
+import { showView } from '../services/modal.js'
 import { tagColor } from '../services/tagColors.js'
+import { useTransactionsStore } from '../services/transactions.js'
 import BarChart from './charts/BarChart.vue'
 import TagDonutChart from './charts/TagDonutChart.vue'
 import TrendChart from './charts/TrendChart.vue'
@@ -73,6 +77,7 @@ const props = defineProps({
 })
 
 const formatMoney = inject('formatMoney')
+const transactionsStore = useTransactionsStore()
 
 const tagRows = computed(() =>
     (props.chart.rows ?? []).map((row) => {
@@ -88,6 +93,15 @@ const tagRows = computed(() =>
         }
     }),
 )
+
+// Click a tag segment to open Transactions filtered to that tag.
+const clickableRows = computed(() => tagRows.value.map((row) => ({ ...row, clickable: Number.isInteger(row.id) })))
+const openTag = (row) => {
+    if (!Number.isInteger(row?.id)) return
+    transactionsStore.selectedTagIds = [row.id]
+    transactionsStore.filterUntagged = false
+    showView('list')
+}
 
 const maxTag = computed(() => Math.max(1, ...tagRows.value.map((row) => Math.max(row.amount, row.previous))))
 

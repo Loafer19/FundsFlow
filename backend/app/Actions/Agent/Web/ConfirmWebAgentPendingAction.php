@@ -39,7 +39,7 @@ final class ConfirmWebAgentPendingAction
     public function execute(User $user, string $pendingId, string $action): array
     {
         $session = new WebAgentSession($user);
-        $pending = $session->get()['pending'];
+        $pending = $session->findPending($pendingId);
 
         if (
             !is_array($pending)
@@ -53,7 +53,7 @@ final class ConfirmWebAgentPendingAction
             return ['ok' => false, 'status' => 'outdated', 'message' => self::OUTDATED, 'item' => null, 'refresh' => false];
         }
 
-        $session->setPending(null);
+        $session->forgetPending($pendingId);
         // Receipt photos are only needed until the card is resolved (copied as attachments on confirm).
         $photos = WebAgentUploads::refsIn($pending);
 

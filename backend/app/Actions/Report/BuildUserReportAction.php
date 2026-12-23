@@ -10,6 +10,7 @@ use App\Models\BudgetPeriod;
 use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\AgentFlow;
 use App\Support\GoalSummary;
 use App\Support\PeriodRange;
 use App\Support\TagTree;
@@ -65,10 +66,15 @@ class BuildUserReportAction
         $current = $this->between($all, $range->from->toDateString(), $range->to->toDateString());
         $previous = $this->between($all, $range->previousFrom->toDateString(), $range->previousTo->toDateString());
 
-        $cur = $this->totals($current);
-        $prev = $this->totals($previous);
-        $expenseTags = $this->byTag($tree, $current, $previous, false);
-        $incomeTags = $this->byTag($tree, $current, $previous, true);
+        // Totals and per-tag amounts like Analytics: categorised transfer fees are expenses of their
+        // category, and a split gives each tag only its part (AgentFlow).
+        $accounts = AgentFlow::accountIds($user);
+        $currentFlow = AgentFlow::rows($current);
+        $previousFlow = AgentFlow::rows($previous);
+        $cur = $this->totals($currentFlow);
+        $prev = $this->totals($previousFlow);
+        $expenseTags = $this->byTag($tree, $currentFlow, $previousFlow, false, $accounts);
+        $incomeTags = $this->byTag($tree, $currentFlow, $previousFlow, true, $accounts);
         $filterLabel = $this->filterLabel($user, $tagIds, $untagged);
 
         $summary = [
@@ -214,24 +220,14 @@ class BuildUserReportAction
      * @param Collection<int, Transaction> $previous
      * @return list<array{label: string, current: float, previous: float}>
      */
-    private function byTag(TagTree $tree, Collection $current, Collection $previous, bool $income): array
+    private function byTag(TagTree $tree, Collection $current, Collection $previous, bool $income, array $accounts = []): array
     {
         $rows = [];
 
         foreach (['current' => $current, 'previous' => $previous] as $side => $txs) {
-            foreach ($txs as $tx) {
-                if ($tx->isTransfer() || ($income ? $tx->amount <= 0 : $tx->amount >= 0)) {
-                    continue;
-                }
-                $amount = abs((float) $tx->amount);
-                $keys = $tx->tags->isEmpty()
-                    ? ['untagged' => 'Untagged']
-                    : collect($tree->rootsOf($tx->tags->pluck('id')))->mapWithKeys(fn (int $id) => [$id => $tree->label($id)])->all();
-
-                foreach ($keys as $key => $label) {
-                    $rows[$key] ??= ['label' => $label, 'current' => 0.0, 'previous' => 0.0];
-                    $rows[$key][$side] += $amount;
-                }
+            foreach (AgentFlow::byRootTag($tree, $txs, $accounts, $income) as $key => $row) {
+                $rows[$key] ??= ['label' => $row['label'], 'current' => 0.0, 'previous' => 0.0];
+                $rows[$key][$side] += $row['amount'];
             }
         }
 

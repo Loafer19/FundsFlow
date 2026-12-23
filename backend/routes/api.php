@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardCardController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LandingVisitController;
+use App\Http\Controllers\MemoryController;
 use App\Http\Controllers\MetricTrackerController;
 use App\Http\Controllers\MonobankController;
 use App\Http\Controllers\MonobankWebhookController;
@@ -205,6 +206,14 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::post('/agent/chat', [AgentController::class, 'chat'])
         ->middleware('throttle:20,1,agent-chat:');
+    Route::get('/account/memory', [MemoryController::class, 'index']);
+    Route::post('/account/memory', [MemoryController::class, 'store'])->middleware('throttle:30,1,memory:');
+    Route::patch('/account/memory/settings', [MemoryController::class, 'updateSettings']);
+    Route::post('/account/memory/{memory}/confirm', [MemoryController::class, 'confirm'])->whereNumber('memory');
+    Route::delete('/account/memory/{memory}', [MemoryController::class, 'destroy'])->whereNumber('memory');
+
+    Route::post('/agent/transcribe', [AgentController::class, 'transcribe'])
+        ->middleware('throttle:20,1,agent-transcribe:');
     Route::post('/agent/confirm', [AgentController::class, 'confirm'])
         ->middleware('throttle:30,1,agent-confirm:');
     Route::post('/agent/report', [ReportController::class, 'store'])

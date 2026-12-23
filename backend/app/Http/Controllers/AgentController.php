@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Agent\AgentHistory;
+use App\Actions\Agent\AgentMessageStore;
 use App\Actions\Agent\Documents\DocumentFile;
 use App\Actions\Agent\Web\ConfirmWebAgentPendingAction;
 use App\Actions\Agent\Web\RunWebAgentAction;
 use App\Actions\Agent\Web\WebAgentChannel;
 use App\Actions\Agent\Web\WebAgentSession;
 use App\Actions\Agent\Web\WebAgentUploads;
+use App\Actions\Telegram\TranscribeTelegramAudioAction;
 use App\Models\User;
 use App\Support\TransactionAttachmentRules;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -259,10 +261,24 @@ class AgentController extends Controller
         $session = new WebAgentSession($user);
         $conversationId = $session->conversationId();
         $state = $session->state();
+        $before = $request->query('before');
+        $page = app(AgentMessageStore::class)->page($user, is_numeric($before) ? (int) $before : null);
+
+        // Saved chat (web + Telegram) when there is one; otherwise the session transcript.
+        if (is_numeric($before)) {
+            return response()->json([
+                'conversation_id' => $conversationId,
+                'items' => $page['items'],
+                'has_more' => $page['has_more'],
+                'next_before' => $page['next_before'],
+            ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
 
         return response()->json([
             'conversation_id' => $conversationId,
-            'items' => $state['transcript'],
+            'items' => $page['items'] !== [] ? $page['items'] : $state['transcript'],
+            'has_more' => $page['has_more'],
+            'next_before' => $page['next_before'],
             'expires_at' => $state['expires_at'],
             'quota' => $this->run->quotaPayload($user),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -286,6 +302,51 @@ class AgentController extends Controller
             'conversation_id' => $session->conversationId(),
             'quota' => $this->run->quotaPayload($user),
         ]);
+    }
+
+    /**
+     * POST /api/agent/transcribe — speech-to-text for the web chat mic (multipart `audio`, up to 2 minutes).
+     * Same xAI STT as Telegram voice notes; counts toward the shared daily AI quota.
+     */
+    public function transcribe(Request $request, TranscribeTelegramAudioAction $stt): JsonResponse
+    {
+        $request->validate([
+            'audio' => ['required', 'file', 'max:20480'],
+        ], [
+            'audio.required' => 'No recording was received.',
+            'audio.max' => 'The recording is too long.',
+        ]);
+
+        $user = $request->user();
+
+        if (!$stt->isConfigured()) {
+            return response()->json(['message' => 'Voice input is not available right now.'], 503);
+        }
+
+        if (!$stt->hasQuota($user)) {
+            return response()->json(['message' => 'Your daily AI limit is used up. Try again tomorrow.'], 429);
+        }
+
+        $file = $request->file('audio');
+        $mime = (string) ($file->getMimeType() ?: 'audio/webm');
+
+        if (!str_starts_with($mime, 'audio/') && !in_array($mime, ['video/webm', 'application/ogg', 'application/octet-stream'], true)) {
+            return response()->json(['message' => 'That file is not an audio recording.'], 422);
+        }
+
+        $text = $stt->execute($user, (string) file_get_contents($file->getRealPath()), (string) ($file->getClientOriginalName() ?: 'voice.webm'), $mime);
+
+        if ($text === null) {
+            return response()->json(['message' => 'Could not transcribe the recording. Try again.'], 502);
+        }
+
+        $text = trim($text);
+
+        if ($text !== '') {
+            $stt->consumeQuota($user);
+        }
+
+        return response()->json(['text' => $text], 200, [], JSON_UNESCAPED_UNICODE);
     }
 
     /**

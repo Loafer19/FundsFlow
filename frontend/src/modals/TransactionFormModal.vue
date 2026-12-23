@@ -546,6 +546,30 @@ const load = (request) => {
         // The fee category is not one of the transfer's tags in the form.
         if (row.kind === 'transfer') transaction.value.tags = keptTags.value.map((tag) => tag.id)
         typed.load({ amount: row.amount })
+    } else if (request?.draft) {
+        // Edit on an assistant Confirm card: a new (unsaved) transaction prefilled from the proposal.
+        const d = request.draft
+        const transfer = d.kind === 'transfer'
+        const splits = Array.isArray(d.splits) ? d.splits : []
+        transaction.value = {
+            ...blank(),
+            at: d.at || today.value,
+            amount: d.amount ?? null,
+            note: d.note ?? '',
+            tags: Array.isArray(d.tag_ids) ? [...d.tag_ids] : [],
+            transaction_type_id: d.transaction_type_id ?? null,
+            data: { ...(d.fields ?? {}) },
+            location: d.location ?? null,
+            kind: transfer ? 'transfer' : 'standard',
+            from_tag_id: transfer ? (d.from_tag_id ?? null) : null,
+            to_tag_id: transfer ? (d.to_tag_id ?? null) : null,
+            split_on: splits.length > 0,
+            splits: Object.fromEntries(splits.map((part) => [part.tag_id, part.amount])),
+            fee: transfer && d.fee > 0 ? d.fee : null,
+            received_amount: transfer && d.received_amount != null ? d.received_amount : null,
+            fee_tag_id: transfer ? (d.fee_tag_id ?? null) : null,
+        }
+        typed.load()
     } else if (request?.goal) {
         transaction.value = { ...blank(), tags: [...request.goal.tagIds] }
         typed.load()

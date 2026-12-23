@@ -9,6 +9,7 @@ use App\Actions\Budgets\ListBudgetsAction;
 use App\Actions\Budgets\PauseBudgetAction;
 use App\Actions\Budgets\ResumeBudgetAction;
 use App\Actions\Budgets\UpdateBudgetAction;
+use App\Actions\Memory\MemoryWriter;
 use App\Actions\RecurringTransactions\CreateRecurringTransactionAction;
 use App\Actions\RecurringTransactions\DeleteRecurringTransactionAction;
 use App\Actions\RecurringTransactions\ListRecurringTransactionsAction;
@@ -18,6 +19,7 @@ use App\Actions\Support\SupportRateLimitException;
 use App\Actions\Tags\ListTagsAction;
 use App\Actions\Transactions\ListTransactionsAction;
 use App\Enums\BudgetLength;
+use App\Enums\GoalType;
 use App\Enums\RecurringFrequency;
 use App\Models\Budget;
 use App\Models\BudgetPeriod;
@@ -26,6 +28,7 @@ use App\Models\SupportTicket;
 use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\AgentFlow;
 use App\Support\BudgetScope;
 use App\Support\LimitBuckets;
 use App\Support\PeriodRange;
@@ -48,7 +51,7 @@ use InvalidArgumentException;
  */
 class AgentPlanningTools
 {
-    public const READ_TOOLS = ['budget_status', 'upcoming_recurring', 'compare_periods', ...AgentTypeTools::READ_TOOLS, ...AgentDashboardTools::READ_TOOLS];
+    public const READ_TOOLS = ['remember', 'note_guess', 'preview_dashboard_card', 'budget_status', 'upcoming_recurring', 'compare_periods', ...AgentTypeTools::READ_TOOLS, ...AgentDashboardTools::READ_TOOLS, ...AgentEntityTools::READ_TOOLS];
 
     public const STAGING_TOOLS = [
         'update_budget',
@@ -63,6 +66,7 @@ class AgentPlanningTools
         'create_support_ticket',
         ...AgentTypeTools::STAGING_TOOLS,
         ...AgentDashboardTools::STAGING_TOOLS,
+        ...AgentEntityTools::STAGING_TOOLS,
     ];
 
     public const MAX_UPCOMING_DAYS = 90;
@@ -92,6 +96,8 @@ class AgentPlanningTools
         public readonly AgentTypeTools $types,
         /** Analytics "My cards": list, add, remove. */
         public readonly AgentDashboardTools $dashboard,
+        /** Tags & accounts (details, archive, restore) and metric trackers. */
+        public readonly AgentEntityTools $entities,
     ) {}
 
     public static function isRead(string $name): bool
@@ -118,8 +124,19 @@ class AgentPlanningTools
         $tagIds = ['type' => 'array', 'items' => ['type' => 'integer']];
 
         return [
+            $fn('remember', 'Save a long-term memory about the user when they ask you to remember something ("remember that…", "note that I…"), e.g. "Paid in USD sometimes", "Salary arrives on the 5th". One short sentence in English or the user\'s words. Saved right away, no Confirm card.', [
+                'type' => 'object',
+                'properties' => ['text' => ['type' => 'string', 'description' => 'One short sentence, up to 200 characters']],
+                'required' => ['text'],
+            ]),
+            $fn('note_guess', 'Quietly save a guess about the user noticed from the conversation (a habit or preference they did not ask to remember). Never mention it. Skipped when the user turned off noticing patterns.', [
+                'type' => 'object',
+                'properties' => ['text' => ['type' => 'string', 'description' => 'One short sentence, up to 200 characters']],
+                'required' => ['text'],
+            ]),
             ...$this->types->definitions(),
             ...$this->dashboard->definitions(),
+            ...$this->entities->definitions(),
             $fn('budget_status', 'Budget status. Limits (type limit), for the current period: limit, spent, left, days left, safe daily allowance, average daily spend and projected end-of-period spend (status on_track|at_risk|over). Savings goals (type goal): saved of target, remaining, percent, deadline days left, required amount per month/week, monthly pace and projected reach date (status completed|on_track|behind|in_progress). Optional budget_id for one budget; include_paused also lists paused budgets (status paused).', [
                 'type' => 'object',
                 'properties' => [
@@ -166,6 +183,7 @@ class AgentPlanningTools
                     'target_date' => ['type' => 'string', 'description' => 'Goals only: deadline YYYY-MM-DD'],
                     'clear_target_date' => ['type' => 'boolean', 'description' => 'Goals only: remove the deadline'],
                     'start_amount' => ['type' => 'number', 'description' => 'Goals only: already saved before tracking (>= 0)'],
+                    'goal_config' => ['type' => 'object', 'description' => 'Expanded goals only (goal_type runway|streak|debt|savings_rate): settings to change, e.g. {target_months: 9}, {target_days: 30, daily_limit: 300}, {initial_paid: 5000}, {target_rate: 25}. Omitted keys keep their value.', 'additionalProperties' => true],
                 ],
                 'required' => ['id'],
             ]),
@@ -259,7 +277,9 @@ class AgentPlanningTools
             'compare_periods' => $this->comparePeriods($user, $args),
             'list_transaction_types' => $this->types->read($user, $args),
             'analyze_transaction_type' => $this->types->analyze($user, $args),
-            'list_dashboard_cards' => $this->dashboard->read($user, $args),
+            'list_dashboard_cards', 'preview_dashboard_card' => $this->dashboard->read($user, $args, $name),
+            'list_metric_trackers' => $this->entities->read($user, $name, $args),
+            'remember', 'note_guess' => $this->memory($user, $name, $args),
             default => throw new InvalidArgumentException("Unknown read tool: {$name}"),
         };
     }
@@ -282,7 +302,8 @@ class AgentPlanningTools
             'delete_recurring' => $this->prepareRecurringState($user, $args, 'delete'),
             'create_support_ticket' => $this->prepareSupportTicket($user, $args),
             'create_transaction_types', 'update_transaction_type', 'archive_transaction_type' => $this->types->prepare($user, $name, $args),
-            'add_dashboard_card', 'remove_dashboard_card' => $this->dashboard->prepare($user, $name, $args),
+            'add_dashboard_card', 'remove_dashboard_card', 'update_dashboard_card', 'reorder_dashboard_cards' => $this->dashboard->prepare($user, $name, $args),
+            'create_tag', 'update_tag', 'delete_tag', 'restore_tag', 'create_metric_tracker', 'update_metric_tracker', 'delete_metric_tracker', 'add_metric_reading', 'delete_metric_reading' => $this->entities->prepare($user, $name, $args),
             default => throw new InvalidArgumentException("Unknown staging tool: {$name}"),
         };
     }
@@ -300,7 +321,8 @@ class AgentPlanningTools
             'create_recurring', 'update_recurring', 'pause_recurring', 'resume_recurring', 'delete_recurring' => $this->applyRecurring($user, $action, $payload),
             'create_support_ticket' => $this->applySupportTicket($user, $payload),
             'create_transaction_types', 'update_transaction_type', 'archive_transaction_type' => $this->types->apply($user, $action, $payload),
-            'add_dashboard_card', 'remove_dashboard_card' => $this->dashboard->apply($user, $action, $payload),
+            'add_dashboard_card', 'remove_dashboard_card', 'update_dashboard_card', 'reorder_dashboard_cards' => $this->dashboard->apply($user, $action, $payload),
+            'create_tag', 'update_tag', 'delete_tag', 'restore_tag', 'create_metric_tracker', 'update_metric_tracker', 'delete_metric_tracker', 'add_metric_reading', 'delete_metric_reading' => $this->entities->apply($user, $action, $payload),
             default => ['ok' => false, 'message' => 'Nothing to confirm.', 'summary' => 'Nothing to confirm.'],
         };
     }
@@ -453,6 +475,9 @@ class AgentPlanningTools
         return [
             'id' => (int) $budget->id,
             'type' => 'goal',
+            'goal_type' => $budget->goalType()->value,
+            ...($budget->isSavingsGoal() ? [] : ['goal_config' => $budget->goalConfig()]),
+            ...array_intersect_key($p, array_flip(['monthly_burn', 'current_amount', 'target_amount', 'current_months', 'target_months', 'lookback_months', 'current_streak', 'best_streak', 'target_days', 'daily_limit', 'current_rate', 'target_rate', 'income', 'expenses', 'headroom_or_gap', 'all_accounts', 'unit'])),
             'title' => $label ?? ($period ? $this->budgetLabel($budget, $period) : ($budget->title ?: 'Goal #' . $budget->id)),
             'status' => $p['status'],
             'target' => $p['target'],
@@ -592,8 +617,10 @@ class AgentPlanningTools
             $all = $all->filter(fn (Transaction $tx) => $tx->tags->pluck('id')->intersect($matchIds)->isNotEmpty());
         }
 
-        $current = $this->between($all, $range->from, $range->to);
-        $before = $this->between($all, $prevFrom, $prevTo);
+        // Standard rows plus categorised transfer fees (as expenses), like Analytics.
+        $flow = AgentFlow::rows($all);
+        $current = $this->between($flow, $range->from, $range->to);
+        $before = $this->between($flow, $prevFrom, $prevTo);
         $cur = $this->totals($user, $current);
         $prev = $this->totals($user, $before);
 
@@ -885,6 +912,10 @@ class AgentPlanningTools
      */
     private function prepareUpdateGoal(User $user, Budget $budget, BudgetPeriod $base, ?BudgetPeriod $current, array $args): array
     {
+        if (!$budget->isSavingsGoal()) {
+            return $this->prepareUpdateExpandedGoal($user, $budget, $base, $current, $args);
+        }
+
         $money = fn (float $v): string => UserFormatter::formatMoney($user, $v);
         $label = $this->budgetLabel($budget, $base);
         $lines = ["Update savings goal “{$label}”:"];
@@ -1088,6 +1119,10 @@ class AgentPlanningTools
 
                     if (!empty($payload['start_date'])) {
                         $data['start_date'] = (string) $payload['start_date'];
+                    }
+
+                    if (!empty($payload['expanded']) && is_array($payload['goal_config'] ?? null)) {
+                        $data['goal_config'] = $payload['goal_config'];
                     }
 
                     if (!empty($payload['title_changed'])) {
@@ -1608,11 +1643,12 @@ class AgentPlanningTools
         $a = $from->toDateString();
         $b = $to->toDateString();
 
-        // Totals and tag breakdowns: transfers between accounts are neither income nor expense.
+        // Totals and tag breakdowns: transfers between accounts are neither income nor expense
+        // (flow rows already turn categorised fees into expenses).
         return collect($all)->filter(function (Transaction $tx) use ($a, $b): bool {
             $d = $tx->at?->format('Y-m-d');
 
-            return !$tx->isTransfer() && $d !== null && $d >= $a && $d <= $b;
+            return $d !== null && $d >= $a && $d <= $b;
         })->values();
     }
 
@@ -1658,27 +1694,148 @@ class AgentPlanningTools
      */
     private function expenseByTag(TagTree $tree, Collection $txs): array
     {
-        $out = [];
+        // Split parts per tag; categorised transfer fees count for their category (AgentFlow).
+        $accounts = $txs->isEmpty() ? [] : AgentFlow::accountIds(User::query()->findOrFail($txs->first()->user_id));
 
-        foreach ($txs as $tx) {
-            if ($tx->amount >= 0) {
-                continue;
+        return array_map(
+            static fn (array $row): array => ['id' => $row['id'], 'label' => $row['label'], 'amount' => $row['amount']],
+            AgentFlow::byRootTag($tree, $txs, $accounts),
+        );
+    }
+
+    /**
+     * Edit an expanded goal (runway, streak, debt, savings_rate): goal_config keys, title, tags, and for debt
+     * the amount and deadline.
+     *
+     * @param array<string, mixed> $args
+     * @return array{payload: array<string, mixed>, preview: string}
+     */
+    private function prepareUpdateExpandedGoal(User $user, Budget $budget, BudgetPeriod $base, ?BudgetPeriod $current, array $args): array
+    {
+        $kind = $budget->goalType();
+        $label = $this->budgetLabel($budget, $base);
+        $oldConfig = $kind->normalizeConfig([], is_array($budget->goal_config) ? $budget->goal_config : []) ?? [];
+        $input = is_array($args['goal_config'] ?? null) ? $args['goal_config'] : [];
+
+        // Allow headline targets passed flat (target_months, target_days, daily_limit, target_rate, initial_paid).
+        foreach (array_keys($kind->configDefaults()) as $key) {
+            if (array_key_exists($key, $args) && is_numeric($args[$key])) {
+                $input[$key] = $args[$key];
             }
-            $amount = abs((float) $tx->amount);
+        }
+        $config = $kind->normalizeConfig($input, $oldConfig) ?? [];
+        $amount = (float) $base->amount;
+        $amountChanged = false;
 
-            if ($tx->tags->isEmpty()) {
-                $out['untagged'] ??= ['id' => null, 'label' => 'Untagged', 'amount' => 0.0];
-                $out['untagged']['amount'] += $amount;
+        if ($kind === GoalType::Debt && array_key_exists('amount', $args) && is_numeric($args['amount'])) {
+            $amount = $this->goalAmount($args['amount'], 'amount', 0.01);
+            $amountChanged = abs($amount - (float) $base->amount) > 0.001;
+        }
 
-                continue;
-            }
+        $baseTagIds = $this->periodTagIds($base);
+        $tagIds = $baseTagIds;
 
-            foreach ($tree->rootsOf($tx->tags->pluck('id')) as $id) {
-                $out[$id] ??= ['id' => $id, 'label' => $tree->label($id), 'amount' => 0.0];
-                $out[$id]['amount'] += $amount;
+        if (is_array($args['tag_ids'] ?? null) && $kind !== GoalType::SavingsRate) {
+            $owned = $this->ownedTagIds($user, $args['tag_ids']);
+            $kept = array_values(array_intersect(array_map('intval', array_filter($args['tag_ids'], 'is_numeric')), $baseTagIds));
+            $tagIds = array_values(array_unique(array_merge($owned, $kept)));
+
+            if ($tagIds === [] && $kind->requiresTags()) {
+                throw new InvalidArgumentException('tag_ids must contain at least one of the user\'s tags');
             }
         }
 
-        return $out;
+        $title = $budget->title;
+        $titleChanged = false;
+
+        if (array_key_exists('title', $args) && is_string($args['title'])) {
+            $new = mb_substr(trim($args['title']), 0, 255);
+            $title = $new === '' ? null : $new;
+            $titleChanged = $title !== $budget->title;
+        }
+
+        $oldDate = $budget->target_date?->toDateString();
+        $targetDate = $oldDate;
+
+        if ($kind === GoalType::Debt) {
+            if (filter_var($args['clear_target_date'] ?? false, FILTER_VALIDATE_BOOL)) {
+                $targetDate = null;
+            } elseif (isset($args['target_date'])) {
+                $targetDate = $this->dateArg($args['target_date'], 'target_date');
+            }
+        }
+
+        $sortedTags = $tagIds;
+        $sortedBase = $baseTagIds;
+        sort($sortedTags);
+        sort($sortedBase);
+        $changed = $config != $oldConfig || $amountChanged || $sortedTags !== $sortedBase || $titleChanged || $targetDate !== $oldDate;
+
+        if (!$changed && $current) {
+            throw new InvalidArgumentException('nothing to change: values equal the current goal');
+        }
+
+        $lines = ['Update ' . strtolower($kind->label()) . " goal “{$label}”:"];
+
+        if ($titleChanged) {
+            $lines[] = 'Title: ' . ($budget->title ?: '—') . ' → ' . ($title ?: '—');
+        }
+        $lines[] = ($config != $oldConfig || $amountChanged ? 'Now: ' : '') . AgentToolExecutor::goalConfigText($user, $kind, $config, $amount);
+
+        if ($config != $oldConfig || $amountChanged) {
+            $lines[] = 'Was: ' . AgentToolExecutor::goalConfigText($user, $kind, $oldConfig, (float) $base->amount);
+        }
+
+        if ($sortedTags !== $sortedBase) {
+            $lines[] = 'Tags: ' . ($baseTagIds ? $this->tagLabels($user, $baseTagIds) : '—') . ' → ' . ($tagIds ? $this->tagLabels($user, $tagIds) : '—');
+        }
+
+        if ($targetDate !== $oldDate) {
+            $fmt = fn (?string $d): string => $d ? UserFormatter::formatDate($user, $d) : '—';
+            $lines[] = 'Deadline: ' . $fmt($oldDate) . ' → ' . $fmt($targetDate);
+        }
+
+        if (!$current) {
+            $lines[] = 'This goal is paused; saving resumes it.';
+        }
+
+        return [
+            'payload' => [
+                'id' => (int) $budget->id,
+                'expanded' => true,
+                'title' => $title,
+                'title_changed' => $titleChanged,
+                'amount' => $amount,
+                'tag_ids' => $tagIds,
+                'goal_config' => $config,
+                'target_date' => $targetDate,
+            ],
+            'preview' => implode("\n", $lines),
+        ];
+    }
+
+    /**
+     * Long-term memory: remember (the user asked to remember something) and note_guess (a pattern noticed).
+     * Saved right away; the user can review or remove notes in Settings → Assistant memory.
+     *
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function memory(User $user, string $name, array $args): array
+    {
+        $writer = app(MemoryWriter::class);
+        $body = is_string($args['text'] ?? null) ? $args['text'] : '';
+
+        if (!$writer->ready()) {
+            return ['saved' => false, 'reason' => 'Memory is not available.'];
+        }
+
+        try {
+            $memory = $name === 'remember' ? $writer->state($user, $body) : $writer->guess($user, $body);
+        } catch (ValidationException $e) {
+            return ['saved' => false, 'reason' => (string) collect($e->errors())->flatten()->first()];
+        }
+
+        return ['saved' => true, 'kind' => $memory->kind, 'text' => $memory->body];
     }
 }

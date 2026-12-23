@@ -78,6 +78,9 @@ export const useAgentStore = defineStore('agent', {
         isStreaming: false,
         isLoadingHistory: false,
         historyLoaded: false,
+        hasEarlier: false,
+        earlierBefore: null,
+        loadingEarlier: false,
         quota: null,
         busyPendingId: null,
         // What the user is looking at (published by App.vue): { tab, period_type, from, to, tag_ids, untagged }.
@@ -122,11 +125,35 @@ export const useAgentStore = defineStore('agent', {
                 this.conversationId = data.conversation_id ?? null
                 this.items = Array.isArray(data.items) ? data.items : []
                 this.quota = data.quota ?? null
+                this.hasEarlier = Boolean(data.has_more)
+                this.earlierBefore = data.next_before ?? null
                 this.historyLoaded = true
             } catch (error) {
                 toasts.error(apiErrorMessage(error, 'Could not load the assistant chat: '))
             } finally {
                 this.isLoadingHistory = false
+            }
+        },
+
+        // Older saved messages ("Load earlier"), prepended.
+        async loadEarlier() {
+            if (!this.hasEarlier || this.loadingEarlier || !this.earlierBefore) return
+            this.loadingEarlier = true
+
+            try {
+                const { data } = await api.get('/agent/history', {
+                    params: { before: this.earlierBefore },
+                    timeout: 15000,
+                })
+                const known = new Set(this.items.map((item) => item.id))
+                const older = (Array.isArray(data.items) ? data.items : []).filter((item) => !known.has(item.id))
+                this.items = [...older, ...this.items]
+                this.hasEarlier = Boolean(data.has_more)
+                this.earlierBefore = data.next_before ?? null
+            } catch (error) {
+                toasts.error(apiErrorMessage(error, 'Could not load earlier messages: '))
+            } finally {
+                this.loadingEarlier = false
             }
         },
 

@@ -8,6 +8,7 @@ use App\Actions\Agent\AgentHistory;
 use App\Actions\Agent\AgentTypeFields;
 use App\Actions\Agent\AgentTypeTools;
 use App\Actions\Agent\Web\WebAgentChannel;
+use App\Actions\Memory\MemoryWriter;
 use App\Channels\Telegram\TelegramChatSession;
 use App\Channels\Telegram\TelegramClient;
 use App\Models\User;
@@ -87,7 +88,13 @@ final class TelegramAgentChannel implements AgentChannel
 
         // Transaction types with their field keys, so "Fuel: 40 l at 58.9" maps straight to fields.
         $typesBlock = AgentTypeFields::promptBlock($user);
-        $typesRule = AgentTypeTools::PROMPT_RULE . "\n" . AgentDashboardTools::PROMPT_RULE;
+        $typesRule = AgentTypeTools::PROMPT_RULE . "\n" . AgentDashboardTools::PROMPT_RULE . "\n" . AgentEntityTools::PROMPT_RULE;
+        $typesRule .= "\n- Long-term memory: when the user asks to remember something, call remember. When you notice a lasting habit or preference, you may call note_guess (never mention it). Saved memories are listed below when there are any.";
+        $memoryLines = app(MemoryWriter::class)->promptLines($user);
+
+        if ($memoryLines !== []) {
+            $typesRule .= "\n" . implode("\n", array_map(static fn (string $line): string => '- ' . $line, $memoryLines));
+        }
 
         return <<<PROMPT
 You are the FundsFlow personal finance assistant inside Telegram.

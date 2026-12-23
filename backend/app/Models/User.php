@@ -284,6 +284,19 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasPassword();
     }
 
+    public function memories(): HasMany
+    {
+        return $this->hasMany(Memory::class);
+    }
+
+    /** Whether the assistant may save guesses about the user (Settings → Assistant memory). On by default. */
+    public function wantsMemoryInferences(): bool
+    {
+        $prefs = $this->preferences ?? [];
+
+        return !array_key_exists('memoryInferences', $prefs) || (bool) $prefs['memoryInferences'];
+    }
+
     protected static function booted(): void
     {
         static::created(function (User $user) {

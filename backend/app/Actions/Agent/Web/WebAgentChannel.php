@@ -4,12 +4,14 @@ namespace App\Actions\Agent\Web;
 
 use App\Actions\Agent\AgentChannel;
 use App\Actions\Agent\AgentDashboardTools;
+use App\Actions\Agent\AgentMessageStore;
 use App\Actions\Agent\AgentPlanningTools;
 use App\Actions\Agent\AgentToolExecutor;
 use App\Actions\Agent\AgentTypeFields;
 use App\Actions\Agent\AgentTypeTools;
 use App\Actions\Charts\BuildUserChartAction;
 use App\Actions\Imports\ImportAgentTools;
+use App\Actions\Memory\MemoryWriter;
 use App\Actions\Report\BuildUserReportAction;
 use App\Actions\Telegram\TelegramAgentToolExecutor;
 use App\Models\User;
@@ -27,7 +29,7 @@ use Throwable;
 final class WebAgentChannel implements AgentChannel
 {
     /** Web app tabs the drawer may report as screen context. */
-    public const CONTEXT_TABS = ['analytics', 'calendar', 'budgets', 'tags', 'money_flow', 'balance_trend', 'table'];
+    public const CONTEXT_TABS = ['analytics', 'calendar', 'budgets', 'tags', 'money_flow', 'balance_trend', 'table', 'recurring', 'tags_accounts', 'types'];
 
     /** What still works in the web app without AI (quota exhausted). */
     public const WITHOUT_AI = 'Until then, you can still add transactions with the + button and explore your tabs and analytics.';
@@ -127,7 +129,13 @@ final class WebAgentChannel implements AgentChannel
         }
 
         $typesBlock = AgentTypeFields::promptBlock($user);
-        $typesRule = AgentTypeTools::PROMPT_RULE . "\n" . AgentDashboardTools::PROMPT_RULE;
+        $typesRule = AgentTypeTools::PROMPT_RULE . "\n" . AgentDashboardTools::PROMPT_RULE . "\n" . AgentEntityTools::PROMPT_RULE;
+        $typesRule .= "\n- Long-term memory: when the user asks to remember something, call remember. When you notice a lasting habit or preference, you may call note_guess (never mention it). Saved memories are listed below when there are any.";
+        $memoryLines = app(MemoryWriter::class)->promptLines($user);
+
+        if ($memoryLines !== []) {
+            $typesRule .= "\n" . implode("\n", array_map(static fn (string $line): string => '- ' . $line, $memoryLines));
+        }
 
         return <<<PROMPT
 You are the FundsFlow personal finance assistant in the chat panel of the FundsFlow web app.
@@ -218,6 +226,8 @@ PROMPT;
                     'at' => ['type' => 'string', 'description' => 'YYYY-MM-DD'],
                     'note' => ['type' => 'string'],
                     'tag_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                    ...AgentToolExecutor::transferToolPropertiesPublic(),
+                    ...AgentToolExecutor::extrasToolProperties(),
                     ...AgentTypeFields::toolProperties(),
                 ],
             ]),
@@ -398,6 +408,38 @@ PROMPT;
     }
 
     /**
+     * Fields for the Edit button of a Confirm card: the transaction form opens prefilled with them.
+     * Only transaction proposals; receipt drafts with photos stay on the card.
+     *
+     * @param array<string, mixed> $payload
+     * @return null|array<string, mixed>
+     */
+    public static function editDraft(string $action, array $payload): ?array
+    {
+        if (!empty($payload['files'])) {
+            return null;
+        }
+
+        if (in_array($action, ['create_tags', 'create_tag', 'update_tag', 'create_budget', 'update_budget'], true)) {
+            return ['action' => $action, 'payload' => $payload];
+        }
+
+        if (!in_array($action, ['create_transaction', 'update_transaction'], true) || !empty($payload['files'])) {
+            return null;
+        }
+
+        $draft = ['action' => $action];
+
+        foreach (['id', 'amount', 'at', 'note', 'tag_ids', 'kind', 'from_tag_id', 'to_tag_id', 'splits', 'fee', 'fee_tag_id', 'received_amount', 'location', 'transaction_type_id', 'fields'] as $key) {
+            if (array_key_exists($key, $payload)) {
+                $draft[$key] = $payload[$key];
+            }
+        }
+
+        return $draft;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function planningDefinitions(bool $read): array
@@ -496,6 +538,16 @@ PROMPT;
             $merged['fields'] = $old['fields'];
             $merged['strict_options'] = true;
         }
+
+        // Transfer sides, splits, fee / exchange, location and metric readings: new values win, else keep the draft's.
+        foreach (['kind', 'from_tag_id', 'to_tag_id', 'splits', 'fee', 'fee_tag_id', 'received_amount', 'location', 'metric_readings'] as $key) {
+            if (array_key_exists($key, $args)) {
+                $merged[$key] = $args[$key];
+            } elseif (array_key_exists($key, $old)) {
+                $merged[$key] = $old[$key];
+            }
+        }
+
         $prepared = $this->tools->prepareCreateTransaction($user, $merged);
         $files = is_array($old['files'] ?? null) ? array_values($old['files']) : [];
 
@@ -505,6 +557,17 @@ PROMPT;
             $prepared['card'] = $this->tools->transactionCard($user, 'create', $prepared['payload'], files: count($files));
             $prepared['card']['files_label'] = is_string($label) ? $label : null;
             $prepared['preview'] = AgentToolExecutor::cardText($prepared['card']);
+        }
+
+        // The amended card replaces the draft it changed; other waiting cards stay.
+        $oldNonce = is_string($pending['nonce'] ?? null) ? $pending['nonce'] : null;
+
+        if ($oldNonce !== null) {
+            $this->session->patchItems(
+                static fn (array $item): bool => ($item['kind'] ?? null) === 'confirm' && ($item['status'] ?? null) === 'pending' && ($item['pending_id'] ?? null) === $oldNonce,
+                ['status' => 'outdated'],
+            );
+            $this->session->forgetPending($oldNonce);
         }
 
         return $this->stage('create_transaction', $prepared, keepUploads: true);
@@ -709,10 +772,8 @@ PROMPT;
             app(WebAgentUploads::class)->delete($this->session->user(), $previous);
         }
 
-        $this->session->patchItems(
-            static fn (array $item): bool => ($item['kind'] ?? null) === 'confirm' && ($item['status'] ?? null) === 'pending',
-            ['status' => 'outdated'],
-        );
+        // Earlier Confirm cards stay pending: each proposal is confirmed (or cancelled) on its own.
+        // An amended draft replaces its own card (amendPending marks it).
         $this->session->setPending([
             'type' => 'agent_mutation',
             'action' => $action,
@@ -721,6 +782,8 @@ PROMPT;
             'card' => $prepared['card'] ?? null,
             'nonce' => $pendingId,
         ]);
+        $this->session->addPending($pendingId, $this->session->get()['pending']);
+        $draft = self::editDraft($action, is_array($prepared['payload'] ?? null) ? $prepared['payload'] : []);
         $this->push('confirm', [
             'role' => 'assistant',
             'kind' => 'confirm',
@@ -728,7 +791,8 @@ PROMPT;
             'action' => $action,
             'preview' => $prepared['preview'],
             'status' => 'pending',
-        ] + (isset($prepared['card']) ? ['card' => $prepared['card']] : []));
+        ] + (isset($prepared['card']) ? ['card' => $prepared['card']] : []) + ($draft !== null ? ['draft' => $draft] : []));
+        app(AgentMessageStore::class)->setPending($this->session->user(), $pendingId, $this->session->get()['pending']);
         $this->session->setSummary('Agent mutation preview shown.');
 
         return AgentToolExecutor::confirmStop(['staged' => true, 'payload' => $prepared['payload']]);

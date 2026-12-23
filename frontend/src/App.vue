@@ -855,6 +855,9 @@ const AGENT_TAB_KEYS = new Map([
     [MoneyFlow, 'money_flow'],
     [BalanceTrend, 'balance_trend'],
     [TableTab, 'table'],
+    [RecurringTab, 'recurring'],
+    [TagsTab, 'tags_accounts'],
+    [TypesTab, 'types'],
 ])
 const ymd = (date) => {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null

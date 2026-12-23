@@ -6,7 +6,10 @@
             <template v-if="item.view === 'transactions'">
                 <p v-if="!transactions.length" class="text-sm text-base-content/60">No transactions yet</p>
                 <ul v-else class="flex flex-col divide-y divide-base-200">
-                    <li v-for="tx in transactions" :key="tx.id" class="flex justify-between gap-2 py-1.5 text-sm">
+                    <li v-for="tx in transactions" :key="tx.id" class="flex justify-between gap-2 py-1.5 text-sm"
+                        :class="{ 'cursor-pointer hover:bg-base-200/60 rounded': canOpen(tx) }"
+                        :role="canOpen(tx) ? 'button' : undefined" :tabindex="canOpen(tx) ? 0 : undefined"
+                        @click="openTransaction(tx)" @keydown.enter="openTransaction(tx)">
                         <div class="min-w-0">
                             <p class="truncate">{{ tx.note || tagText(tx.tags) || '—' }}</p>
                             <p class="text-xs text-base-content/60 flex items-center gap-1.5 min-w-0">
@@ -277,9 +280,20 @@ import { saveBlob } from '../services/report.js'
 import { useTagsStore } from '../services/tags.js'
 import { hasTelegramLinked } from '../services/telegramSend.js'
 import { isTelegramWebApp } from '../services/telegramWebApp.js'
+import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { fillField } from '../services/typeFields.js'
 import TypeSegments from './TypeSegments.vue'
+
+const transactionsStore = useTransactionsStore()
+
+// Click a transaction row to open it in the editor (only rows still loaded in the app).
+const storedTransaction = (tx) => transactionsStore.transactions.find((row) => row.id === tx.id) ?? null
+const canOpen = (tx) => storedTransaction(tx) !== null
+const openTransaction = (tx) => {
+    const row = storedTransaction(tx)
+    if (row) transactionsStore.openForm(row)
+}
 
 const props = defineProps({
     item: {

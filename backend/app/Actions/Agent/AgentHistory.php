@@ -2,6 +2,7 @@
 
 namespace App\Actions\Agent;
 
+use App\Models\AgentMessage;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
@@ -49,6 +50,14 @@ final class AgentHistory
         foreach (['turn_id', 'ref', 'status'] as $key) {
             if (is_string($meta[$key] ?? null) && $meta[$key] !== '') {
                 $item[$key] = $meta[$key];
+            }
+        }
+
+        if ($item['channel'] === self::TELEGRAM) {
+            $owner = $user instanceof User ? $user : User::query()->find($user);
+
+            if ($owner) {
+                app(AgentMessageStore::class)->add($owner, self::TELEGRAM, $item, is_string($meta['turn_id'] ?? null) ? $meta['turn_id'] : null);
             }
         }
 
@@ -105,6 +114,11 @@ final class AgentHistory
     public function clear(User|int $user): void
     {
         Cache::forget($this->key($user));
+        $owner = $user instanceof User ? $user : User::query()->find($user);
+
+        if ($owner) {
+            app(AgentMessageStore::class)->clear($owner);
+        }
     }
 
     /**
@@ -117,6 +131,12 @@ final class AgentHistory
     public function messages(User|int $user, string $channel, bool $dropTrailingAsk = false, ?int $limit = null): array
     {
         $items = $this->items($user);
+
+        // Session memory expired: recent saved turns still give the model context, but only the trailing
+        // run without a gap longer than the memory TTL, so an old chat does not steer a new one.
+        if ($items === [] && !Cache::has($this->key($user))) {
+            $items = $this->savedRecent($user);
+        }
 
         if ($dropTrailingAsk && $items !== []) {
             $last = $items[count($items) - 1];
@@ -159,6 +179,24 @@ final class AgentHistory
         return is_array($data) ? array_values(array_filter($data, 'is_array')) : [];
     }
 
+    /** Mirror a proposal status into the saved chat (web cards are patched by WebAgentSession). */
+    private function syncSavedStatus(User|int $user, ?string $ref, string $status, ?string $channel): void
+    {
+        $owner = $user instanceof User ? $user : User::query()->find($user);
+
+        if (!$owner || $channel === self::TELEGRAM) {
+            return;
+        }
+
+        app(AgentMessageStore::class)->patch(
+            $owner,
+            static fn (array $item): bool => ($item['kind'] ?? null) === 'confirm'
+                && ($item['status'] ?? null) === 'pending'
+                && ($ref === null || ($item['pending_id'] ?? null) === $ref),
+            ['status' => $status],
+        );
+    }
+
     /**
      * @param callable(list<array<string, mixed>>): list<array<string, mixed>> $fn
      */
@@ -184,5 +222,61 @@ final class AgentHistory
     private function key(User|int $user): string
     {
         return 'agent_history:' . ($user instanceof User ? $user->id : $user);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function savedRecent(User|int $user): array
+    {
+        $owner = $user instanceof User ? $user : User::query()->find($user);
+        $store = app(AgentMessageStore::class);
+
+        if (!$owner || !$store->ready()) {
+            return [];
+        }
+
+        $rows = AgentMessage::query()->where('user_id', $owner->id)->latest('id')
+            ->limit(max(1, (int) config('agent.shared_history_max')))->get()->reverse()->values();
+        $ttl = max(1, (int) config('agent.shared_history_ttl_minutes')) * 60;
+        $out = [];
+        $prev = null;
+
+        foreach ($rows as $row) {
+            $at = $row->created_at?->getTimestamp() ?? 0;
+
+            if ($prev !== null && $at - $prev > $ttl) {
+                $out = [];
+            }
+            $prev = $at;
+            $it = is_array($row->item) ? $row->item : [];
+            $kind = (string) ($it['kind'] ?? 'text');
+            $text = trim(match ($kind) {
+                'ask' => (string) ($it['question'] ?? ''),
+                'confirm' => (string) ($it['preview'] ?? ''),
+                'chart' => 'Chart shown: ' . (string) ($it['caption'] ?? ''),
+                'show' => 'Card shown: ' . (string) ($it['title'] ?? ''),
+                default => (string) ($it['text'] ?? ''),
+            });
+
+            if ($text === '') {
+                continue;
+            }
+            $proposal = $kind === 'confirm' || $kind === 'proposal';
+            $out[] = [
+                'role' => $row->role,
+                'channel' => $row->channel,
+                'kind' => $proposal ? 'proposal' : ($kind === 'ask' ? 'ask' : 'text'),
+                'text' => mb_substr($text, 0, self::MAX_TEXT),
+                ...($proposal ? ['status' => (string) ($it['status'] ?? $it['proposal_status'] ?? 'pending')] : []),
+            ];
+        }
+
+        // Older than the memory TTL: not part of the current conversation.
+        if ($prev !== null && time() - $prev > $ttl) {
+            return [];
+        }
+
+        return $out;
     }
 }

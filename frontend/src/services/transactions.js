@@ -76,6 +76,7 @@ export const useTransactionsStore = defineStore('transactions', {
                 transaction: transaction ?? null,
                 at: extras.at ?? null,
                 goal: extras.goal ?? null,
+                draft: extras.draft ?? null,
                 openedAt: Date.now(),
             }
             showModal('transaction_form_modal')

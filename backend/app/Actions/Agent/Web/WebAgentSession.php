@@ -3,6 +3,7 @@
 namespace App\Actions\Agent\Web;
 
 use App\Actions\Agent\AgentHistory;
+use App\Actions\Agent\AgentMessageStore;
 use App\Actions\Agent\AgentSession;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -47,8 +48,19 @@ final class WebAgentSession implements AgentSession
     public function state(): array
     {
         $data = Cache::get($this->key());
+        $state = $this->normalize(is_array($data) ? $data : []);
 
-        return $this->normalize(is_array($data) ? $data : []);
+        // The session cache expired (or was flushed): bring the saved transcript back from the database.
+        if (!is_array($data) && $state['transcript'] === []) {
+            $saved = app(AgentMessageStore::class)->webTranscript($this->user, max(1, (int) config('agent.web_transcript_max')));
+
+            if ($saved !== []) {
+                $state['transcript'] = $saved;
+                $state = $this->put($state);
+            }
+        }
+
+        return $state;
     }
 
     public function get(): array
@@ -90,6 +102,57 @@ final class WebAgentSession implements AgentSession
         $this->update(fn (array $s): array => ['pending' => $pending] + $s);
     }
 
+    /**
+     * Pending Confirm proposals by nonce. Several can wait at once; each card is confirmed on its own.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function pendings(): array
+    {
+        $data = Cache::get($this->key());
+
+        return is_array($data) && is_array($data['pendings'] ?? null) ? array_filter($data['pendings'], 'is_array') : [];
+    }
+
+    public function addPending(string $nonce, array $pending): void
+    {
+        $pendings = $this->pendings();
+        $pendings[$nonce] = $pending;
+
+        // Keep the newest few.
+        if (count($pendings) > 10) {
+            $pendings = array_slice($pendings, -10, null, true);
+        }
+        $this->update(fn (array $s): array => ['pendings' => $pendings] + $s);
+    }
+
+    /** The proposal with this nonce (from the map, the single slot, or the saved chat). */
+    public function findPending(string $nonce): ?array
+    {
+        $pendings = $this->pendings();
+
+        if (isset($pendings[$nonce])) {
+            return $pendings[$nonce];
+        }
+        $slot = $this->get()['pending'];
+
+        if (is_array($slot) && ($slot['nonce'] ?? null) === $nonce) {
+            return $slot;
+        }
+
+        return app(AgentMessageStore::class)->pending($this->user, $nonce);
+    }
+
+    public function forgetPending(string $nonce): void
+    {
+        $pendings = $this->pendings();
+        unset($pendings[$nonce]);
+        $slot = $this->get()['pending'];
+        $clearSlot = is_array($slot) && ($slot['nonce'] ?? null) === $nonce;
+        $this->update(fn (array $s): array => ['pendings' => $pendings] + ($clearSlot ? ['pending' => null] : []) + $s);
+        app(AgentMessageStore::class)->setPending($this->user, $nonce, null);
+    }
+
     public function setSummary(string $summary): void
     {
         $this->update(fn (array $s): array => ['last_bot_summary' => mb_substr(trim($summary), 0, 2000)] + $s);
@@ -124,6 +187,7 @@ final class WebAgentSession implements AgentSession
         });
 
         $this->mirror($item, is_string($turnId) ? $turnId : null);
+        app(AgentMessageStore::class)->add($this->user, AgentHistory::WEB, $item, is_string($turnId) ? $turnId : null);
     }
 
     /**
@@ -148,6 +212,8 @@ final class WebAgentSession implements AgentSession
 
             return $s;
         });
+
+        app(AgentMessageStore::class)->patch($this->user, $match, $patch);
 
         // Confirm card resolved (confirmed / cancelled / failed / outdated): same status in the shared memory.
         if ($resolved !== [] && is_string($patch['status'] ?? null)) {
@@ -207,6 +273,7 @@ final class WebAgentSession implements AgentSession
         }
         $this->put($state);
         app(AgentHistory::class)->dropTurn($this->user, AgentHistory::WEB, $turnId);
+        app(AgentMessageStore::class)->dropTurn($this->user, AgentHistory::WEB, $turnId);
 
         return [
             'ok' => true,
@@ -404,6 +471,7 @@ final class WebAgentSession implements AgentSession
             'domain' => in_array($domain, ['tags', 'budgets', 'transactions'], true) ? $domain : null,
             'last_list' => $lastList,
             'pending' => is_array($data['pending'] ?? null) ? $data['pending'] : null,
+            'pendings' => is_array($data['pendings'] ?? null) ? $data['pendings'] : [],
             'last_bot_summary' => is_string($data['last_bot_summary'] ?? null) ? $data['last_bot_summary'] : '',
             'transcript' => array_values(array_filter(
                 is_array($data['transcript'] ?? null) ? $data['transcript'] : [],

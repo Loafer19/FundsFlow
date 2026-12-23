@@ -388,6 +388,31 @@
                         </button>
                     </div>
 
+                    <div class="font-medium text-sm mb-2">Assistant memory</div>
+                    <p class="text-sm text-base-content/60 mb-3">Things the assistant remembers about you between chats. Remove anything you don't want it to use.</p>
+                    <label class="flex items-center justify-between gap-3 cursor-pointer mb-3">
+                        <span class="text-sm">Let the assistant notice patterns and save guesses</span>
+                        <input v-model="memoryInferences" type="checkbox" class="toggle toggle-primary toggle-sm"
+                            @change="saveMemoryInferences" />
+                    </label>
+                    <form class="flex gap-2 mb-3" @submit.prevent="addMemory">
+                        <input v-model="memoryDraft" type="text" maxlength="200" class="input input-sm flex-1"
+                            placeholder="e.g. Salary arrives on the 5th" aria-label="New memory" />
+                        <button type="submit" class="btn btn-sm btn-primary" :disabled="!memoryDraft.trim() || memoryBusy">Add</button>
+                    </form>
+                    <p v-if="!memories.length" class="text-sm text-base-content/50 mb-6">Nothing remembered yet.</p>
+                    <ul v-else class="flex flex-col divide-y divide-base-200 mb-6">
+                        <li v-for="memory in memories" :key="memory.id" class="flex items-center gap-2 py-1.5 text-sm">
+                            <span class="min-w-0 flex-1 break-words">{{ memory.body }}</span>
+                            <span v-if="memory.kind === 'inferred'" class="badge badge-ghost badge-xs shrink-0"
+                                :title="`Guess · ${memory.band} confidence`">Guess</span>
+                            <button v-if="memory.kind === 'inferred'" type="button" class="btn btn-ghost btn-xs"
+                                @click="confirmMemory(memory)">Keep</button>
+                            <button type="button" class="btn btn-ghost btn-xs" :aria-label="`Remove memory: ${memory.body}`"
+                                @click="removeMemory(memory)">Remove</button>
+                        </li>
+                    </ul>
+
                     <div class="font-medium text-sm mb-2">Backup</div>
                     <p class="text-sm text-base-content/60 mb-3">Tags, transactions with attachment details, budgets, recurring rules and transaction types, as one JSON file</p>
                     <div v-if="!inTelegram" class="flex justify-end">
@@ -444,6 +469,7 @@ import {
     updatePreferences,
     updateProfile,
 } from '../services/account'
+import api from '../services/api'
 import { useAuthStore } from '../services/auth'
 import { askConfirm } from '../services/confirmDialog.js'
 import {
@@ -520,6 +546,51 @@ const activeSection = computed(() => tab.value || (!compact.value ? 'appearance'
 const supportKey = ref(0)
 const bankKey = ref(0)
 const exporting = ref(false)
+
+// Assistant memory (long-term notes the assistant keeps between chats).
+const memories = ref([])
+const memoryInferences = ref(true)
+const memoryDraft = ref('')
+const memoryBusy = ref(false)
+const loadMemories = async () => {
+    try {
+        const { data } = await api.get('/account/memory')
+        memories.value = Array.isArray(data.memories) ? data.memories : []
+        memoryInferences.value = data.inferences !== false
+    } catch {
+        // Non-fatal: the section just stays empty.
+    }
+}
+const saveMemoryInferences = async () => {
+    try {
+        await api.patch('/account/memory/settings', { inferences: memoryInferences.value })
+    } catch {
+        memoryInferences.value = !memoryInferences.value
+    }
+}
+const addMemory = async () => {
+    const body = memoryDraft.value.trim()
+    if (!body) return
+    memoryBusy.value = true
+    try {
+        await api.post('/account/memory', { body })
+        memoryDraft.value = ''
+        await loadMemories()
+    } finally {
+        memoryBusy.value = false
+    }
+}
+const confirmMemory = async (memory) => {
+    await api.post(`/account/memory/${memory.id}/confirm`)
+    await loadMemories()
+}
+const removeMemory = async (memory) => {
+    await api.delete(`/account/memory/${memory.id}`)
+    memories.value = memories.value.filter((m) => m.id !== memory.id)
+}
+watch(settingsOpen, (open) => {
+    if (open) loadMemories()
+})
 const reportBusy = ref('')
 
 const aiQuotaLoading = ref(false)

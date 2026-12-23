@@ -67,6 +67,34 @@ const CATEGORIES = {
         { text: 'Find payments with "coffee" this month', needs: 'transactions' },
         { text: 'Change my last transaction to -400', needs: 'transactions' },
     ],
+    organize: [
+        { text: 'Split the 900 supermarket bill from yesterday: 600 groceries, 300 household', needs: 'transactions' },
+        { text: 'Show transactions with split amounts', needs: 'transactions' },
+        { text: 'Transfer 5000 from my card to cash' },
+        { text: 'Show my account balances' },
+        { text: 'Create an account tag for my savings card' },
+        { text: 'Which transactions have a location?', needs: 'transactions' },
+        { text: 'Show my metric trackers' },
+        { text: 'Log my weight today' },
+        { text: 'Create a weight tracker in kg' },
+    ],
+    goals: [
+        { text: 'How many months would my savings last?', needs: 'transactions' },
+        { text: 'Set a runway goal of 6 months' },
+        { text: 'Start a 14-day no-spend streak goal' },
+        { text: 'Create a debt payoff goal' },
+        { text: 'Keep my savings rate above 20%' },
+    ],
+    cards: [
+        { text: 'What cards do I have on my dashboard?' },
+        { text: 'Add a card for my top spending tags' },
+        { text: 'Move Forecast to the top of my dashboard' },
+    ],
+    types: [
+        { text: 'List my transaction types' },
+        { text: 'Analyze my fuel spending by station', needs: 'transactions' },
+        { text: 'Create a Fuel transaction type with litres and price' },
+    ],
     import: [
         { text: 'Import a bank statement', attach: true, prompt: 'Import the transactions from this file' },
         { text: 'Scan a receipt', attach: true, prompt: 'Add this receipt' },
@@ -86,6 +114,9 @@ const TAB_FOCUS = {
     money_flow: ['overview', 'compare', 'charts'],
     balance_trend: ['charts', 'recurring', 'compare'],
     table: ['search', 'quickAdd', 'import'],
+    recurring: ['recurring', 'quickAdd'],
+    tags_accounts: ['tags', 'organize'],
+    types: ['types', 'cards'],
 }
 const FOCUS_WEIGHT = 3
 const MAX_TAG_LENGTH = 14
