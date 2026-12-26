@@ -18,7 +18,7 @@ h3{margin:0 0 8px;font-size:1.05em;font-weight:650}
 <p class="err" id="e" hidden></p>
 <script>
 const W=window.TelegramWidget;
-const R=[['m','Alerts and digest','Limits at 80% and 100%, goals, weekly digest, auto-added entries'],['r','Recurring reminders','A day before each payment, with Skip and Pause'],['p','Pinned month summary','Live /month pinned at the top of this chat']];
+const R=[['m','Alerts and digest','Limits at 80% and 100%, goals, weekly digest, auto-added entries'],['r','Recurring reminders','A day before each payment, with Skip and Pause'],['i','Inactivity reminder','Gentle nudge at 20:00 if no entries for 3 days'],['p','Pinned month summary','Live /month pinned at the top of this chat']];
 let S={},busy='';
 function parse(s){try{return s?JSON.parse(s):null}catch(e){return null}}
 function on(k){return k==='m'?!S.m:!!S[k]}
@@ -26,10 +26,11 @@ function show(err){
   const l=document.getElementById('l');l.innerHTML='';
   R.forEach(function(r){
     const b=document.createElement('button');b.type='button';b.className='card'+(on(r[0])?' on':'');
-    if(r[0]==='r'&&S.m)b.disabled=true;
+    const mutedSub=(r[0]==='r'||r[0]==='i')&&S.m;
+    if(mutedSub)b.disabled=true;
     const t=document.createElement('div');t.className='t';
     const n=document.createElement('b');n.textContent=busy===r[0]?'Saving…':r[1];
-    const d=document.createElement('span');d.textContent=r[0]==='r'&&S.m?'Off while alerts are muted':r[2];
+    const d=document.createElement('span');d.textContent=mutedSub?'Off while alerts are muted':r[2];
     t.appendChild(n);t.appendChild(d);b.appendChild(t);
     const sw=document.createElement('div');sw.className='sw';b.appendChild(sw);
     b.addEventListener('click',function(){tap(r[0])});
@@ -43,11 +44,11 @@ function tap(k){
   const next=k==='m'?(S.m?0:1):(S[k]?0:1);busy=k;show('');
   W.request('n:'+k+':'+next).then(function(a){
     busy='';const r=parse(a&&a.result);
-    if(r&&r.ok){S={m:r.m,r:r.r,p:r.p};show('');return}
+    if(r&&r.ok){S={m:r.m,r:r.r,p:r.p,i:r.i};show('');return}
     show((r&&r.e)||'Could not update');
   },function(e){busy='';show((e&&e.code)||'Could not update')});
 }
-function render(){S=parse(W&&W.chatData)||{m:0,r:1,p:0};show('')}
+function render(){S=parse(W&&W.chatData)||{m:0,r:1,p:0,i:0};show('')}
 if(W&&W.onEvent)W.onEvent('chatDataChanged',render);
 if(W&&W.ready)W.ready();
 render();

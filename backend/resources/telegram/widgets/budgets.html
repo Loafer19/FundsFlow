@@ -9,24 +9,32 @@ h3{margin:0 0 8px;font-size:1.05em}
 .fill.ar{background:#f0a020}
 .fill.ok{background:#2e9a4c}
 .fill.ov{background:var(--tg-theme-destructive-text-color)}
-.meta{color:var(--tg-theme-hint-color);font-size:.8em;margin:6px 0 0}
 .empty{color:var(--tg-theme-hint-color)}
 .err{color:var(--tg-theme-destructive-text-color);font-size:.85em;margin:6px 0 0}
-button.back{margin:0 0 10px;background:transparent;color:var(--tg-theme-hint-color);box-shadow:inset 0 0 0 1px var(--tg-theme-section-separator-color,var(--tg-theme-hint-color))}
+.okm{color:#2e9a4c;font-size:.85em;margin:6px 0 0}
+button.back{margin:0 0 10px;padding:5px 10px;border:0;border-radius:8px;background:transparent;color:var(--tg-theme-hint-color);box-shadow:inset 0 0 0 1px var(--tg-theme-section-separator-color,var(--tg-theme-hint-color));font:inherit;font-size:.85em}
 .lines p{margin:4px 0;font-size:.95em}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.btn{flex:1;min-width:60px;border:0;border-radius:8px;padding:7px 8px;background:var(--tg-theme-secondary-bg-color);color:inherit;font:inherit;font-size:.85em;font-weight:600}
+.btn.pri{background:var(--tg-theme-button-color);color:var(--tg-theme-button-text-color,#fff)}
+.btn[disabled]{opacity:.5}
+.val{font-size:1.35em;font-weight:700;font-variant-numeric:tabular-nums;margin:8px 0;text-align:center}
 </style>
 <div id="root"></div>
 <script>
 const W=window.TelegramWidget;
-let list=[],sel=null,extra=null,err='';
+let list=[],sel=null,extra=null,err='',note='',editing=false,draft=0,busy=false;
 function parse(s){try{return s?JSON.parse(s):null}catch(e){return null}}
-function esc(){return document.createElement('div')}
 function fillClass(s){return 'fill'+(s==='ov'||s==='ar'||s==='ok'?' '+s:'')}
 function bar(p,s){
   const wrap=document.createElement('div');wrap.className='bar';
   const f=document.createElement('div');f.className=fillClass(s);
   f.style.width=Math.max(0,Math.min(100,p||0))+'%';
   wrap.appendChild(f);return wrap;
+}
+function mkBtn(txt,cls,fn){
+  const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.disabled=busy;
+  b.addEventListener('click',fn);return b;
 }
 function showList(){
   const root=document.getElementById('root');root.innerHTML='';
@@ -47,24 +55,63 @@ function showList(){
 function line(root,text){const p=document.createElement('p');p.textContent=text;root.appendChild(p)}
 function showDetail(it,x){
   const root=document.getElementById('root');root.innerHTML='';
-  const back=document.createElement('button');back.className='back';back.type='button';back.textContent='Back';
-  back.addEventListener('click',function(){sel=null;extra=null;err='';showList()});
-  root.appendChild(back);
+  root.appendChild(mkBtn('Back','back',function(){sel=null;extra=null;editing=false;err='';note='';showList()}));
   const h=document.createElement('h3');h.textContent=(x&&x.n)||it.n||('#'+it.id);root.appendChild(h);
   const pct=(x&&x.p!=null)?x.p:it.p;
   const st=(x&&x.s)||it.s;
   root.appendChild(bar(pct,st));
+  if(editing){showEditor(root,it,x);return}
   const box=document.createElement('div');box.className='lines';
   if(x&&x.sp&&x.lim)line(box,x.sp+' / '+x.lim);
   if(x&&x.left)line(box,x.left);
   if(x&&x.f&&x.to)line(box,x.f+' – '+x.to);
   if(x&&x.days)line(box,x.days);
+  if(note){const m=document.createElement('p');m.className='okm';m.textContent=note;box.appendChild(m)}
   if(err){const e=document.createElement('p');e.className='err';e.textContent=err;box.appendChild(e)}
   root.appendChild(box);
+  if(((x&&x.k)||it.k)==='l'&&W&&W.request){
+    const row=document.createElement('div');row.className='acts';
+    row.appendChild(mkBtn('✏️ Edit limit','btn',function(){
+      draft=Math.max(1,Number((x&&x.lv)||it.lv||1000));
+      editing=true;err='';note='';showDetail(it,x);
+    }));
+    root.appendChild(row);
+  }
 }
-function hasDetails(x){return !!(x&&x.sp&&x.lim)}
+function showEditor(root,it,x){
+  const v=document.createElement('div');v.className='val';
+  v.textContent=String(Math.round(draft*100)/100);
+  root.appendChild(v);
+  const sm=draft>=1000?100:50,lg=draft>=1000?500:250;
+  const steps=document.createElement('div');steps.className='acts';
+  [[-lg,'-'+lg],[-sm,'-'+sm],[sm,'+'+sm],[lg,'+'+lg]].forEach(function(s){
+    steps.appendChild(mkBtn(s[1],'btn',function(){draft=Math.max(1,Math.round((draft+s[0])*100)/100);showDetail(it,x)}));
+  });
+  root.appendChild(steps);
+  const acts=document.createElement('div');acts.className='acts';
+  acts.appendChild(mkBtn('⌨️ Exact','btn',function(){
+    if(busy)return;busy=true;err='';showDetail(it,x);
+    W.request('blp:'+it.id).then(function(a){
+      busy=false;const r=parse(a&&a.result);
+      if(r&&r.ok){editing=false;note='Reply in chat with the new amount';showDetail(it,x);return}
+      err=(r&&r.e)||'Could not prompt';showDetail(it,x);
+    },function(){busy=false;err='Could not prompt';showDetail(it,x)});
+  }));
+  acts.appendChild(mkBtn(busy?'Saving…':'Save','btn pri',function(){
+    if(busy)return;busy=true;err='';showDetail(it,x);
+    W.request('bl:'+it.id+':'+draft).then(function(a){
+      busy=false;const r=parse(a&&a.result);
+      if(r&&r.ok){editing=false;extra=r;note='Limit updated';showDetail(it,r);return}
+      err=(r&&r.e)||'Could not update';showDetail(it,x);
+    },function(){busy=false;err='Could not update';showDetail(it,x)});
+  }));
+  acts.appendChild(mkBtn('Cancel','btn',function(){editing=false;err='';showDetail(it,x)}));
+  root.appendChild(acts);
+  if(err){const e=document.createElement('p');e.className='err';e.textContent=err;root.appendChild(e)}
+}
+function hasDetails(x){return !!(x&&x.sp&&x.lim&&(x.k==='g'||x.lv!=null))}
 function open(it){
-  err='';
+  err='';note='';editing=false;
   if(hasDetails(it)){sel=it;extra=it;showDetail(it,it);return}
   if(!W||!W.request){err='Could not load details';sel=it;extra=it;showDetail(it,it);return}
   W.request('d:'+it.id).then(function(a){

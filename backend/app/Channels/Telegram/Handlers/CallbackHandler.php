@@ -32,6 +32,8 @@ class CallbackHandler
         private readonly RecurringReminders $reminders,
         private readonly TextEditorHandler $textEditor,
         private readonly AuthHandler $authHandler,
+        private readonly SearchHandler $searchHandler,
+        private readonly BudgetLimitHandler $budgetLimits,
     ) {}
 
     /**
@@ -288,6 +290,67 @@ class CallbackHandler
 
         if (preg_match('/^unlink:(yes|no)$/', $data, $matches)) {
             $this->authHandler->handleUnlinkButton($chatId, is_int($messageId) ? $messageId : null, $callbackId, $matches[1] === 'yes');
+
+            return;
+        }
+
+        if (preg_match('/^find:([a-f0-9]{8}):(m|a):(\d+)$/', $data, $matches)) {
+            $this->searchHandler->handleCallback($user, $chatId, is_int($messageId) ? $messageId : null, $callbackId, $matches[1], $matches[2], (int) $matches[3]);
+
+            return;
+        }
+
+        if ($data === 'export:month') {
+            $this->menuHandler->handleMonthExport($user, $chatId, $callbackId);
+
+            return;
+        }
+
+        if (preg_match('/^blm:(\d+)$/', $data, $matches)) {
+            $this->budgetLimits->openInlineEditor($user, $chatId, is_int($messageId) ? $messageId : null, $callbackId, (int) $matches[1]);
+
+            return;
+        }
+
+        if (preg_match('/^bls:(\d+):(\d+(?:\.\d{1,2})?)$/', $data, $matches)) {
+            $this->budgetLimits->openInlineEditor($user, $chatId, is_int($messageId) ? $messageId : null, $callbackId, (int) $matches[1], (float) $matches[2]);
+
+            return;
+        }
+
+        if (preg_match('/^blt:(\d+)$/', $data, $matches)) {
+            $this->budgetLimits->handleInlineTypePrompt($user, $chatId, $callbackId, (int) $matches[1]);
+
+            return;
+        }
+
+        if (preg_match('/^blv:(\d+):(\d+(?:\.\d{1,2})?)$/', $data, $matches)) {
+            $this->budgetLimits->handleInlineSave($user, $chatId, is_int($messageId) ? $messageId : null, $callbackId, (int) $matches[1], $matches[2]);
+
+            return;
+        }
+
+        if ($data === 'blb') {
+            $this->budgetLimits->cancelPrompt($chatId);
+            $this->client->answerCallbackQuery($callbackId);
+            $this->menuHandler->sendBudgets($user, $chatId, $telegramUserId);
+
+            return;
+        }
+
+        if ($data === 'blc') {
+            $this->budgetLimits->cancelPrompt($chatId);
+            $this->client->answerCallbackQuery($callbackId, 'Cancelled');
+
+            if (is_int($messageId)) {
+                $this->client->editMessageText($chatId, $messageId, '↩️ Cancelled');
+            }
+
+            return;
+        }
+
+        if (preg_match('/^notify:inactivity:([01])$/', $data, $matches)) {
+            $this->menuHandler->handleInactivityButton($user, $chatId, is_int($messageId) ? $messageId : null, $callbackId, $matches[1] === '1');
 
             return;
         }

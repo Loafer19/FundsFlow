@@ -35,7 +35,7 @@ class TelegramWidgetSender
 
     public function sendSummary(User $user, int|string $chatId): bool
     {
-        return $this->send($user, $chatId, TelegramWidgetData::KIND_SUMMARY, $this->data->summary($user), allowQueries: false);
+        return $this->send($user, $chatId, TelegramWidgetData::KIND_SUMMARY, $this->data->summary($user), allowQueries: true);
     }
 
     public function sendBudgets(User $user, int|string $chatId): bool

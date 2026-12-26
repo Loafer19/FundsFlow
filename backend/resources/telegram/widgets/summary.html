@@ -15,6 +15,10 @@ svg{display:block;width:100%;height:52px;margin:10px 0 4px}
 .tags li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--tg-theme-section-separator-color);font-size:.9em}
 .tags b{font-weight:650;font-variant-numeric:tabular-nums}
 .empty{color:var(--tg-theme-hint-color);font-size:.9em;margin:8px 0 0}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 0}
+.btn{border:0;border-radius:8px;padding:6px 10px;background:var(--tg-theme-secondary-bg-color);color:var(--tg-theme-accent-text-color,var(--tg-theme-button-color));font:inherit;font-size:.82em;font-weight:600}
+.btn[disabled]{opacity:.5}
+.msg{color:var(--tg-theme-hint-color);font-size:.8em}
 </style>
 <div class="h"><h3 id="p">This month</h3><span class="d" id="r"></span></div>
 <div class="row">
@@ -25,8 +29,10 @@ svg{display:block;width:100%;height:52px;margin:10px 0 4px}
 <svg id="c" viewBox="0 0 280 52" preserveAspectRatio="none"></svg>
 <ul class="tags" id="t"></ul>
 <p class="empty" id="z" hidden>No transactions this month</p>
+<div class="foot" id="f" hidden><button type="button" class="btn" id="ex">📥 Export CSV</button><span class="msg" id="xm"></span></div>
 <script>
 const W=window.TelegramWidget;
+let busy=false;
 function parse(s){try{return s?JSON.parse(s):null}catch(e){return null}}
 function spark(el,pts){
   el.innerHTML='';
@@ -60,8 +66,20 @@ function render(){
     c.textContent=row[1];
     li.appendChild(a);li.appendChild(c);ul.appendChild(li);
   });
-  document.getElementById('z').hidden=!!((d.t&&d.t.length)||(d.s&&d.s.some(function(v){return v!==0})));
+  const has=!!((d.t&&d.t.length)||(d.s&&d.s.some(function(v){return v!==0})));
+  document.getElementById('z').hidden=has;
+  document.getElementById('f').hidden=!(has&&W&&W.request);
 }
+document.getElementById('ex').addEventListener('click',function(){
+  if(busy||!W||!W.request)return;
+  const btn=document.getElementById('ex'),xm=document.getElementById('xm');
+  busy=true;btn.disabled=true;xm.textContent='Exporting…';
+  W.request('ex:month').then(function(a){
+    busy=false;btn.disabled=false;
+    const r=parse(a&&a.result);
+    xm.textContent=(r&&r.ok)?(r.m||'CSV sent'):((r&&r.e)||'Could not export');
+  },function(){busy=false;btn.disabled=false;xm.textContent='Could not export'});
+});
 if(W&&W.onEvent)W.onEvent('chatDataChanged',render);
 if(W&&W.ready)W.ready();
 render();

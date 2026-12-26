@@ -20,6 +20,7 @@ use App\Events\TransactionsChanged;
 use App\Models\RecurringTransaction;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\MonthCsvExporter;
 use App\Support\UserFormatter;
 use Throwable;
 
@@ -38,6 +39,7 @@ class WidgetQueryHandler
         private readonly TelegramEditor $editor,
         private readonly PinnedMonthSummary $pinned,
         private readonly DeleteTransactionAttachmentAction $deleteAttachment,
+        private readonly BudgetLimitHandler $budgetLimits,
     ) {}
 
     /**
@@ -212,8 +214,26 @@ class WidgetQueryHandler
                 return;
             }
 
+            if ($data === 'ex:month') {
+                $this->handleMonthExport($user, $chatId, $queryId);
+
+                return;
+            }
+
+            if (preg_match('/^bl:(\d{1,10}):(\d{1,10}(?:[.,]\d{1,2})?)$/', $data, $matches)) {
+                $this->answer($queryId, $this->budgetLimits->handleWidgetSave($user, $chatId, (int) $matches[1], $matches[2]));
+
+                return;
+            }
+
+            if (preg_match('/^blp:(\d{1,10})$/', $data, $matches)) {
+                $this->answer($queryId, $this->budgetLimits->handleWidgetPrompt($user, $chatId, (int) $matches[1]));
+
+                return;
+            }
+
             // n:0 / n:1 from notifications widgets sent before the per-switch layout.
-            if (preg_match('/^n:(?:([mrp]):)?([01])$/', $data, $matches)) {
+            if (preg_match('/^n:(?:([mrpi]):)?([01])$/', $data, $matches)) {
                 $this->handleNotifications($user, $chatId, $queryId, $matches[1] ?: 'm', $matches[2] === '1');
 
                 return;
@@ -389,8 +409,23 @@ class WidgetQueryHandler
         $this->sync->refreshRecurring($user);
     }
 
+    private function handleMonthExport(User $user, int|string $chatId, string $queryId): void
+    {
+        $export = MonthCsvExporter::export($user);
+
+        if ($export['count'] === 0) {
+            $this->answer($queryId, ['ok' => 0, 'e' => 'No transactions this month']);
+
+            return;
+        }
+
+        $this->answer($queryId, ['ok' => 1, 'm' => 'CSV sent']);
+        $caption = '📊 ' . $export['month'] . ' (' . $export['count'] . ' ' . ($export['count'] === 1 ? 'transaction' : 'transactions') . ')';
+        $this->client->sendDocument($chatId, $export['contents'], $export['filename'], $caption);
+    }
+
     /**
-     * m: mute everything (1 = muted), r: recurring reminders, p: pinned month summary.
+     * m: mute everything (1 = muted), r: recurring reminders, p: pinned month summary, i: inactivity nudge.
      */
     private function handleNotifications(User $user, int|string $chatId, string $queryId, string $switch, bool $on): void
     {
@@ -406,6 +441,7 @@ class WidgetQueryHandler
             'm' => $identity->update(['meta' => [...($identity->meta ?? []), 'muted' => $on]]),
             'r' => $identity->update(['meta' => [...($identity->meta ?? []), 'remind_off' => !$on]]),
             'p' => $on ? $this->pinned->enable($user, $identity) : $this->pinned->disable($identity),
+            'i' => $identity->update(['meta' => [...($identity->meta ?? []), 'inactivity_nudge' => $on]]),
         };
 
         $state = json_decode($this->data->notifications($identity->fresh() ?? $identity)['chat_data'], true);

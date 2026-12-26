@@ -23,6 +23,7 @@ use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\GoalSummary;
+use App\Support\MonthCsvExporter;
 use App\Support\RecurringTypeData;
 use App\Support\UserFormatter;
 
@@ -54,7 +55,10 @@ class MenuHandler
         }
 
         $card = RichCards::monthSummary($user);
-        $this->client->sendRichOrHtml($chatId, $card['rich'], $card['html']);
+        $exportMarkup = ['inline_keyboard' => [[
+            ['text' => '📥 Export CSV', 'callback_data' => 'export:month'],
+        ]]];
+        $this->client->sendRichOrHtml($chatId, $card['rich'], $card['html'], $exportMarkup);
         $this->session->setDomain($identity, $chatId, 'analytics');
         $this->session->setSummary($identity, $chatId, 'Month summary sent.');
     }
@@ -87,8 +91,10 @@ class MenuHandler
             return;
         }
 
+        $duplicates = TelegramSupport::duplicateTagTitlesFromCollection($tags);
+        $tagsById = $tags->keyBy('id');
         $lines = array_map(
-            fn (array $node) => $this->support->formatTagLabel($node['tag'], $node['depth']),
+            fn (array $node) => $this->support->formatTagLabel($node['tag'], $node['depth'], false, $duplicates, $tagsById),
             $tree,
         );
 
@@ -190,6 +196,7 @@ class MenuHandler
         $goals = [];
         $richLimits = [];
         $richGoals = [];
+        $limitButtons = [];
         $list = [];
 
         foreach ($budgets as $budget) {
@@ -211,6 +218,10 @@ class MenuHandler
 
             $blocks[] = $this->limitBlock($user, $period, $label);
             $richLimits[] = $this->limitRow($user, $period, $label);
+            $limitButtons[] = [
+                'text' => '✏️ ' . (mb_strlen($label) > 20 ? mb_substr($label, 0, 19) . '…' : $label),
+                'callback_data' => "blm:{$budget->id}",
+            ];
 
             $list[] = [
                 'id' => (int) $budget->id,
@@ -251,8 +262,9 @@ class MenuHandler
             $rich .= '<h3>🎯 Savings goals</h3><table striped compact>' . implode('', $richGoals) . '</table>';
         }
 
+        $replyMarkup = $limitButtons !== [] ? ['inline_keyboard' => array_chunk($limitButtons, 2)] : null;
         $this->session->setSummary($identity, $chatId, 'Budgets listed.');
-        $this->client->sendRichOrHtml($chatId, $rich, implode("\n\n", $sections));
+        $this->client->sendRichOrHtml($chatId, $rich, implode("\n\n", $sections), $replyMarkup);
     }
 
     public function sendRecurring(User $user, int|string $chatId): void
@@ -371,13 +383,14 @@ class MenuHandler
             return;
         }
 
-        $muted = (bool) ($this->support->resolveIdentity($chatId)?->meta['muted'] ?? false);
+        $meta = $this->support->resolveIdentity($chatId)?->meta ?? [];
+        $muted = (bool) ($meta['muted'] ?? false);
+        $inactivity = (bool) ($meta['inactivity_nudge'] ?? false);
+
         $this->client->sendMessage(
             $chatId,
-            $muted
-                ? '🔕 Notifications are muted in this chat'
-                : '🔔 Notifications are on in this chat',
-            $this->muteKeyboard($muted),
+            $this->notificationsFallbackText($muted, $inactivity),
+            $this->notificationsKeyboard($muted, $inactivity),
         );
     }
 
@@ -391,19 +404,59 @@ class MenuHandler
             return;
         }
 
-        $identity->update(['meta' => [...($identity->meta ?? []), 'muted' => $muted]]);
+        $meta = [...($identity->meta ?? []), 'muted' => $muted];
+        $identity->update(['meta' => $meta]);
+        $inactivity = (bool) ($meta['inactivity_nudge'] ?? false);
         $this->client->answerCallbackQuery($callbackId, $muted ? 'Notifications muted!' : 'Notifications unmuted!');
 
         if ($messageId) {
             $this->client->editMessageText(
                 $chatId,
                 $messageId,
-                $muted
-                    ? '🔕 Notifications are muted in this chat'
-                    : '🔔 Notifications are on in this chat',
-                $this->muteKeyboard($muted),
+                $this->notificationsFallbackText($muted, $inactivity),
+                $this->notificationsKeyboard($muted, $inactivity),
             );
         }
+    }
+
+    public function handleInactivityButton(User $user, int|string $chatId, ?int $messageId, string $callbackId, bool $enabled): void
+    {
+        $identity = $this->support->resolveIdentity($chatId);
+
+        if (!$identity) {
+            $this->client->answerCallbackQuery($callbackId, TelegramCopy::NOT_LINKED);
+
+            return;
+        }
+
+        $meta = [...($identity->meta ?? []), 'inactivity_nudge' => $enabled];
+        $identity->update(['meta' => $meta]);
+        $muted = (bool) ($meta['muted'] ?? false);
+        $this->client->answerCallbackQuery($callbackId, $enabled ? 'Inactivity reminder enabled' : 'Inactivity reminder off');
+
+        if ($messageId) {
+            $this->client->editMessageText(
+                $chatId,
+                $messageId,
+                $this->notificationsFallbackText($muted, $enabled),
+                $this->notificationsKeyboard($muted, $enabled),
+            );
+        }
+    }
+
+    public function handleMonthExport(User $user, int|string $chatId, string $callbackId): void
+    {
+        $export = MonthCsvExporter::export($user);
+
+        if ($export['count'] === 0) {
+            $this->client->answerCallbackQuery($callbackId, 'No transactions this month');
+
+            return;
+        }
+
+        $this->client->answerCallbackQuery($callbackId, 'Sending CSV…');
+        $caption = '📊 ' . $export['month'] . ' (' . $export['count'] . ' ' . ($export['count'] === 1 ? 'transaction' : 'transactions') . ')';
+        $this->client->sendDocument($chatId, $export['contents'], $export['filename'], $caption);
     }
 
     public function sendAddWidget(User $user, int|string $chatId): void
@@ -492,13 +545,35 @@ class MenuHandler
     /**
      * @return array<string, mixed>
      */
-    private function muteKeyboard(bool $muted): array
+    private function notificationsFallbackText(bool $muted, bool $inactivity): string
     {
-        return ['inline_keyboard' => [[
-            $muted
-                ? ['text' => '🔔 Unmute', 'callback_data' => 'notify:unmute']
-                : ['text' => '🔕 Mute', 'callback_data' => 'notify:mute'],
-        ]]];
+        $status = $muted
+            ? '🔕 Notifications are muted in this chat'
+            : '🔔 Notifications are on in this chat';
+        $nudge = $inactivity
+            ? '⏰ Inactivity reminder (3 days, 20:00): On'
+            : '⏰ Inactivity reminder (3 days, 20:00): Off';
+
+        return "{$status}\n{$nudge}";
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function notificationsKeyboard(bool $muted, bool $inactivity): array
+    {
+        return ['inline_keyboard' => [
+            [
+                $muted
+                    ? ['text' => '🔔 Unmute', 'callback_data' => 'notify:unmute']
+                    : ['text' => '🔕 Mute', 'callback_data' => 'notify:mute'],
+            ],
+            [
+                $inactivity
+                    ? ['text' => '⏰ Inactivity reminder: On', 'callback_data' => 'notify:inactivity:0']
+                    : ['text' => '⏰ Inactivity reminder: Off', 'callback_data' => 'notify:inactivity:1'],
+            ],
+        ]];
     }
 
     /**

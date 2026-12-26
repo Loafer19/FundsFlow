@@ -35,6 +35,8 @@ class MessageHandler
         private readonly SupportHandler $supportHandler,
         private readonly TelegramEditor $editor,
         private readonly TextEditorHandler $textEditor,
+        private readonly SearchHandler $searchHandler,
+        private readonly BudgetLimitHandler $budgetLimits,
     ) {}
 
     /**
@@ -271,6 +273,7 @@ class MessageHandler
             (bool) preg_match('/^\/(reset|new)(@\w+)?$/', $text) => $this->resetConversation($user, $chatId, $telegramUserId),
             SupportHandler::matches($text) => $this->supportHandler->handle($user, $chatId, $text),
             str_starts_with($text, '/newtag') => $this->menuHandler->handleNewTag($user, $chatId, $text),
+            (bool) preg_match('/^\/find(?:@\w+)?(?:\s|$)/i', $text) => $this->searchHandler->handleCommand($user, $chatId, $text),
             (bool) preg_match('/^\/[A-Za-z0-9_]+(@\w+)?$/', $text) => $this->handleUnknownCommand($chatId, $text),
             default => $this->handleDefaultText($user, $chatId, $text, $telegramUserId, $replyTo, $quoted),
         };
@@ -349,6 +352,13 @@ class MessageHandler
         if ($this->editor->awaitingNote($chatId)) {
             $this->notes->input($chatId, $user, $text);
             $this->editor->handleNoteReply($user, $chatId, $text);
+
+            return;
+        }
+
+        if ($this->budgetLimits->awaiting($chatId)) {
+            $this->notes->input($chatId, $user, $text);
+            $this->budgetLimits->handleTypedReply($user, $chatId, $text);
 
             return;
         }

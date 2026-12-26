@@ -59,6 +59,7 @@ class TelegramSupport
     public const BOT_COMMANDS = [
         ['command' => 'add', 'description' => 'Quick add a transaction with the keypad'],
         ['command' => 'recent', 'description' => 'Recent transactions: edit, delete, files'],
+        ['command' => 'find', 'description' => 'Search transactions by note, tag, or amount'],
         ['command' => 'month', 'description' => 'This month: income, expenses, net, top tags'],
         ['command' => 'budgets', 'description' => 'Spending limits and savings goals'],
         ['command' => 'tags', 'description' => "Your tags with this month's expenses and income"],
@@ -136,6 +137,7 @@ class TelegramSupport
         return "<b>Add &amp; view</b>\n"
             . "/add — keypad, no AI needed\n"
             . "/recent — latest transactions\n"
+            . "/find <query> — search transactions\n"
             . "/month — this month at a glance\n"
             . "/tags — expenses and income by tag\n\n"
             . "<b>Plan</b>\n"
@@ -169,7 +171,7 @@ class TelegramSupport
     public function suggestCommands(string $typed, int $limit = 4): array
     {
         $typed = strtolower(ltrim(explode('@', $typed)[0], '/'));
-        $moved = ['summary' => 'month', 'report' => 'month', 'balance' => 'month', 'list' => 'recent', 'transactions' => 'recent', 'settings' => 'notifications', 'login' => 'website', 'budget' => 'budgets', 'tag' => 'tags'];
+        $moved = ['summary' => 'month', 'report' => 'month', 'balance' => 'month', 'list' => 'recent', 'transactions' => 'recent', 'search' => 'find', 'settings' => 'notifications', 'login' => 'website', 'budget' => 'budgets', 'tag' => 'tags'];
         $names = array_column(self::BOT_COMMANDS, 'command');
 
         $scores = [];
@@ -1140,13 +1142,22 @@ class TelegramSupport
      */
     public function tagPickerKeyboard(User $user, array $selectedIds, int $page, string $target, bool $draft = false): array
     {
-        $tree = $this->buildTagTree($this->listTags->execute($user));
+        $tags = $this->listTags->execute($user);
+        $tree = $this->buildTagTree($tags);
+        $duplicates = self::duplicateTagTitlesFromCollection($tags);
+        $tagsById = $tags->keyBy('id');
         $pages = array_chunk($tree, self::TAGS_PER_PAGE) ?: [[]];
         $page = max(0, min($page, count($pages) - 1));
         $selectedIds = array_map('intval', $selectedIds);
 
         $rows = array_map(fn (array $node) => [[
-            'text' => $this->formatTagLabel($node['tag'], $node['depth'], in_array((int) $node['tag']->id, $selectedIds, true)),
+            'text' => $this->formatTagLabel(
+                $node['tag'],
+                $node['depth'],
+                in_array((int) $node['tag']->id, $selectedIds, true),
+                $duplicates,
+                $tagsById,
+            ),
             'callback_data' => $draft
                 ? "dtagx:{$target}:{$node['tag']->id}:{$page}"
                 : "tagx:{$target}:{$node['tag']->id}:{$page}",
@@ -1198,10 +1209,81 @@ class TelegramSupport
         return $result;
     }
 
-    public function formatTagLabel(Tag $tag, int $depth, bool $selected = false): string
+    /**
+     * Normalized (lowercase) titles that appear on more than one active tag for this user.
+     *
+     * @return array<string, true>
+     */
+    public function duplicateTagTitles(User $user): array
     {
+        return self::duplicateTagTitlesFromCollection($this->listTags->execute($user));
+    }
+
+    /**
+     * @param Collection<int, Tag> $tags
+     * @return array<string, true>
+     */
+    public static function duplicateTagTitlesFromCollection(Collection $tags): array
+    {
+        $counts = [];
+
+        foreach ($tags as $tag) {
+            $key = mb_strtolower(trim((string) $tag->title));
+
+            if ($key !== '') {
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
+            }
+        }
+
+        $duplicates = [];
+
+        foreach ($counts as $key => $count) {
+            if ($count > 1) {
+                $duplicates[$key] = true;
+            }
+        }
+
+        return $duplicates;
+    }
+
+    /**
+     * Tag label that appends the parent's title when multiple active tags share the same title,
+     * e.g. "🛒 Groceries (Home)".
+     *
+     * @param array<string, true> $duplicateTitles
+     * @param null|Collection<int, Tag> $tagsById
+     */
+    public function disambiguatedTagLabel(Tag $tag, array $duplicateTitles = [], ?Collection $tagsById = null): string
+    {
+        $base = trim($tag->emoji . ' ' . $tag->title);
+        $key = mb_strtolower(trim((string) $tag->title));
+
+        if (!isset($duplicateTitles[$key]) || $tag->parent_id === null) {
+            return $base;
+        }
+
+        $parent = $tagsById?->get($tag->parent_id) ?? $tag->parent;
+
+        if (!$parent instanceof Tag || trim((string) $parent->title) === '') {
+            return $base;
+        }
+
+        return $base . ' (' . trim((string) $parent->title) . ')';
+    }
+
+    /**
+     * @param array<string, true> $duplicateTitles
+     * @param null|Collection<int, Tag> $tagsById
+     */
+    public function formatTagLabel(
+        Tag $tag,
+        int $depth,
+        bool $selected = false,
+        array $duplicateTitles = [],
+        ?Collection $tagsById = null,
+    ): string {
         $prefix = $depth > 0 ? str_repeat('  ', $depth) . '↳ ' : '';
-        $label = $prefix . trim($tag->emoji . ' ' . $tag->title);
+        $label = $prefix . $this->disambiguatedTagLabel($tag, $duplicateTitles, $tagsById);
 
         return $selected ? $label . ' ✓' : $label;
     }

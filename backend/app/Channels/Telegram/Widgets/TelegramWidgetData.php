@@ -458,6 +458,7 @@ class TelegramWidgetData
             'm' => ($meta['muted'] ?? false) ? 1 : 0,
             'r' => ($meta['remind_off'] ?? false) ? 0 : 1,
             'p' => ($meta['pin'] ?? false) ? 1 : 0,
+            'i' => ($meta['inactivity_nudge'] ?? false) ? 1 : 0,
         ])];
     }
 
@@ -477,10 +478,11 @@ class TelegramWidgetData
 
         $tagIds = array_values(array_unique(array_map('intval', $tagIds)));
         $selected = [];
+        [$duplicates, $tagsById] = $this->tagDisambiguation($user);
 
         if ($tagIds !== []) {
-            foreach ($user->tags()->whereIn('id', $tagIds)->orderBy('title')->get(['id', 'emoji', 'title']) as $tag) {
-                $selected[(int) $tag->id] = [(int) $tag->id, $this->clip(trim($tag->emoji . ' ' . $tag->title), 22)];
+            foreach ($user->tags()->whereIn('id', $tagIds)->orderBy('title')->get(['id', 'emoji', 'title', 'parent_id']) as $tag) {
+                $selected[(int) $tag->id] = [(int) $tag->id, $this->formatChipLabel($tag, $duplicates, $tagsById)];
             }
         }
 
@@ -696,6 +698,7 @@ class TelegramWidgetData
         if ($detailed) {
             $item['sp'] = $this->money($user, (float) $st['spent']);
             $item['lim'] = $this->money($user, (float) $st['limit']);
+            $item['lv'] = round((float) $st['limit'], 2);
             $item['left'] = $st['left'] >= 0
                 ? $this->money($user, (float) $st['left']) . ' left'
                 : $this->money($user, (float) (-$st['left'])) . ' over';
@@ -838,6 +841,7 @@ class TelegramWidgetData
     {
         $counts = [];
         $labels = [];
+        [$duplicates, $tagsById] = $this->tagDisambiguation($user);
         $recent = $user->transactions()->standard()->with('tags')->latest('at')->limit(120)->get();
 
         foreach ($recent as $transaction) {
@@ -854,7 +858,7 @@ class TelegramWidgetData
             foreach ($transaction->tags as $tag) {
                 $id = (int) $tag->id;
                 $counts[$id] = ($counts[$id] ?? 0) + 1;
-                $labels[$id] = $this->clip(trim($tag->emoji . ' ' . $tag->title), 22);
+                $labels[$id] = $this->formatChipLabel($tag, $duplicates, $tagsById);
             }
         }
         arsort($counts);
@@ -872,18 +876,69 @@ class TelegramWidgetData
             $user->tags()
                 ->orderBy('title')
                 ->limit($limit)
-                ->get(['id', 'emoji', 'title'])
-                ->each(function (Tag $tag) use (&$out, $limit): void {
+                ->get(['id', 'emoji', 'title', 'parent_id'])
+                ->each(function (Tag $tag) use (&$out, $limit, $duplicates, $tagsById): void {
                     $id = (int) $tag->id;
 
                     if (isset($out[$id]) || count($out) >= $limit) {
                         return;
                     }
-                    $out[$id] = ['id' => $id, 'n' => $this->clip(trim($tag->emoji . ' ' . $tag->title), 22)];
+                    $out[$id] = ['id' => $id, 'n' => $this->formatChipLabel($tag, $duplicates, $tagsById)];
                 });
         }
 
         return array_values($out);
+    }
+
+    /**
+     * @return array{0: array<string, true>, 1: Collection<int, Tag>}
+     */
+    private function tagDisambiguation(User $user): array
+    {
+        $active = $user->tags()->get(['id', 'emoji', 'title', 'parent_id']);
+        $counts = [];
+
+        foreach ($active as $tag) {
+            $key = mb_strtolower(trim((string) $tag->title));
+
+            if ($key !== '') {
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
+            }
+        }
+
+        $duplicates = [];
+
+        foreach ($counts as $key => $count) {
+            if ($count > 1) {
+                $duplicates[$key] = true;
+            }
+        }
+
+        return [$duplicates, $active->keyBy('id')];
+    }
+
+    /**
+     * @param array<string, true> $duplicates
+     * @param Collection<int, Tag> $tagsById
+     */
+    private function formatChipLabel(Tag $tag, array $duplicates, Collection $tagsById): string
+    {
+        $base = trim($tag->emoji . ' ' . $tag->title);
+        $key = mb_strtolower(trim((string) $tag->title));
+
+        if (!isset($duplicates[$key]) || $tag->parent_id === null) {
+            return $this->clip($base, 22);
+        }
+
+        $parent = $tagsById->get($tag->parent_id);
+
+        if (!$parent instanceof Tag || trim((string) $parent->title) === '') {
+            return $this->clip($base, 22);
+        }
+
+        $parentTitle = $this->clip(trim((string) $parent->title), 10);
+
+        return $this->clip($base, 14) . ' (' . $parentTitle . ')';
     }
 
     private function money(User $user, float $amount): string

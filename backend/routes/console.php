@@ -5,6 +5,7 @@ use App\Console\Commands\GenerateRecurringTransactionsCommand;
 use App\Console\Commands\PruneAgentUploadsCommand;
 use App\Console\Commands\QueueHeartbeatCommand;
 use App\Console\Commands\RefreshMonobankJarsCommand;
+use App\Console\Commands\SendInactivityNudgesCommand;
 use App\Console\Commands\SendRecurringRemindersCommand;
 use App\Console\Commands\SendWeeklyDigestCommand;
 use App\Console\Commands\TelegramPinnedMonthCommand;
@@ -18,6 +19,8 @@ Schedule::command(SendWeeklyDigestCommand::class)->weeklyOn(1, '09:00')->without
 Schedule::command(GenerateRecurringTransactionsCommand::class)->dailyAt('06:00')->withoutOverlapping();
 // Day-before reminders go out from each user's local 18:00, so this runs every hour.
 Schedule::command(SendRecurringRemindersCommand::class)->hourlyAt(5);
+// Inactivity nudges go out from each user's local 20:00 if no entries for 3 days.
+Schedule::command(SendInactivityNudgesCommand::class)->hourlyAt(10);
 // Pinned month summary: a fresh pinned widget once a chat's month changes (local time).
 Schedule::command(TelegramPinnedMonthCommand::class)->hourlyAt(2);
 // Leftover one-time report:print tokens (normally revoked within seconds) and expired logins.
