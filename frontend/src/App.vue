@@ -139,7 +139,9 @@
                 </PopoverMenu>
 
                 <div v-if="tagFilterChips.length" class="flex flex-wrap items-center gap-1.5 max-md:basis-full">
-                    <span v-for="chip in tagFilterChips" :key="chip.key" class="badge badge-info gap-1 pl-2 pr-0.5">
+                    <span v-for="chip in tagFilterChips" :key="chip.key" class="gap-1 pl-2 pr-0.5"
+                        :class="chip.account ? 'badge h-auto rounded-md border border-base-content/20 bg-base-100 font-medium text-base-content shadow-xs' : 'badge badge-info'"
+                        :data-tag-role="chip.account ? 'account' : 'category'">
                         {{ chip.emoji }} {{ chip.title }}
                         <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="`Remove ${chip.title} filter`"
                             @click="chip.remove()">
@@ -568,6 +570,7 @@ const tagFilterChips = computed(() => {
             key: tag.id,
             emoji: tag.emoji,
             title: tag.title,
+            account: tag.role === 'account',
             remove: () => {
                 transactionsStore.selectedTagIds = transactionsStore.selectedTagIds.filter((id) => id !== tag.id)
             },

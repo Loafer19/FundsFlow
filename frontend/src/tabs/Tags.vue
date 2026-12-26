@@ -36,8 +36,13 @@
 
             <div v-else>
                 <div class="rounded-box border border-base-300 bg-base-100 p-2 sm:p-4">
-                    <ul v-if="visible.length" class="flex flex-col" role="tree" aria-label="Tags">
-                        <li v-for="tag in visible" :key="tag.id" role="treeitem" :aria-level="tag.depth + 1"
+                    <template v-for="(section, sectionIndex) in sections" :key="section.key">
+                    <h3 v-if="section.label" class="tag-section-label" :class="{ 'mt-3': sectionIndex > 0 }">
+                        {{ section.label }}
+                        <span class="font-normal text-base-content/40">· {{ section.count }}</span>
+                    </h3>
+                    <ul v-if="section.rows.length" class="flex flex-col" role="tree" :aria-label="section.label || 'Tags'">
+                        <li v-for="tag in section.rows" :key="tag.id" role="treeitem" :aria-level="tag.depth + 1"
                             :aria-expanded="tag.hasChildren ? isOpen(tag) : undefined"
                             class="flex items-center gap-1 border-b border-base-200 py-1 last:border-b-0"
                             :style="{ paddingLeft: `${tag.depth * 20}px` }">
@@ -51,7 +56,8 @@
                             <button type="button"
                                 class="flex min-w-0 flex-1 items-center gap-2 rounded-field px-1 py-1 text-left transition-colors duration-200 hover:bg-base-200"
                                 :aria-label="`Edit ${tag.title}`" @click="tagsStore.openForm(tag)">
-                                <span class="badge badge-soft badge-info text-xl py-4 px-2 shrink-0">{{ tag.emoji }}</span>
+                                <span v-if="tag.role === 'account'" class="tag-emoji-account shrink-0" data-tag-role="account">{{ tag.emoji }}</span>
+                                <span v-else class="badge badge-soft badge-info text-xl py-4 px-2 shrink-0">{{ tag.emoji }}</span>
                                 <span class="min-w-0 truncate">
                                     <template v-for="(part, index) in parts(tag.title)" :key="index">
                                         <mark v-if="part.hit" class="rounded-sm bg-warning/40 text-inherit">{{ part.text }}</mark>
@@ -84,7 +90,8 @@
                                 @archive="archive(tag)" />
                         </li>
                     </ul>
-                    <p v-else-if="active.length" class="py-6 text-center text-sm text-base-content/60">
+                    </template>
+                    <p v-if="!visible.length && active.length" class="py-6 text-center text-sm text-base-content/60">
                         No tags match “{{ query.trim() }}”
                     </p>
 
@@ -94,7 +101,8 @@
                         </summary>
                         <ul class="flex flex-col gap-1 mt-1">
                             <li v-for="tag in archivedShown" :key="tag.id" class="flex items-center gap-2 text-sm py-1">
-                                <span class="badge badge-soft badge-neutral text-lg py-3 px-2">{{ tag.emoji }}</span>
+                                <span v-if="tag.role === 'account'" class="tag-emoji-account tag-emoji-account-sm shrink-0 opacity-70" data-tag-role="account">{{ tag.emoji }}</span>
+                                <span v-else class="badge badge-soft badge-neutral text-lg py-3 px-2">{{ tag.emoji }}</span>
                                 <span class="flex-1 truncate text-base-content/70">{{ tag.title }}</span>
                                 <button type="button" class="btn btn-ghost btn-xs" :disabled="Boolean(tagsStore.isLoading)"
                                     @click="tagsStore.restore(tag.id)">Restore</button>
@@ -209,6 +217,40 @@ const visible = computed(() => {
     return rows.filter(shown)
 })
 
+// Accounts and categories as two sections. A subtree follows its root tag's role, so a child
+// never leaves its parent (an account nested under a category stays indented in Categories).
+const sections = computed(() => {
+    const rows = visible.value
+    if (!hasAccounts.value) return [{ key: 'all', label: '', rows, count: rows.length }]
+
+    const byId = new Map(tree.value.rows.map((tag) => [tag.id, tag]))
+    const rootIsAccount = (tag) => {
+        let current = tag
+        const seen = new Set()
+        while (current.parent_id != null && byId.has(current.parent_id) && !seen.has(current.id)) {
+            seen.add(current.id)
+            current = byId.get(current.parent_id)
+        }
+        return current.role === 'account'
+    }
+
+    const accounts = rows.filter(rootIsAccount)
+    const categories = rows.filter((tag) => !rootIsAccount(tag))
+    // Counts cover the whole section (collapsed children included), or the matches while searching.
+    const totals = searching.value ? rows : tree.value.rows
+    const count = (list) => list.length
+
+    return [
+        { key: 'accounts', label: 'Accounts', rows: accounts, count: count(totals.filter(rootIsAccount)) },
+        {
+            key: 'categories',
+            label: 'Categories',
+            rows: categories,
+            count: count(totals.filter((tag) => !rootIsAccount(tag))),
+        },
+    ].filter((section) => section.rows.length)
+})
+
 const archivedShown = computed(() =>
     searching.value ? archived.value.filter((tag) => tag.title.toLowerCase().includes(needle.value)) : archived.value,
 )
@@ -246,6 +288,36 @@ const archive = async (tag) => {
 </script>
 
 <style scoped>
+.tag-section-label {
+    padding: 4px 4px 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+
+/* Account emoji: the neutral bordered mini-card surface used for account chips in transactions. */
+.tag-emoji-account {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md, 6px);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 20%, transparent);
+    background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
+    font-size: 20px;
+    line-height: 1;
+    box-shadow: 0 1px 1px color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+
+.tag-emoji-account-sm {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+}
+
 .tag-account-pill {
     display: inline-flex;
     align-items: center;

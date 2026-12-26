@@ -13,7 +13,9 @@
             <!-- Selected tags stay on top, so they are visible without scrolling the list. -->
             <div v-if="grouped && selectedTags.length" class="flex flex-wrap gap-1 pb-1" aria-label="Selected tags">
                 <button v-for="tag in selectedTags" :key="'sel-' + tag.id" type="button"
-                    class="badge badge-info gap-1 px-1.5 text-sm cursor-pointer max-w-full" :aria-pressed="true"
+                    class="gap-1 px-1.5 text-sm cursor-pointer max-w-full"
+                    :class="isAccount(tag) ? accountChipClass(true) : 'badge badge-info'"
+                    :data-tag-role="isAccount(tag) ? 'account' : 'category'" :aria-pressed="true"
                     :aria-label="'Remove ' + [tag.emoji, tag.title].filter(Boolean).join(' ')" @click="toggle(tag.id)">
                     <span class="shrink-0">{{ tag.emoji }}</span>
                     <span class="truncate">{{ tag.title }}</span>
@@ -27,7 +29,7 @@
                     {{ section.label }}
                 </div>
                 <div v-if="section.tags.length" class="tags-tree flex flex-col justify-start gap-1 min-w-0"
-                    :class="[{ 'tags-tree-nested': !compact }, grouped && section.key === 'accounts' ? 'flex-row flex-wrap' : '']">
+                    :class="[{ 'tags-tree-nested': !compact }, section.key === 'accounts' && section.tags.every((tag) => tag.depth === 0) ? 'flex-row flex-wrap' : '']">
                     <div v-for="tag in section.tags" :key="tag.id" class="flex items-center gap-0.5 min-w-0"
                         :style="{ paddingLeft: (grouped && section.key === 'accounts' ? 0 : tag.depth * 20) + 'px' }">
                         <button v-if="tag.hasChildren" type="button" class="btn btn-ghost btn-xs btn-square shrink-0"
@@ -38,8 +40,9 @@
                         <span v-else-if="hasTree && !(grouped && section.key === 'accounts')" class="w-6 shrink-0" aria-hidden="true"></span>
 
                         <button type="button" @click="toggle(tag.id)"
-                            class="badge badge-info gap-0 px-1 text-lg cursor-pointer min-w-0 max-w-full"
-                            :class="{ 'badge-soft': !has(tag.id), tooltip: tag.archived_at }"
+                            class="gap-0 px-1 text-lg cursor-pointer min-w-0 max-w-full"
+                            :class="[isAccount(tag) ? accountChipClass(has(tag.id)) : ['badge badge-info', { 'badge-soft': !has(tag.id) }], { tooltip: tag.archived_at }]"
+                            :data-tag-role="isAccount(tag) ? 'account' : 'category'"
                             :data-tip="tag.archived_at ? 'Archived tag' : undefined"
                             :aria-label="[tag.emoji, tag.title].filter(Boolean).join(' ')"
                             :aria-pressed="has(tag.id)">
@@ -161,15 +164,40 @@ const selectedTags = computed(() =>
     ),
 )
 
-// Grouped: accounts first (their own row), then categories. Ungrouped: one list, as before.
+// Account chips: the neutral bordered mini-card used for accounts in transaction lists.
+// Selected gets a stronger border and a filled surface, so it reads as "on" without turning blue.
+const accountChipClass = (selected) => [
+    'badge h-auto rounded-md border text-base-content',
+    selected
+        ? 'border-base-content/70 bg-base-300 font-semibold shadow-xs'
+        : 'border-base-content/20 bg-base-100 font-medium shadow-xs hover:bg-base-200',
+]
+
+// A subtree follows its root tag's role, so children stay with their parent.
+const rootIsAccount = (tag, byId) => {
+    let current = tag
+    const seen = new Set()
+    while (current?.parent_id != null && byId[current.parent_id] && !seen.has(current.id)) {
+        seen.add(current.id)
+        current = byId[current.parent_id]
+    }
+    return isAccount(current)
+}
+
+// Accounts first (their own row), then categories — whenever the catalog has any account.
 const sections = computed(() => {
-    if (!props.grouped) return [{ key: 'all', label: '', tags: visibleTags.value }]
-    const accounts = visibleTags.value.filter(isAccount).map((tag) => ({ ...tag, depth: 0 }))
-    const categories = visibleTags.value.filter((tag) => !isAccount(tag))
-    const both = accounts.length > 0 && categories.length > 0
+    const byId = Object.fromEntries(tree.value.map((tag) => [tag.id, tag]))
+    if (!tree.value.some((tag) => rootIsAccount(tag, byId))) return [{ key: 'all', label: '', tags: visibleTags.value }]
+
+    const inAccounts = (tag) => rootIsAccount(tag, byId)
+    let accounts = visibleTags.value.filter(inAccounts)
+    // Grouped (transaction form): accounts are a flat chip row, as before, unless one is nested.
+    if (props.grouped && accounts.every((tag) => tag.depth === 0))
+        accounts = accounts.map((tag) => ({ ...tag, depth: 0 }))
+    const categories = visibleTags.value.filter((tag) => !inAccounts(tag))
     return [
-        { key: 'accounts', label: both ? 'Accounts' : '', tags: accounts },
-        { key: 'categories', label: both ? 'Categories' : '', tags: categories },
+        { key: 'accounts', label: accounts.length ? 'Accounts' : '', tags: accounts },
+        { key: 'categories', label: categories.length ? 'Categories' : '', tags: categories },
     ]
 })
 
