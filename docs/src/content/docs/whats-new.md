@@ -1,11 +1,76 @@
 ---
 title: What's new
-description: What's new in FundsFlow 3.0 — a sidebar workspace, accounts and transfers, split transactions, five goal types, metric trackers, Apple Pay and Google Wallet logging, and a faster quick add on phones.
+description: What's new in FundsFlow 3.1 — a smarter in-app AI assistant, MCP Server 2.0, Telegram search and exports, and clearer accounts and transfers across the app.
 ---
 
-FundsFlow 3.0 is the biggest update since 2.0: a new desktop workspace with a sidebar, accounts and transfers, split
-transactions, five kinds of goals, metric trackers, and automatic Apple Pay and Google Wallet logging. Self-hosting
-and technical changes are listed in the [GitHub releases](https://github.com/Loafer19/FundsFlow/releases).
+FundsFlow 3.1 builds on 3.0: the in-app AI assistant understands everything 3.0 added and remembers your chats, the
+MCP server catches up with 3.0, the Telegram bot can search and export your transactions, and accounts and transfers
+look the same everywhere. Self-hosting and technical changes are listed in the
+[GitHub releases](https://github.com/Loafer19/FundsFlow/releases).
+
+## 3.1.0 — 26 December 2026
+
+### In-app AI assistant
+
+- **Everything from 3.0.** The assistant works with transfers (including fees and currency exchange), split
+  transactions, goals and limits, and metric trackers, and can create and change them.
+- **Chat history.** Your conversation is saved, so it is still there after a reload. **New chat** starts fresh.
+- **Memory.** Ask the assistant to remember something, such as “Salary arrives on the 5th”. **Settings → Assistant
+  memory** lists what it keeps: add a note, keep or remove a guess, or turn off guesses about your habits.
+- **Voice.** Tap the microphone to record a message (up to two minutes); it is turned into text in the input box.
+- **Edit before you confirm.** A Confirm card has **Edit**, which opens the matching form filled in with the
+  proposal, so you can adjust it before saving.
+
+### MCP Server 2.0
+
+- MCP clients such as Claude and Cursor can now use the 3.0 features too: split transactions, transfers with fees
+  and currency exchange, metric trackers, goals, dashboard cards, and the same filters as the app.
+
+### Telegram bot
+
+- **/find** searches your transactions by note, tag or exact amount. Switch between **This month** and **All time**,
+  see a total for what was found, and open any result.
+- **Same-name tags.** When two tags share a name, the bot adds the parent tag, for example
+  *Groceries (Home)* and *Groceries (Office)*.
+- **Edit a limit in /budgets.** **✏️ Edit limit** changes a spending limit with quick steps (±50, ±100, ±250,
+  ±500) or an exact amount you reply with.
+- **Inactivity reminder.** Turn on **Inactivity reminder** in **/notifications** to get a gentle note at 20:00 your
+  time when nothing has been logged for three days.
+- **Export a month.** **📥 Export CSV** in **/month** sends that month's transactions as a CSV file in the chat.
+
+### Accounts, transfers and the table
+
+- **Accounts as mini-cards.** Accounts show as small neutral cards instead of plain tags, and **Tags & Accounts**
+  lists **Accounts** and **Categories** separately. Tag pickers and the tag filter do the same, so an account looks
+  the same in Transactions, Calendar, Recurring, Tags & Accounts and every picker.
+- **Clearer transfers.** Transfer amounts use a high-contrast outline that stays readable on dark themes, and the
+  fee (`+fee`) or exchange amount sits right next to the amount as a small chip.
+- **Amounts line up.** In Transactions, amounts are right-aligned with fixed-width digits, so large and small sums
+  are easy to compare.
+- **Days stand out.** When several transactions share a day, the repeated dates are faded, and a stronger line
+  separates one day from the next.
+- **Calendar day list.** A transfer with a note or a fee uses two lines in the day panel, so account names are no
+  longer cut off.
+
+### Quality of life
+
+- **Paste files.** Paste a screenshot or file from the clipboard straight into the transaction form.
+- **Metric readings.** When a transaction's tags are linked to a metric tracker, the form lets you add the reading
+  right there.
+- **Themes.** 18 themes grouped into **Light**, **Dark** and **Fun**.
+- **Pages instead of windows.** Tags & Accounts, Types and Recurring are full pages, the period switcher stays put,
+  and pages no longer scroll sideways.
+- **On a phone,** Transactions is a stacked list grouped by day: tap a row to edit it.
+- **Polish** to forms, Settings and Calendar after 3.0.
+
+### Self-hosting
+
+- **Migrations:** run `php artisan migrate`. New: `agent_messages` (saved assistant chat) and `memories`
+  (assistant memory).
+- **Docker:** the backend image pins `phpredis 6.3.0`, which fixes a build error.
+- **MCP 2.0.0:** splits, transfer fees and currency exchange, metrics, goals, dashboard cards and filters.
+- **Telegram:** the bot command list adds **/find**, so run `php artisan telegram:webhook-set` to update the
+  command menu. The inactivity reminder is sent by the hourly scheduler (`telegram:inactivity-nudge`).
 
 ## 3.0.0 — 12 December 2026
 

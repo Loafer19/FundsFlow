@@ -10,6 +10,19 @@ import { useAuthStore } from './auth.js'
  */
 export const RELEASES = [
     {
+        version: '3.1.0',
+        items: [
+            'The AI assistant works with transfers, splits, goals and metric trackers, keeps your chat history, remembers things you ask it to, takes voice messages, and lets you edit a proposal before you confirm it.',
+            'MCP clients can use the 3.0 features too: splits, transfers with fees and currency exchange, metrics, goals, dashboard cards and filters.',
+            'In Telegram, /find searches your transactions, same-name tags show their parent tag, /budgets can edit a limit, /notifications has an inactivity reminder, and /month can export a CSV.',
+            'Accounts show as small neutral cards, and Tags & Accounts and tag pickers list Accounts and Categories separately.',
+            'Transfer amounts are easier to read on dark themes, with the fee or exchange amount right next to them.',
+            'In Transactions, amounts are right-aligned, repeated dates are faded, and a stronger line separates days.',
+            'Paste a screenshot or file from the clipboard into the transaction form, and add a metric reading there when a tag is linked to a tracker.',
+            '18 themes grouped into Light, Dark and Fun.',
+        ],
+    },
+    {
         version: '3.0.0',
         items: [
             'A new sidebar on computers: Dashboard, Transactions and Calendar at the top, then Insights, Plan and Library, with Import and Settings at the bottom. Collapse it to an icon rail with «; your name opens Docs, Feedback and Log out.',
