@@ -76,40 +76,48 @@
                             <span v-if="itemTypeColor(item)"
                                 class="absolute inset-y-0 left-0 w-1 rounded-r-full"
                                 :style="{ backgroundColor: itemTypeColor(item) }" aria-hidden="true" />
-                            <div class="flex-1 min-w-0 flex items-center gap-1.5 text-sm">
-                                <Repeat v-if="!item.actual" :size="12" class="shrink-0 text-base-content/50"
-                                    aria-hidden="true" />
-                                <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
-                                    class="shrink min-w-0" />
-<span v-if="item.transfer" class="flex min-w-0 shrink items-center gap-1 truncate"
-                                    :aria-label="'Transfer ' + item.label">
-                                    <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
-                                    <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
-                                    <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
-                                </span>
-                                <TransferExtras v-if="item.transfer && item.transaction" :transaction="item.transaction"
-                                    class="shrink-0" />
-                                <template v-else-if="!item.transfer">
-                                    <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
-                                        :data-tip="tagTip(item, tag)">{{ tag.emoji }}</span>
-                                </template>
-                                <span v-if="item.note" class="truncate text-base-content/70">{{ item.note }}</span>
-                            </div>
-                            <button v-if="item.attachments?.length && item.actual" type="button"
-                                class="btn btn-ghost btn-xs gap-0.5 px-0.5 shrink-0 h-5 min-h-0 items-center"
-                                :aria-label="'Preview ' + item.attachments.length + ' attachments'"
-                                @click.stop="previewAttachments(item.transaction)">
-                                <template v-for="file in item.attachments.slice(0, 2)" :key="file.id">
-                                    <FileText v-if="file.mime === 'application/pdf'" :size="12"
+                            <!-- Narrow side panel: identity + amount on top; note, files and transfer fee / FX on a
+                                 second line only when there is something to show, so names are not crushed. -->
+                            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <div class="flex min-w-0 items-center gap-1.5 text-sm">
+                                    <Repeat v-if="!item.actual" :size="12" class="shrink-0 text-base-content/50"
                                         aria-hidden="true" />
-                                    <ImageIcon v-else :size="12" aria-hidden="true" />
-                                </template>
-                                <span v-if="item.attachments.length > 2"
-                                    class="inline-flex items-center text-[10px] leading-none translate-y-px opacity-70">
-                                    +{{ item.attachments.length - 2 }}
-                                </span>
-                            </button>
-                            <div class="badge shrink-0" :class="badgeClass(item)">
+                                    <TypeSegments v-if="item.transaction" :transaction="item.transaction" size="xs"
+                                        class="shrink min-w-0" />
+                                    <span v-if="item.transfer" class="flex min-w-0 items-center gap-1"
+                                        :aria-label="'Transfer ' + item.label">
+                                        <span class="truncate">{{ item.label.split(' → ')[0] }}</span>
+                                        <ArrowLeftRight :size="12" class="shrink-0 text-base-content/50" aria-hidden="true" />
+                                        <span class="truncate">{{ item.label.split(' → ')[1] }}</span>
+                                    </span>
+                                    <template v-else>
+                                        <span v-for="tag in item.tags" :key="tag.id" class="tooltip shrink-0"
+                                            :data-tip="tagTip(item, tag)">{{ tag.emoji }}</span>
+                                        <span v-if="item.note" class="truncate text-base-content/70">{{ item.note }}</span>
+                                    </template>
+                                </div>
+                                <div v-if="hasDayDetails(item)"
+                                    class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">
+                                    <span v-if="dayNoteBelow(item)" class="truncate">{{ item.note }}</span>
+                                    <button v-if="item.attachments?.length && item.actual" type="button"
+                                        class="btn btn-ghost btn-xs gap-0.5 px-0.5 shrink-0 h-5 min-h-0 items-center"
+                                        :aria-label="'Preview ' + item.attachments.length + ' attachments'"
+                                        @click.stop="previewAttachments(item.transaction)">
+                                        <template v-for="file in item.attachments.slice(0, 2)" :key="file.id">
+                                            <FileText v-if="file.mime === 'application/pdf'" :size="12"
+                                                aria-hidden="true" />
+                                            <ImageIcon v-else :size="12" aria-hidden="true" />
+                                        </template>
+                                        <span v-if="item.attachments.length > 2"
+                                            class="inline-flex items-center text-[10px] leading-none translate-y-px opacity-70">
+                                            +{{ item.attachments.length - 2 }}
+                                        </span>
+                                    </button>
+                                    <TransferExtras v-if="item.transfer && item.transaction" :transaction="item.transaction"
+                                        class="ml-auto shrink-0 justify-end" />
+                                </div>
+                            </div>
+                            <div class="badge shrink-0 self-start" :class="badgeClass(item)">
                                 {{ signedMoney(item) }}
                             </div>
                         </div>
@@ -156,7 +164,7 @@
                                 </div>
                             </div>
                             <div class="badge badge-outline shrink-0"
-                                :class="item.transfer ? 'badge-neutral' : item.amount > 0 ? 'badge-success' : 'badge-error'">
+                                :class="item.transfer ? TRANSFER_AMOUNT_CLASS : item.amount > 0 ? 'badge-success' : 'badge-error'">
                                 {{ signedMoney(item) }}
                             </div>
                         </button>
@@ -184,10 +192,10 @@ import { formatDate, formatMoney, nowDateStr, parseLocalDate, toLocalDateStr } f
 import { showModal } from '../services/modal.js'
 import { projectOccurrences } from '../services/recurringSchedule.js'
 import { useRecurringTransactionsStore } from '../services/recurringTransactions.js'
-import { feeShare, splitAmountOf } from '../services/splits.js'
+import { feeShare, splitAmountOf, transferFee, transferReceived } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
-import { isTransfer, transferLabel } from '../services/transfers.js'
+import { isTransfer, TRANSFER_AMOUNT_CLASS, transferLabel } from '../services/transfers.js'
 
 const transactionsStore = useTransactionsStore()
 const recurringStore = useRecurringTransactionsStore()
@@ -519,9 +527,19 @@ const itemAriaLabel = (item) => {
 
 const jumpToMonth = (m) => emit('jump-to-month', m.start)
 
+// Selected-day card, second line: only a transfer's note goes below (its accounts are the identity);
+// standard transactions keep tag emojis + note on the top line and stay single-line unless they have files.
+const dayNoteBelow = (item) => Boolean(item.note) && Boolean(item.transfer)
+const hasDayDetails = (item) =>
+    dayNoteBelow(item) ||
+    Boolean(item.attachments?.length && item.actual) ||
+    Boolean(item.transfer && item.transaction && (transferFee(item.transaction) > 0 || hasExchange(item.transaction)))
+const hasExchange = (transaction) =>
+    Math.abs(transferReceived(transaction) - Math.abs(Number(transaction.amount) || 0)) >= 0.005
+
 const badgeClass = (item) => [
     item.actual ? 'badge-outline' : 'badge-dash',
-    item.transfer ? 'badge-neutral' : item.amount > 0 ? 'badge-success' : 'badge-error',
+    item.transfer ? TRANSFER_AMOUNT_CLASS : item.amount > 0 ? 'badge-success' : 'badge-error',
 ]
 
 // Transfers are neutral: no sign.

@@ -60,6 +60,11 @@ const props = defineProps({
         type: Number,
         default: 14,
     },
+    // Only the account mini-cards (compact lists that show categories separately, e.g. Recurring).
+    accountsOnly: {
+        type: Boolean,
+        default: false,
+    },
 })
 
 defineEmits(['open'])
@@ -93,7 +98,7 @@ const pair = computed(() => {
 const ordered = computed(() => {
     const tags = props.transaction?.tags ?? []
     const accounts = tags.filter((tag) => isAccount(tag))
-    const others = tags.filter((tag) => !isAccount(tag))
+    const others = props.accountsOnly ? [] : tags.filter((tag) => !isAccount(tag))
     const divider = accounts.length > 0 && others.length > 0
     return [
         ...accounts.map((tag) => ({ tag, dividerBefore: false })),

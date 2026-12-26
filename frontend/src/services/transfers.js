@@ -5,6 +5,10 @@
 
 import { feeRows, tagShare, transferDebited, transferReceived } from './splits.js'
 
+// Transfer amounts: neutral outline in the theme's text color, readable on light and dark themes
+// (badge-neutral turns dark-on-dark in dim / dark / night) and distinct from green income / red expense.
+export const TRANSFER_AMOUNT_CLASS = 'border-base-content/45 text-base-content'
+
 export const isTransfer = (row) => row?.kind === 'transfer'
 
 /** Income and expenses only, plus categorised transfer fees as expense rows (feeRows). */

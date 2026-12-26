@@ -110,7 +110,7 @@
                                     {{ sortConfig.direction === 'asc' ? '↑' : '↓' }}
                                 </span>
                             </th>
-                            <th role="button" tabindex="0" class="cursor-pointer hover:bg-base-200"
+                            <th role="button" tabindex="0" class="cursor-pointer hover:bg-base-200 text-right pr-5"
                                 :aria-sort="sortConfig.key === 'amount' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'"
                                 @click="sortBy('amount')" @keydown.enter.prevent="sortBy('amount')"
                                 @keydown.space.prevent="sortBy('amount')">
@@ -130,8 +130,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="transaction in filteredTransactions" :key="transaction.id"
-                            :data-tx-id="transaction.id" class="type-list-row group/row transition-colors duration-200">
+                        <tr v-for="(transaction, index) in filteredTransactions" :key="transaction.id"
+                            :data-tx-id="transaction.id" class="type-list-row group/row transition-colors duration-200"
+                            :class="{ 'day-group-start': startsDayGroup(index) }">
                                 <td class="relative">
                                     <span v-if="typeColor(transaction)"
                                         class="absolute inset-y-0 left-0 w-1 rounded-r-full"
@@ -146,16 +147,22 @@
                                         </span>
                                     </div>
                                 </td>
-                                <td class="min-w-18">{{ formatDate(transaction.at) }}</td>
-                                <td>
-                                    <div v-if="isTransfer(transaction)" class="flex flex-wrap items-center gap-1">
-                                        <div class="badge badge-outline font-semibold gap-1 tooltip tooltip-right"
+                                <!-- Repeated dates of the same day are muted; hovering the row brings them back. -->
+                                <td class="min-w-18">
+                                    <span class="inline-block transition-opacity"
+                                        :class="repeatsPreviousDay(index) && 'opacity-25 group-hover/row:opacity-70'">{{
+                                        formatDate(transaction.at) }}</span>
+                                </td>
+                                <td class="text-right pr-5">
+                                    <div v-if="isTransfer(transaction)" class="flex flex-wrap items-center justify-end gap-1">
+                                        <!-- Fee / FX chip before the amount so transfer amounts share the column's right edge. -->
+                                        <TransferExtras :transaction="transaction" class="justify-end" />
+                                        <div class="badge badge-outline font-semibold gap-1 tabular-nums tooltip tooltip-right"
                                             :class="TRANSFER_AMOUNT_CLASS" data-tip="Transfer">
                                             <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
                                         </div>
-                                        <TransferExtras :transaction="transaction" />
                                     </div>
-                                    <div v-else class="badge badge-outline font-semibold"
+                                    <div v-else class="badge badge-outline font-semibold tabular-nums"
                                         :class="[transaction.amount > 0 ? 'badge-success' : 'badge-error']">
                                         {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                     </div>
@@ -320,17 +327,13 @@ import { goToImport } from '../services/imports.js'
 import { feeShare, isSplit, splitAmountOf } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
-import { isTransfer, transferLabel } from '../services/transfers.js'
+import { isTransfer, TRANSFER_AMOUNT_CLASS, transferLabel } from '../services/transfers.js'
 import { typeRows } from '../services/typeFields.js'
 import { patchUiState, readUiState } from '../services/uiState.js'
 
 const formatMoney = inject('formatMoney')
 const formatDate = inject('formatDate')
 const sourceLabel = getTransactionSourceLabel
-
-// Transfer amounts: neutral outline in the theme's text color, readable on light and dark themes
-// (badge-neutral turns dark-on-dark in dim / dark / night) and distinct from green income / red expense.
-const TRANSFER_AMOUNT_CLASS = 'border-base-content/45 text-base-content'
 
 const sourceIcons = { web: Laptop, telegram: Send, recurring: Repeat, mcp: Bot, monobank: Landmark, import: FileUp }
 const sourceIcon = (source) => sourceIcons[source] ?? sourceIcons.web
@@ -509,6 +512,15 @@ const averages = computed(() => {
     }
 })
 
+// Desktop table: consecutive rows of the same day (by the local date the row shows) form a group.
+// Only the first row of a group shows its date at full strength; a group after the first one gets a
+// crisper top border. Works for any sort: rows are compared with the row right above them.
+const sameDayAsPrevious = (index) =>
+    index > 0 &&
+    toLocalDateStr(filteredTransactions.value[index - 1].at) === toLocalDateStr(filteredTransactions.value[index].at)
+const repeatsPreviousDay = (index) => sameDayAsPrevious(index)
+const startsDayGroup = (index) => index > 0 && !sameDayAsPrevious(index)
+
 // Phone list: rows grouped by day, in the order the current sort shows them.
 const mobileGroups = computed(() => {
     const groups = []
@@ -565,5 +577,10 @@ const previewAttachments = (transaction) => {
     .row-actions-quiet:focus-within {
         opacity: 1;
     }
+}
+
+/* First row of a new day: a slightly crisper separator than the default row borders. */
+.day-group-start > td {
+    border-top: 1px solid color-mix(in oklab, var(--color-base-content) 15%, transparent);
 }
 </style>

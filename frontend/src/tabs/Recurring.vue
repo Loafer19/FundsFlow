@@ -41,15 +41,14 @@
                                     :title="'Was due ' + dateLabel(rule.next_run_at)">Overdue · was due {{ dateLabel(rule.next_run_at) }}</span>
                                 <span v-else>Next {{ dateLabel(rule.next_run_at) }}</span>
                             </template>
-                            <template v-if="isTransfer(rule)">
+                            <!-- Accounts (and a transfer's from ⇄ to) as the same mini-cards as in the transactions table. -->
+                            <template v-if="isTransfer(rule) || accountTags(rule).length">
                                 <span aria-hidden="true">·</span>
-                                <span class="inline-flex min-w-0 items-center gap-1" :aria-label="'Transfer ' + transferLabel(rule)">
-                                    <ArrowLeftRight :size="12" class="shrink-0" aria-hidden="true" />
-                                    <span class="truncate">{{ transferLabel(rule) }}</span>
-                                </span>
+                                <TransactionTags :transaction="rule" :transfer="isTransfer(rule)" readonly accounts-only
+                                    :arrow-size="12" class="min-w-0 text-xs" @click.stop />
                             </template>
-                            <template v-else>
-                                <span v-for="tag in rule.tags" :key="tag.id" class="tooltip" :data-tip="tag.title"
+                            <template v-if="!isTransfer(rule)">
+                                <span v-for="tag in categoryTags(rule)" :key="tag.id" class="tooltip" :data-tip="tag.title"
                                     @click.stop>{{ tag.emoji }}</span>
                             </template>
                             <span class="inline-flex" @click.stop>
@@ -57,7 +56,7 @@
                             </span>
                         </div>
                     </div>
-                    <div v-if="isTransfer(rule)" class="badge badge-outline badge-neutral shrink-0 gap-1">
+                    <div v-if="isTransfer(rule)" class="badge badge-outline shrink-0 gap-1" :class="TRANSFER_AMOUNT_CLASS">
                         <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(rule.amount) }}
                     </div>
                     <div v-else class="badge badge-outline shrink-0" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
@@ -76,14 +75,16 @@ import { ArrowLeftRight, Plus, Repeat } from '@lucide/vue'
 import { computed, onBeforeUnmount } from 'vue'
 import EmptyState from './../components/EmptyState.vue'
 import RecurringMenu from '../components/RecurringMenu.vue'
+import TransactionTags from '../components/TransactionTags.vue'
 import TypeSegments from '../components/TypeSegments.vue'
 import { today } from '../services/clock.js'
 import { dateFormatMap, formatDate, formatMoney, parseLocalDate, toLocalDateStr } from './../services/formatters.js'
 import { serviceName } from './../services/recurringTotals.js'
 import { useRecurringTransactionsStore } from './../services/recurringTransactions.js'
 import settings from './../services/settings.js'
+import { useTagsStore } from './../services/tags.js'
 import { useTransactionTypesStore } from './../services/transactionTypes.js'
-import { isTransfer, transferLabel } from './../services/transfers.js'
+import { isTransfer, TRANSFER_AMOUNT_CLASS } from './../services/transfers.js'
 
 const recurringStore = useRecurringTransactionsStore()
 const typesStore = useTransactionTypesStore()
@@ -94,6 +95,17 @@ const filterType = computed(() => {
 
 // The type filter (set from the dashboard card) only lasts while the page is open.
 onBeforeUnmount(() => recurringStore.clearFilter())
+
+const tagsStore = useTagsStore()
+
+// Same account check as TransactionTags: the nested role, else the catalog.
+const isAccount = (tag) => {
+    if (tag.role) return tag.role === 'account'
+    if (tag.calc_balance != null) return Boolean(tag.calc_balance)
+    return tagsStore.tags.find((item) => item.id === tag.id)?.role === 'account'
+}
+const accountTags = (rule) => (rule.tags ?? []).filter((tag) => isAccount(tag))
+const categoryTags = (rule) => (rule.tags ?? []).filter((tag) => !isAccount(tag))
 
 const frequencyLabel = (frequency) => frequency.charAt(0).toUpperCase() + frequency.slice(1)
 
