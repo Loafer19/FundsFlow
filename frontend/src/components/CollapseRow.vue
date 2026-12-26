@@ -33,11 +33,13 @@ const props = defineProps({
     label: { type: String, required: true },
     summary: { type: String, default: '' },
     filled: { type: Boolean, default: false },
+    // Keep the content mounted while closed (e.g. attachments, so pasted files can be added to it).
+    keepMounted: { type: Boolean, default: false },
 })
 defineEmits(['toggle'])
 
 // Content mounts on the first open and stays, so a closing row keeps its height animation.
-const mounted = ref(props.open)
+const mounted = ref(props.open || props.keepMounted)
 watch(
     () => props.open,
     (value) => {

@@ -119,10 +119,10 @@
                         </CollapseRow>
 
                         <CollapseRow :open="openSections.files" :icon="Paperclip" label="Attachments" :summary="fileSummary"
-                            :filled="fileCount > 0" @toggle="toggleSection('files')">
-                            <AttachmentField v-if="isEdit" bare :transaction-id="transaction.id" :attachments="liveAttachments"
-                                :busy="Boolean(transactionsStore.isLoading)" />
-                            <AttachmentField v-else bare v-model:pending="pendingFiles"
+                            :filled="fileCount > 0" keep-mounted @toggle="toggleSection('files')">
+                            <AttachmentField v-if="isEdit" ref="attachmentField" bare :transaction-id="transaction.id"
+                                :attachments="liveAttachments" :busy="Boolean(transactionsStore.isLoading)" />
+                            <AttachmentField v-else ref="attachmentField" bare v-model:pending="pendingFiles"
                                 :busy="Boolean(transactionsStore.isLoading)" />
                         </CollapseRow>
                     </div>
@@ -189,6 +189,7 @@ import TypeAmountHint from '../components/TypeAmountHint.vue'
 import TypeChips from '../components/TypeChips.vue'
 import TypeFieldsCard from '../components/TypeFieldsCard.vue'
 import { endAgentEdit, markAgentEditSaved } from '../services/agentEdit.js'
+import { clipboardFiles, nameClipboardFile } from '../services/clipboardFiles.js'
 import { today } from '../services/clock.js'
 import { askConfirm, confirmDialog } from '../services/confirmDialog.js'
 import { formatMoney, toLocalDateStr } from '../services/formatters.js'
@@ -637,6 +638,22 @@ const onClosed = () => {
     }, 250)
 }
 
+// Files pasted anywhere while this form is the top open dialog (Ctrl/Cmd+V) go to Attachments.
+const attachmentField = ref(null)
+const onPaste = (event) => {
+    if (!dialogRef.value?.open || confirmDialog.open || transactionsStore.attachmentPreview) return
+    const openDialogs = document.querySelectorAll('dialog[open]')
+    if (openDialogs[openDialogs.length - 1] !== dialogRef.value) return
+    const files = clipboardFiles(event.clipboardData)
+    if (!files.length) return
+    // Also keeps a copied file's path text out of the focused Note / Amount input.
+    event.preventDefault()
+    if (transactionsStore.isLoading || !attachmentField.value) return
+    attachmentField.value.addFiles(files.map(nameClipboardFile))
+    openSections.files = true
+    if (express.value) moreOpen.value = true
+}
+
 const onKeydown = (event) => {
     if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey)) return
     if (!dialogRef.value?.open || confirmDialog.open) return
@@ -644,8 +661,14 @@ const onKeydown = (event) => {
     if (canSave.value) formRef.value?.requestSubmit()
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+    window.addEventListener('keydown', onKeydown)
+    window.addEventListener('paste', onPaste)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onKeydown)
+    window.removeEventListener('paste', onPaste)
+})
 
 const handleSubmit = async () => {
     if (!canSave.value) return

@@ -87,9 +87,10 @@ const formatSize = (bytes) => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-const onPick = async (event) => {
-    const picked = Array.from(event.target.files || [])
-    event.target.value = ''
+// Validates picked / pasted files against the attachment rules and adds them: uploaded right away
+// for a saved transaction (edit), queued as "pending" until save for a new one (create).
+const addFiles = async (files) => {
+    const picked = Array.from(files || [])
 
     if (!picked.length) return
 
@@ -121,6 +122,14 @@ const onPick = async (event) => {
 
     emit('update:pending', [...props.pending, ...accepted])
 }
+
+const onPick = (event) => {
+    const picked = Array.from(event.target.files || [])
+    event.target.value = ''
+    return addFiles(picked)
+}
+
+defineExpose({ addFiles })
 
 const removePending = (index) => {
     emit(
