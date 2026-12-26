@@ -59,19 +59,10 @@
                                 :style="{ backgroundColor: typeColor(transaction) }" aria-hidden="true" />
                             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-                                    <template v-if="isTransfer(transaction)">
-                                        <template v-for="(tag, index) in transferPair(transaction)" :key="index">
-                                            <ArrowLeftRight v-if="index === 1" :size="13" class="shrink-0 text-base-content/50" aria-hidden="true" />
-                                            <span class="truncate"><span v-if="tag.emoji">{{ tag.emoji }} </span>{{ tag.title }}</span>
-                                        </template>
-                                    </template>
-                                    <span v-else class="truncate">
-                                        <template v-if="transaction.tags?.length">
-                                            <template v-for="(tag, index) in transaction.tags" :key="tag.id"><span v-if="index"> · </span><span v-if="tag.emoji">{{ tag.emoji }} </span>{{ tag.title }}<span
-                                                    v-if="splitAmountOf(transaction, tag) != null" class="font-normal tabular-nums text-base-content/60"> {{ formatMoney(splitAmountOf(transaction, tag)) }}</span></template>
-                                        </template>
-                                        <span v-else class="text-base-content/50">No tags</span>
-                                    </span>
+                                    <TransactionTags v-if="isTransfer(transaction) || transaction.tags?.length"
+                                        :transaction="transaction" :transfer="isTransfer(transaction)" readonly
+                                        :arrow-size="13" class="text-xs" />
+                                    <span v-else class="truncate text-base-content/50">No tags</span>
                                 </span>
                                 <span v-if="transaction.note || transaction.attachments?.length || typesStore.byId(transaction.transaction_type_id)"
                                     class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">
@@ -82,15 +73,19 @@
                                 </span>
                             </span>
                             <span class="flex shrink-0 flex-col items-end gap-0.5">
-                                <span v-if="isTransfer(transaction)" class="badge badge-outline badge-neutral font-semibold gap-1">
-                                    <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                <span v-if="isTransfer(transaction)"
+                                    class="flex max-w-44 flex-wrap items-center justify-end gap-1">
+                                    <span class="badge badge-outline font-semibold gap-1" :class="TRANSFER_AMOUNT_CLASS">
+                                        <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
+                                    </span>
+                                    <TransferExtras :transaction="transaction" class="justify-end" />
                                 </span>
                                 <span v-else class="badge badge-outline font-semibold"
                                     :class="transaction.amount > 0 ? 'badge-success' : 'badge-error'">
                                     {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                 </span>
-                                <TransferExtras v-if="isTransfer(transaction)" :transaction="transaction" />
-                                <span v-else-if="isSplit(transaction)" class="inline-flex items-center gap-0.5 text-[11px] text-base-content/60">
+                                <span v-if="!isTransfer(transaction) && isSplit(transaction)"
+                                    class="inline-flex items-center gap-0.5 text-[11px] text-base-content/60">
                                     <Split :size="11" aria-hidden="true" />Split
                                 </span>
                             </span>
@@ -153,9 +148,9 @@
                                 </td>
                                 <td class="min-w-18">{{ formatDate(transaction.at) }}</td>
                                 <td>
-                                    <div v-if="isTransfer(transaction)" class="flex flex-col items-start gap-0.5">
-                                        <div class="badge badge-outline badge-neutral font-semibold gap-1 tooltip tooltip-right"
-                                            data-tip="Transfer">
+                                    <div v-if="isTransfer(transaction)" class="flex flex-wrap items-center gap-1">
+                                        <div class="badge badge-outline font-semibold gap-1 tooltip tooltip-right"
+                                            :class="TRANSFER_AMOUNT_CLASS" data-tip="Transfer">
                                             <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
                                         </div>
                                         <TransferExtras :transaction="transaction" />
@@ -169,39 +164,8 @@
                                     <TypeSegments :transaction="transaction" />
                                 </td>
                                 <td>
-                                    <div v-if="isTransfer(transaction)" class="flex flex-wrap items-center gap-1.5"
-                                        :aria-label="'Transfer ' + transferLabel(transaction)">
-                                        <template v-for="(tag, index) in transferPair(transaction)" :key="index">
-                                            <ArrowLeftRight v-if="index === 1" :size="14" class="text-base-content/50"
-                                                aria-hidden="true" />
-                                            <div v-if="inReport || !tag.id" class="badge badge-soft badge-info px-1 gap-1">
-                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
-                                            </div>
-                                            <button v-else type="button"
-                                                class="badge badge-soft badge-info px-1 gap-1 cursor-pointer transition-colors hover:bg-info/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-info"
-                                                :aria-label="`Open ${tag.title} details`"
-                                                @click.stop="openTagDetail(tag, transaction)">
-                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                    <div v-else class="flex flex-wrap gap-2">
-                                        <template v-for="tag in transaction.tags" :key="tag.id">
-                                            <div v-if="inReport" class="badge badge-soft badge-info px-1 gap-1">
-                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
-                                                <span v-if="splitAmountOf(transaction, tag) != null"
-                                                    class="tabular-nums opacity-70">{{ formatMoney(splitAmountOf(transaction, tag)) }}</span>
-                                            </div>
-                                            <button v-else type="button"
-                                                class="badge badge-soft badge-info px-1 gap-1 cursor-pointer transition-colors hover:bg-info/25 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-info"
-                                                :aria-label="`Open ${tag.title} details`"
-                                                @click.stop="openTagDetail(tag, transaction)">
-                                                <span>{{ tag.emoji }}</span><span>{{ tag.title }}</span>
-                                                <span v-if="splitAmountOf(transaction, tag) != null"
-                                                    class="tabular-nums opacity-70">{{ formatMoney(splitAmountOf(transaction, tag)) }}</span>
-                                            </button>
-                                        </template>
-                                    </div>
+                                    <TransactionTags :transaction="transaction" :transfer="isTransfer(transaction)"
+                                        :readonly="inReport" @open="(tag) => openTagDetail(tag, transaction)" />
                                 </td>
                                 <td class="max-w-xs">
                                     <span class="line-clamp-2 whitespace-normal break-words">{{ transaction.note || '-' }}</span>
@@ -346,6 +310,7 @@ import { computed, inject, ref, watch } from 'vue'
 import DeleteHold from '../components/buttons/DeleteHold.vue'
 import EmptyState from '../components/EmptyState.vue'
 import TagDetailModal from '../components/TagDetailModal.vue'
+import TransactionTags from '../components/TransactionTags.vue'
 import TransferExtras from '../components/TransferExtras.vue'
 import TypeSegments from '../components/TypeSegments.vue'
 import { useAuthStore } from '../services/auth.js'
@@ -355,13 +320,17 @@ import { goToImport } from '../services/imports.js'
 import { feeShare, isSplit, splitAmountOf } from '../services/splits.js'
 import { useTransactionsStore } from '../services/transactions'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
-import { isTransfer, transferLabel, transferSides } from '../services/transfers.js'
+import { isTransfer, transferLabel } from '../services/transfers.js'
 import { typeRows } from '../services/typeFields.js'
 import { patchUiState, readUiState } from '../services/uiState.js'
 
 const formatMoney = inject('formatMoney')
 const formatDate = inject('formatDate')
 const sourceLabel = getTransactionSourceLabel
+
+// Transfer amounts: neutral outline in the theme's text color, readable on light and dark themes
+// (badge-neutral turns dark-on-dark in dim / dark / night) and distinct from green income / red expense.
+const TRANSFER_AMOUNT_CLASS = 'border-base-content/45 text-base-content'
 
 const sourceIcons = { web: Laptop, telegram: Send, recurring: Repeat, mcp: Bot, monobank: Landmark, import: FileUp }
 const sourceIcon = (source) => sourceIcons[source] ?? sourceIcons.web
@@ -375,12 +344,6 @@ const typeSearchText = (transaction) => {
     const type = typesStore.byId(transaction.transaction_type_id)
     if (!type) return ''
     return [type.name, ...typeRows(type, transaction.data).map((row) => row.value)].join(' ').toLowerCase()
-}
-
-// From, then To; a missing side (should not happen) renders as a plain "?" pill.
-const transferPair = (transaction) => {
-    const { from, to } = transferSides(transaction)
-    return [from ?? { title: '?' }, to ?? { title: '?' }]
 }
 
 const typeColor = (transaction) => typesStore.byId(transaction?.transaction_type_id)?.color
