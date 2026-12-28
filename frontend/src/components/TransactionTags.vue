@@ -61,11 +61,12 @@
                             </component>
                         </template>
                     </span>
-                    <span v-if="barSegments.length" class="flex h-1 w-full gap-0.5 overflow-hidden rounded-full" role="img"
+                    <span v-if="barSegments.length" class="flex h-1 w-full gap-0.5" role="img"
                         :aria-label="barLabel" data-split-bar>
-                        <span v-for="segment in barSegments" :key="segment.key" class="block h-full min-w-[3px]"
+                        <span v-for="segment in barSegments" :key="segment.key"
+                            class="tooltip tooltip-top block h-full min-w-[3px] first:rounded-s-full last:rounded-e-full"
                             :style="{ flexGrow: segment.amount, flexBasis: '0px', backgroundColor: segment.color }"
-                            :title="segment.title" />
+                            :data-tip="segment.title" />
                     </span>
                 </span>
             </span>

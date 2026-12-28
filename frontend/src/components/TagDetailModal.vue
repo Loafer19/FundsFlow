@@ -101,7 +101,7 @@
                             </span>
                             <span class="font-semibold tabular-nums shrink-0"
                                 :class="isExpenses ? 'text-error' : 'text-success'">
-                                {{ isExpenses ? '-' : '+' }}{{ formatMoney(t.value) }}
+                                {{ isExpenses ? '−' : '+' }}{{ formatMoney(t.value) }}
                             </span>
                         </li>
                     </ul>

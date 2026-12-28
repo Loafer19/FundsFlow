@@ -106,7 +106,7 @@
         </template>
     </div>
 
-    <div class="text-xs text-base-content/50">
+    <div class="text-xs text-base-content/50 tabular-nums">
         <template v-if="kind === 'runway'">Average of the last {{ progress.lookbackMonths }} months · transfers excluded</template>
         <template v-else-if="kind === 'streak'">Since {{ formatDate(progress.startedAt) }}</template>
         <template v-else-if="kind === 'debt'">

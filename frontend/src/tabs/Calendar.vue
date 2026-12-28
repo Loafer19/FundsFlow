@@ -46,7 +46,7 @@
                                 <!-- sm+: amount badges -->
                                 <div class="hidden sm:flex flex-col gap-0.5 mt-auto w-full min-w-0">
                                     <div v-for="item in cell.items.slice(0, 2)" :key="item.key"
-                                        class="badge badge-xs w-full justify-start truncate px-1"
+                                        class="badge badge-xs w-full justify-start truncate px-1 tabular-nums"
                                         :class="badgeClass(item)">
                                         {{ formatMoney(item.amount) }}
                                     </div>
@@ -117,7 +117,7 @@
                                         class="ml-auto shrink-0 justify-end" />
                                 </div>
                             </div>
-                            <div class="badge shrink-0 self-start" :class="badgeClass(item)">
+                            <div class="badge shrink-0 self-start tabular-nums" :class="badgeClass(item)">
                                 {{ signedMoney(item) }}
                             </div>
                         </div>
@@ -163,7 +163,7 @@
                                     </template>
                                 </div>
                             </div>
-                            <div class="badge badge-outline shrink-0"
+                            <div class="badge badge-outline shrink-0 tabular-nums"
                                 :class="item.transfer ? TRANSFER_AMOUNT_CLASS : item.amount > 0 ? 'badge-success' : 'badge-error'">
                                 {{ signedMoney(item) }}
                             </div>

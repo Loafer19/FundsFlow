@@ -47,8 +47,9 @@
             </Transition>
 
             <div v-if="!plainToken" class="flex items-center gap-2 rounded-box bg-base-100 px-2 py-1.5">
-                <code class="flex-1 min-w-0 text-[11px] font-mono truncate text-base-content/60"
-                    :title="status.webhook_url_base">{{ status.webhook_url_base }}/{{ maskedToken }}</code>
+                <span class="flex-1 min-w-0 tooltip tooltip-top" :data-tip="status.webhook_url_base">
+                    <code class="block text-xs font-mono truncate text-base-content/60">{{ status.webhook_url_base }}/{{ maskedToken }}</code>
+                </span>
             </div>
 
             <div class="flex flex-col rounded-box bg-base-100 divide-y divide-base-200">

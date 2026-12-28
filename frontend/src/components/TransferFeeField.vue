@@ -50,13 +50,15 @@
 
         <!-- One-click helpers: never applied automatically, so an exchange is never rewritten. -->
         <div v-if="canInclude || canUseDiff" class="flex flex-wrap gap-1.5">
-            <button v-if="canInclude" type="button" class="btn btn-xs rounded-full font-semibold tabular-nums"
-                :title="'From pays ' + formatMoney(sent) + ' in total; ' + name(to, 'To') + ' receives ' + formatMoney(round2(sent - feeValue))"
+            <button v-if="canInclude" type="button"
+                class="btn btn-xs rounded-full font-semibold tabular-nums tooltip tooltip-top before:max-w-56 before:text-left"
+                :data-tip="'From pays ' + formatMoney(sent) + ' in total; ' + name(to, 'To') + ' receives ' + formatMoney(round2(sent - feeValue))"
                 @click="includeFee">
                 Include in {{ formatMoney(sent) }}
             </button>
-            <button v-if="canUseDiff" type="button" class="btn btn-xs rounded-full font-semibold tabular-nums"
-                :title="'Count the ' + formatMoney(diff) + ' difference as the fee'" @click="useDiffAsFee">
+            <button v-if="canUseDiff" type="button"
+                class="btn btn-xs rounded-full font-semibold tabular-nums tooltip tooltip-top before:max-w-56 before:text-left"
+                :data-tip="'Count the ' + formatMoney(diff) + ' difference as the fee'" @click="useDiffAsFee">
                 Use diff as fee ({{ formatMoney(diff) }})
             </button>
         </div>

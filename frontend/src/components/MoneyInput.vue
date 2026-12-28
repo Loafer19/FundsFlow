@@ -1,19 +1,30 @@
 <template>
     <!-- A positive money amount in the user's number format ("1 500,50", "120+35"); the model is a number or null. -->
-    <input type="text" inputmode="decimal" autocomplete="off" :value="display" :placeholder="placeholder"
-        :aria-label="label" :aria-invalid="Boolean(error)" class="input tabular-nums" :class="error && 'input-error'"
-        :title="error || undefined" @input="onInput" @blur="onBlur" />
+    <div :class="wrapperClass">
+        <input type="text" inputmode="decimal" autocomplete="off" :value="display" :placeholder="placeholder"
+            :aria-label="label" :aria-invalid="Boolean(error)" :aria-describedby="error ? errorId : undefined"
+            class="input w-full tabular-nums" :class="[inputClass, error && 'input-error']" @input="onInput"
+            @blur="onBlur" />
+        <p v-if="error" :id="errorId" class="mt-1 text-xs text-error" role="alert">{{ error }}</p>
+    </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useAttrs, useId, watch } from 'vue'
 import { parseAmountInput, toEditableAmount } from '../services/amountInput.js'
 import settings from '../services/settings.js'
 
-defineProps({
+defineOptions({ inheritAttrs: false })
+
+const props = defineProps({
     label: { type: String, required: true },
     placeholder: { type: String, default: '' },
+    inputClass: { type: String, default: '' },
 })
+
+const attrs = useAttrs()
+const errorId = useId()
+const wrapperClass = computed(() => attrs.class)
 
 const model = defineModel({ type: Number, default: null })
 

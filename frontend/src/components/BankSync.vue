@@ -6,10 +6,11 @@
             <span class="font-medium w-24 shrink-0">Monobank</span>
             <template v-if="connection.connected">
                 <span class="badge badge-sm" :class="statusBadge">{{ statusLabel }}</span>
-                <span v-if="connection.last_synced_at"
-                    class="ml-auto text-xs text-base-content/50 truncate max-w-[50%]"
-                    :title="'Last synced ' + formatDateTime(connection.last_synced_at)">
-                    Last synced {{ formatDateTime(connection.last_synced_at) }}
+                <span v-if="connection.last_synced_at" class="ml-auto max-w-[50%] min-w-0 tooltip tooltip-left"
+                    :data-tip="'Last synced ' + formatDateTime(connection.last_synced_at)">
+                    <span class="block truncate text-xs text-base-content/50">
+                        Last synced {{ formatDateTime(connection.last_synced_at) }}
+                    </span>
                 </span>
             </template>
             <span v-else class="badge badge-ghost badge-sm">Not connected</span>
@@ -126,7 +127,7 @@
                             :class="{ 'opacity-60': !jar.syncable }">
                             <span class="min-w-0">
                                 <span class="text-sm font-medium block">{{ jar.label }}</span>
-                                <span class="text-xs text-base-content/50">
+                                <span class="text-xs text-base-content/50 tabular-nums">
                                     {{ jar.currency }}
                                     <template v-if="jar.balance != null">
                                         · {{ formatMoney(jar.balance) }}

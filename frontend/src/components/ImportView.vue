@@ -2,8 +2,9 @@
     <div>
         <div class="mb-4 min-w-0">
             <div class="flex items-center gap-2 min-w-0">
-                <h1 class="text-2xl font-semibold truncate min-w-0"
-                    :title="pageTitle">{{ pageTitle }}</h1>
+                <span class="min-w-0 tooltip tooltip-bottom" :data-tip="pageTitle">
+                    <h1 class="text-2xl font-semibold truncate">{{ pageTitle }}</h1>
+                </span>
                 <span v-if="batch" class="badge badge-soft shrink-0" :class="batchStatusBadge">{{ batchStatusLabel }}</span>
             </div>
         </div>
@@ -70,7 +71,10 @@
                         <li v-for="item in historyItems" :key="item.id"
                             class="rounded-box border border-base-300 p-3 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
                             <div class="min-w-0 flex-1">
-                                <div class="font-medium truncate" :title="item.filename">{{ item.filename || 'Untitled file' }}</div>
+                                <div class="min-w-0 max-w-full tooltip tooltip-top text-left"
+                                    :data-tip="item.filename || undefined">
+                                    <div class="font-medium truncate">{{ item.filename || 'Untitled file' }}</div>
+                                </div>
                                 <div class="text-sm text-base-content/60">
                                     {{ historyDate(item) }}
                                     <span aria-hidden="true"> · </span>
@@ -128,7 +132,9 @@
                     <div class="divide-y divide-base-300">
                         <div v-for="cat in batch.categories" :key="cat.name"
                             class="flex flex-wrap items-center gap-2 py-2">
-                            <span class="font-medium min-w-28 truncate" :title="cat.name">{{ cat.name }}</span>
+                            <span class="min-w-28 max-w-full tooltip tooltip-top" :data-tip="cat.name">
+                                <span class="block font-medium truncate">{{ cat.name }}</span>
+                            </span>
                             <span class="text-xs text-base-content/50 tabular-nums">{{ cat.count }}</span>
                             <SegmentedControl size="sm" label="Category action" :model-value="cat.action"
                                 :options="categoryActionOptions" :class="{ 'pointer-events-none opacity-50': busy || !editable }"
@@ -317,13 +323,17 @@
                                 <td class="whitespace-nowrap">{{ formatRowDate(row.at) }}</td>
                                 <td class="whitespace-nowrap">
                                     <div v-if="row.amount == null" class="text-base-content/50">—</div>
-                                    <div v-else class="badge badge-outline font-semibold"
+                                    <div v-else class="badge badge-outline font-semibold tabular-nums"
                                         :class="row.amount > 0 ? 'badge-success' : 'badge-error'">
                                         {{ row.amount > 0 ? '+' : '' }}{{ formatMoney(row.amount) }}
                                     </div>
                                 </td>
-                                <td class="max-w-xs" :title="row.note || undefined">
-                                    <span class="line-clamp-2 whitespace-normal break-words">{{ row.note || '—' }}</span>
+                                <td class="max-w-xs">
+                                    <span v-if="row.note" class="block tooltip tooltip-top before:max-w-64 before:text-left"
+                                        :data-tip="row.note">
+                                        <span class="line-clamp-2 whitespace-normal break-words">{{ row.note }}</span>
+                                    </span>
+                                    <span v-else class="text-base-content/50">—</span>
                                 </td>
                                 <td>
                                     <div class="flex flex-wrap gap-2 items-center">

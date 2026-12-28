@@ -75,12 +75,12 @@
                             <span class="flex shrink-0 flex-col items-end gap-0.5">
                                 <span v-if="isTransfer(transaction)"
                                     class="flex max-w-44 flex-wrap items-center justify-end gap-1">
-                                    <span class="badge badge-outline font-semibold gap-1" :class="TRANSFER_AMOUNT_CLASS">
+                                    <span class="badge badge-outline font-semibold gap-1 tabular-nums" :class="TRANSFER_AMOUNT_CLASS">
                                         <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
                                     </span>
                                     <TransferExtras :transaction="transaction" class="justify-end" />
                                 </span>
-                                <span v-else class="badge badge-outline font-semibold"
+                                <span v-else class="badge badge-outline font-semibold tabular-nums"
                                     :class="transaction.amount > 0 ? 'badge-success' : 'badge-error'">
                                     {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                 </span>

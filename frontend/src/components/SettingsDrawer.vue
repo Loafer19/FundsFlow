@@ -315,8 +315,9 @@
                     <ul v-else class="flex flex-col divide-y divide-base-200 mb-6">
                         <li v-for="memory in memories" :key="memory.id" class="flex items-center gap-2 py-1.5 text-sm">
                             <span class="min-w-0 flex-1 break-words">{{ memory.body }}</span>
-                            <span v-if="memory.kind === 'guess'" class="badge badge-ghost badge-xs shrink-0"
-                                :title="`Guess · ${memory.band} confidence`">Guess</span>
+                            <span v-if="memory.kind === 'guess'"
+                                class="badge badge-ghost badge-xs shrink-0 tooltip tooltip-left"
+                                :data-tip="`Guess · ${memory.band} confidence`">Guess</span>
                             <button v-if="memory.kind === 'guess'" type="button" class="btn btn-ghost btn-xs"
                                 @click="confirmMemory(memory)">Keep</button>
                             <button type="button" class="btn btn-ghost btn-xs" :aria-label="`Remove memory: ${memory.body}`"
