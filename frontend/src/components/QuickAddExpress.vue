@@ -4,7 +4,7 @@
         <section v-if="!transfer && tags.length" aria-labelledby="quick_add_categories">
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
                 <h3 id="quick_add_categories" class="text-xs font-semibold text-base-content/60">Frequent categories</h3>
-                <span class="text-[11px] text-base-content/40">Most used</span>
+                <span class="text-xs text-base-content/40">Most used</span>
             </div>
             <div class="grid grid-cols-3 gap-2">
                 <button v-for="tag in tags" :key="tag.id" type="button" data-quick-tag

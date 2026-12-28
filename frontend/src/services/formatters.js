@@ -121,11 +121,23 @@ export const formatMoney = (amount) => {
     return new Intl.NumberFormat(settings.moneyFormat, options).format(value)
 }
 
-export const formatPercentage = (value) => {
+export const formatDecimal = (value, maxDecimals = 2, minDecimals = 0) => {
+    const numeric = Number(value)
+    if (!Number.isFinite(numeric)) return '—'
+    const normalized = Object.is(numeric, -0) ? 0 : numeric
+    return new Intl.NumberFormat(settings.moneyFormat, {
+        style: 'decimal',
+        minimumFractionDigits: minDecimals,
+        maximumFractionDigits: maxDecimals,
+    }).format(normalized)
+}
+
+export const formatPercentage = (value, { digits = 1, trimZero = false } = {}) => {
     if (value === Number.POSITIVE_INFINITY) return '∞'
-    if (value === Number.NEGATIVE_INFINITY) return '-∞'
-    if (Number.isNaN(value)) return 'N/A'
-    return value.toFixed(1) + '%'
+    if (value === Number.NEGATIVE_INFINITY) return '−∞'
+    const numeric = Number(value)
+    if (value == null || Number.isNaN(numeric)) return 'N/A'
+    return `${formatDecimal(numeric, digits, trimZero ? 0 : digits)}%`
 }
 
 export const toLocalDateStr = (value) => {

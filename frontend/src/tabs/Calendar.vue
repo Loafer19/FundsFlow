@@ -46,7 +46,7 @@
                                 <!-- sm+: amount badges -->
                                 <div class="hidden sm:flex flex-col gap-0.5 mt-auto w-full min-w-0">
                                     <div v-for="item in cell.items.slice(0, 2)" :key="item.key"
-                                        class="badge badge-xs w-full justify-start truncate px-1"
+                                        class="badge badge-xs w-full justify-start truncate px-1 tabular-nums"
                                         :class="badgeClass(item)">
                                         {{ formatMoney(item.amount) }}
                                     </div>
@@ -70,11 +70,11 @@
 
                     <div v-else class="flex flex-col gap-2" data-cal-day-list>
                         <div v-for="item in selectedItems" :key="item.key" role="button" tabindex="0"
-                            class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 pl-3 text-left cursor-pointer hover:border-primary hover:bg-base-200 relative overflow-hidden transition-colors duration-200"
+                            class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 pl-3 text-left cursor-pointer hover:border-primary hover:bg-base-200 relative transition-colors duration-200"
                             :aria-label="itemAriaLabel(item)" @click="openItem(item)"
                             @keydown.enter.prevent="openItem(item)" @keydown.space.prevent="openItem(item)">
                             <span v-if="itemTypeColor(item)"
-                                class="absolute inset-y-0 left-0 w-1 rounded-r-full"
+                                class="absolute inset-y-1 left-0 w-1 rounded-r-full"
                                 :style="{ backgroundColor: itemTypeColor(item) }" aria-hidden="true" />
                             <!-- Narrow side panel: identity + amount on top; note, files and transfer fee / FX on a
                                  second line only when there is something to show, so names are not crushed. -->
@@ -117,7 +117,7 @@
                                         class="ml-auto shrink-0 justify-end" />
                                 </div>
                             </div>
-                            <div class="badge shrink-0 self-start" :class="badgeClass(item)">
+                            <div class="badge shrink-0 self-start tabular-nums" :class="badgeClass(item)">
                                 {{ signedMoney(item) }}
                             </div>
                         </div>
@@ -163,7 +163,7 @@
                                     </template>
                                 </div>
                             </div>
-                            <div class="badge badge-outline shrink-0"
+                            <div class="badge badge-outline shrink-0 tabular-nums"
                                 :class="item.transfer ? TRANSFER_AMOUNT_CLASS : item.amount > 0 ? 'badge-success' : 'badge-error'">
                                 {{ signedMoney(item) }}
                             </div>

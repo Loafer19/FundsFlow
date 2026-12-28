@@ -61,11 +61,12 @@
                             </component>
                         </template>
                     </span>
-                    <span v-if="barSegments.length" class="flex h-1 w-full gap-0.5 overflow-hidden rounded-full" role="img"
+                    <span v-if="barSegments.length" class="flex h-1 w-full gap-0.5" role="img"
                         :aria-label="barLabel" data-split-bar>
-                        <span v-for="segment in barSegments" :key="segment.key" class="block h-full min-w-[3px]"
+                        <span v-for="segment in barSegments" :key="segment.key"
+                            class="tooltip tooltip-top block h-full min-w-[3px] first:rounded-s-full last:rounded-e-full"
                             :style="{ flexGrow: segment.amount, flexBasis: '0px', backgroundColor: segment.color }"
-                            :title="segment.title" />
+                            :data-tip="segment.title" />
                     </span>
                 </span>
             </span>
@@ -124,8 +125,7 @@ const props = defineProps({
 
 defineEmits(['open'])
 
-const accountClass =
-    'badge h-auto min-h-5 rounded-md border border-base-content/20 bg-base-100 px-1.5 gap-1 font-medium text-base-content shadow-xs'
+const accountClass = 'account-chip'
 const accountHoverClass =
     'cursor-pointer transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content/40'
 const categoryClass = 'badge badge-soft badge-info px-1 gap-1'

@@ -89,7 +89,7 @@ const parseTerm = (input, group) => {
  *   error: string | null,
  * }}
  */
-export const parseAmountInput = (input, locale = 'uk-UA') => {
+export const parseAmountInput = (input, locale = 'uk-UA', { allowSigned = false } = {}) => {
     const { group } = localeSeparators(locale)
     // Drop every kind of space and apostrophe: "1 500", "1 500", "1'500", "120 + 35".
     let text = String(input ?? '')
@@ -109,7 +109,7 @@ export const parseAmountInput = (input, locale = 'uk-UA') => {
     let cents = 0
 
     for (const [index, term] of terms.entries()) {
-        const negative = term[0] === '-'
+        const negative = index === 0 ? allowSigned && result.sign === -1 : term[0] === '-'
         const body = term[0] === '+' || term[0] === '-' ? term.slice(1) : term
 
         if (body === '') {
@@ -124,17 +124,20 @@ export const parseAmountInput = (input, locale = 'uk-UA') => {
         cents += negative ? -parsed.cents : parsed.cents
     }
 
-    if (cents <= 0) return { ...result, error: 'Amount must be greater than zero' }
-    if (cents > MAX_CENTS) return { ...result, error: 'Amount is too large' }
+    if (!allowSigned && cents <= 0) return { ...result, error: 'Amount must be greater than zero' }
+    if (Math.abs(cents) > MAX_CENTS) return { ...result, error: 'Amount is too large' }
 
     return { ...result, value: cents / 100, expression: terms.length > 1 }
 }
 
 /** Plain editable form of a number in the user's locale: 1500.5 → "1500,5" for uk-UA. */
-export const toEditableAmount = (value, locale = 'uk-UA') => {
-    const number = Math.abs(Number(value))
+export const toEditableAmount = (value, locale = 'uk-UA', { allowSigned = false } = {}) => {
+    const raw = Number(value)
 
-    if (!Number.isFinite(number)) return ''
+    if (!Number.isFinite(raw)) return ''
 
-    return String(Math.round(number * 100) / 100).replace('.', localeSeparators(locale).decimal)
+    const sign = allowSigned && raw < 0 ? '-' : ''
+    const number = Math.abs(raw)
+
+    return sign + String(Math.round(number * 100) / 100).replace('.', localeSeparators(locale).decimal)
 }

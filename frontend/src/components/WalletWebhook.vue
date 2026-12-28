@@ -35,7 +35,7 @@
                     <div v-for="item in secretRows" :key="item.key" class="flex flex-col gap-1">
                         <span class="text-xs text-base-content/60">{{ item.label }}</span>
                         <div class="flex items-center gap-1">
-                            <code class="flex-1 min-w-0 text-[11px] font-mono break-all bg-base-100 rounded-box px-2 py-1.5">{{ item.value }}</code>
+                            <code class="flex-1 min-w-0 text-xs font-mono break-all bg-base-100 rounded-box px-2 py-1.5">{{ item.value }}</code>
                             <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0"
                                 :aria-label="'Copy ' + item.label" @click="copy(item.value, item.key)">
                                 <Check v-if="copied === item.key" :size="14" class="text-success" />
@@ -47,8 +47,9 @@
             </Transition>
 
             <div v-if="!plainToken" class="flex items-center gap-2 rounded-box bg-base-100 px-2 py-1.5">
-                <code class="flex-1 min-w-0 text-[11px] font-mono truncate text-base-content/60"
-                    :title="status.webhook_url_base">{{ status.webhook_url_base }}/{{ maskedToken }}</code>
+                <span class="flex-1 min-w-0 tooltip tooltip-top" :data-tip="status.webhook_url_base">
+                    <code class="block text-xs font-mono truncate text-base-content/60">{{ status.webhook_url_base }}/{{ maskedToken }}</code>
+                </span>
             </div>
 
             <div class="flex flex-col rounded-box bg-base-100 divide-y divide-base-200">
@@ -145,7 +146,7 @@
                 </template>
 
                 <div class="relative">
-                    <pre class="text-[11px] font-mono bg-base-200 rounded-box p-2.5 pr-9 overflow-x-auto whitespace-pre-wrap break-all"
+                    <pre class="text-xs font-mono bg-base-200 rounded-box p-2.5 pr-9 overflow-x-auto whitespace-pre-wrap break-all"
                         data-testid="wallet-webhook-snippet">{{ snippet }}</pre>
                     <button type="button" class="btn btn-ghost btn-xs btn-square absolute top-1.5 right-1.5"
                         :aria-label="guide === 'curl' ? 'Copy cURL command' : 'Copy JSON body'" @click="copy(snippet, 'snippet')">

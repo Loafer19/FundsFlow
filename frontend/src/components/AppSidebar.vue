@@ -77,7 +77,9 @@
                         :class="{ 'profile-trigger--open': open }" aria-haspopup="menu" :aria-expanded="open"
                         aria-label="Account menu" @click="toggle">
                         <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content text-[11px] font-bold">{{ initial }}</span>
-                        <span class="min-w-0 flex-1 truncate text-sm font-medium" :title="userLabel">{{ userLabel }}</span>
+                        <span class="min-w-0 flex-1 tooltip tooltip-top" :data-tip="userLabel">
+                            <span class="block truncate text-sm font-medium">{{ userLabel }}</span>
+                        </span>
                         <ChevronsUpDown :size="14" class="shrink-0 text-base-content/40" />
                     </button>
                 </template>

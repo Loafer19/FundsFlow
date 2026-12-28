@@ -37,8 +37,9 @@
                             <span>{{ frequencyLabel(rule.frequency) }}</span>
                             <template v-if="rule.active && rule.next_run_at">
                                 <span aria-hidden="true">·</span>
-                                <span v-if="isOverdue(rule)" class="badge badge-warning badge-soft badge-sm"
-                                    :title="'Was due ' + dateLabel(rule.next_run_at)">Overdue · was due {{ dateLabel(rule.next_run_at) }}</span>
+                                <span v-if="isOverdue(rule)"
+                                    class="badge badge-warning badge-soft badge-sm tooltip tooltip-top"
+                                    :data-tip="'Was due ' + dateLabel(rule.next_run_at)">Overdue · was due {{ dateLabel(rule.next_run_at) }}</span>
                                 <span v-else>Next {{ dateLabel(rule.next_run_at) }}</span>
                             </template>
                             <!-- Accounts (and a transfer's from ⇄ to) as the same mini-cards as in the transactions table. -->
@@ -56,10 +57,10 @@
                             </span>
                         </div>
                     </div>
-                    <div v-if="isTransfer(rule)" class="badge badge-outline shrink-0 gap-1" :class="TRANSFER_AMOUNT_CLASS">
+                    <div v-if="isTransfer(rule)" class="badge badge-outline shrink-0 gap-1 tabular-nums" :class="TRANSFER_AMOUNT_CLASS">
                         <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(rule.amount) }}
                     </div>
-                    <div v-else class="badge badge-outline shrink-0" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
+                    <div v-else class="badge badge-outline shrink-0 tabular-nums" :class="rule.amount > 0 ? 'badge-success' : 'badge-error'">
                         {{ rule.amount > 0 ? '+' : '' }}{{ formatMoney(rule.amount) }}
                     </div>
                     <span class="inline-flex" @click.stop>

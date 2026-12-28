@@ -2,8 +2,9 @@
     <div>
         <div class="mb-4 min-w-0">
             <div class="flex items-center gap-2 min-w-0">
-                <h1 class="text-2xl font-semibold truncate min-w-0"
-                    :title="pageTitle">{{ pageTitle }}</h1>
+                <span class="min-w-0 tooltip tooltip-bottom" :data-tip="pageTitle">
+                    <h1 class="text-2xl font-semibold truncate">{{ pageTitle }}</h1>
+                </span>
                 <span v-if="batch" class="badge badge-soft shrink-0" :class="batchStatusBadge">{{ batchStatusLabel }}</span>
             </div>
         </div>
@@ -70,7 +71,10 @@
                         <li v-for="item in historyItems" :key="item.id"
                             class="rounded-box border border-base-300 p-3 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
                             <div class="min-w-0 flex-1">
-                                <div class="font-medium truncate" :title="item.filename">{{ item.filename || 'Untitled file' }}</div>
+                                <div class="min-w-0 max-w-full tooltip tooltip-top text-left"
+                                    :data-tip="item.filename || undefined">
+                                    <div class="font-medium truncate">{{ item.filename || 'Untitled file' }}</div>
+                                </div>
                                 <div class="text-sm text-base-content/60">
                                     {{ historyDate(item) }}
                                     <span aria-hidden="true"> · </span>
@@ -99,7 +103,7 @@
 
         <LoadingBlock v-else-if="loading" label="Loading import preview…" />
 
-        <div v-else-if="loadError" class="alert alert-error flex flex-wrap items-center justify-between gap-2">
+        <div v-else-if="loadError" class="alert alert-soft alert-error flex flex-wrap items-center justify-between gap-2">
             <span>{{ loadError }}</span>
             <button type="button" class="btn btn-sm" @click="reload">Retry</button>
         </div>
@@ -128,7 +132,9 @@
                     <div class="divide-y divide-base-300">
                         <div v-for="cat in batch.categories" :key="cat.name"
                             class="flex flex-wrap items-center gap-2 py-2">
-                            <span class="font-medium min-w-28 truncate" :title="cat.name">{{ cat.name }}</span>
+                            <span class="min-w-28 max-w-full tooltip tooltip-top" :data-tip="cat.name">
+                                <span class="block font-medium truncate">{{ cat.name }}</span>
+                            </span>
                             <span class="text-xs text-base-content/50 tabular-nums">{{ cat.count }}</span>
                             <SegmentedControl size="sm" label="Category action" :model-value="cat.action"
                                 :options="categoryActionOptions" :class="{ 'pointer-events-none opacity-50': busy || !editable }"
@@ -147,7 +153,7 @@
                                     <Pencil v-if="editable" :size="12" class="opacity-60" />
                                 </button>
                             </template>
-                            <input v-else-if="cat.action === 'create'" class="input input-sm input-bordered w-40"
+                            <input v-else-if="cat.action === 'create'" class="input input-sm w-40"
                                 :value="cat.title || cat.name" :disabled="busy || !editable" placeholder="New tag name"
                                 @change="onCategoryRename(cat, $event.target.value)" />
                         </div>
@@ -171,7 +177,7 @@
                 </ul>
             </div>
 
-            <div v-if="batch.status === 'committed'" class="alert alert-success mb-4">
+            <div v-if="batch.status === 'committed'" class="alert alert-soft alert-success mb-4">
                 <span>Imported. You can undo the whole batch.</span>
                 <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="onUndo">Undo import</button>
             </div>
@@ -180,7 +186,7 @@
                 <span class="loading loading-spinner loading-sm"></span>
                 Importing… {{ batch.progress }}%
             </div>
-            <div v-else-if="batch.status === 'failed'" class="alert alert-error mb-4">{{ batch.error_message }}</div>
+            <div v-else-if="batch.status === 'failed'" class="alert alert-soft alert-error mb-4">{{ batch.error_message }}</div>
 
             <div v-if="batch.isMutable !== false && ['previewing', 'failed'].includes(batch.status)"
                 class="card card-border border-base-300 bg-base-100 mb-4">
@@ -199,12 +205,11 @@
                     <div class="divide-y divide-base-300">
                         <div class="flex flex-wrap items-center gap-2 py-2">
                             <span class="font-medium min-w-28">Tag merchants</span>
-                            <input v-model="ruleMerchant" class="input input-sm input-bordered w-40"
+                            <input v-model="ruleMerchant" class="input input-sm w-40"
                                 placeholder="Glovo" aria-label="Merchant contains" />
                             <button type="button"
                                 class="badge badge-soft px-1 gap-1 max-w-full"
-                                :class="ruleTag ? 'badge-info' : 'badge-neutral'"
-                                :style="editable ? 'cursor: pointer' : ''"
+                                :class="[ruleTag ? 'badge-info' : 'badge-neutral', editable && 'cursor-pointer']"
                                 :disabled="!editable" aria-label="Choose merchant tag"
                                 @click="editable && openRulePicker($event)">
                                 <template v-if="ruleTag">
@@ -221,9 +226,9 @@
                         </div>
                         <div v-if="typesStore.active.length" class="flex flex-wrap items-center gap-2 py-2">
                             <span class="font-medium min-w-28">Set type</span>
-                            <input v-model="typeMatch" class="input input-sm input-bordered w-40"
+                            <input v-model="typeMatch" class="input input-sm w-40"
                                 placeholder="OKKO, or all rows" aria-label="Rows whose note contains" />
-                            <select v-model="typeRuleId" class="select select-sm select-bordered w-auto min-w-36"
+                            <select v-model="typeRuleId" class="select select-sm w-auto min-w-36"
                                 aria-label="Type for these rows">
                                 <option :value="undefined" disabled>Choose type</option>
                                 <option v-for="type in typesStore.active" :key="type.id" :value="type.id">
@@ -242,7 +247,7 @@
                             <DateField v-model="ruleBefore" sm clearable placeholder="Pick a date"
                                 aria-label="Skip rows before" input-class="w-auto min-w-40" />
                             <span class="text-xs text-base-content/50">name contains</span>
-                            <input v-model="ruleSkipName" class="input input-sm input-bordered w-40"
+                            <input v-model="ruleSkipName" class="input input-sm w-40"
                                 placeholder="Olya" aria-label="Skip name contains" />
                             <button type="button" class="btn btn-sm btn-soft"
                                 :disabled="busy || !canSkip" @click="applySkip">
@@ -317,13 +322,17 @@
                                 <td class="whitespace-nowrap">{{ formatRowDate(row.at) }}</td>
                                 <td class="whitespace-nowrap">
                                     <div v-if="row.amount == null" class="text-base-content/50">—</div>
-                                    <div v-else class="badge badge-outline font-semibold"
+                                    <div v-else class="badge badge-outline font-semibold tabular-nums"
                                         :class="row.amount > 0 ? 'badge-success' : 'badge-error'">
                                         {{ row.amount > 0 ? '+' : '' }}{{ formatMoney(row.amount) }}
                                     </div>
                                 </td>
-                                <td class="max-w-xs" :title="row.note || undefined">
-                                    <span class="line-clamp-2 whitespace-normal break-words">{{ row.note || '—' }}</span>
+                                <td class="max-w-xs">
+                                    <span v-if="row.note" class="block tooltip tooltip-top before:max-w-64 before:text-left"
+                                        :data-tip="row.note">
+                                        <span class="line-clamp-2 whitespace-normal break-words">{{ row.note }}</span>
+                                    </span>
+                                    <span v-else class="text-base-content/50">—</span>
                                 </td>
                                 <td>
                                     <div class="flex flex-wrap gap-2 items-center">

@@ -69,7 +69,7 @@
             <div class="text-sm text-base-content/70 flex flex-col gap-0.5">
                 <template v-if="progress.completed">
                     <span class="text-success font-medium">Goal reached — well done! 🎉</span>
-                    <span v-if="progress.saved > progress.target" class="text-xs">
+                    <span v-if="progress.saved > progress.target" class="text-xs tabular-nums">
                         {{ formatMoney(progress.saved - progress.target) }} over the target
                     </span>
                 </template>
@@ -101,7 +101,7 @@
             </div>
 
             <div class="flex items-center justify-between gap-2 min-h-8">
-                <div class="text-xs text-base-content/50 min-w-0">
+                <div class="text-xs text-base-content/50 min-w-0 tabular-nums">
                     Since {{ formatDate(progress.startedAt) }}
                     <template v-if="progress.startAmount > 0"> · started with {{ formatMoney(progress.startAmount) }}</template>
                     <template v-if="progress.targetDate"> · deadline {{ formatDate(progress.targetDate) }}</template>
@@ -157,12 +157,12 @@ const name = computed(
 const statusBadge = computed(
     () =>
         ({
-            completed: 'badge-success',
-            on_track: 'badge-success badge-outline',
-            behind: 'badge-warning badge-outline',
+            completed: 'badge-success badge-soft',
+            on_track: 'badge-success badge-soft',
+            behind: 'badge-warning badge-soft',
             paused: 'badge-ghost',
-            in_progress: 'badge-primary badge-outline',
-            broken: 'badge-warning badge-outline',
+            in_progress: 'badge-primary badge-soft',
+            broken: 'badge-warning badge-soft',
             no_data: 'badge-ghost',
         })[props.progress.status] ?? 'badge-ghost',
 )

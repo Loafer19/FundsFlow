@@ -125,6 +125,7 @@ import { EllipsisVertical, GripVertical, History, Plus, Save, Trash2 } from '@lu
 import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
 import { today } from '../../services/clock.js'
 import { askConfirm } from '../../services/confirmDialog.js'
+import { formatPercentage } from '../../services/formatters.js'
 import { useMetricTrackersStore } from '../../services/metricTrackers.js'
 import DateField from '../DateField.vue'
 import PopoverMenu from '../PopoverMenu.vue'
@@ -165,7 +166,7 @@ const isMeter = computed(() => (tracker.value?.mode ?? 'meter') === 'meter')
 const modeIcon = computed(() => TRACKER_MODES.find((m) => m.value === (isMeter.value ? 'meter' : 'snapshot')).icon)
 const lastReading = computed(() => data.value?.reading ?? null)
 
-const pct = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
+const pct = (value) => `${value >= 0 ? '+' : ''}${formatPercentage(value)}`
 
 const valueCaption = computed(() => {
     const d = data.value

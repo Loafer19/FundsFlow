@@ -106,7 +106,7 @@
         </template>
     </div>
 
-    <div class="text-xs text-base-content/50">
+    <div class="text-xs text-base-content/50 tabular-nums">
         <template v-if="kind === 'runway'">Average of the last {{ progress.lookbackMonths }} months · transfers excluded</template>
         <template v-else-if="kind === 'streak'">Since {{ formatDate(progress.startedAt) }}</template>
         <template v-else-if="kind === 'debt'">
@@ -120,7 +120,7 @@
 <script setup>
 import { Check, X } from '@lucide/vue'
 import { computed } from 'vue'
-import { formatDate, formatMoney } from '../../services/formatters.js'
+import { formatDate, formatDecimal, formatMoney } from '../../services/formatters.js'
 
 const props = defineProps({
     budget: { type: Object, required: true },
@@ -132,11 +132,8 @@ defineEmits(['view-tags'])
 
 const kind = computed(() => props.progress.kind)
 
-const months = (value) => (Number(value) || 0).toFixed(1)
-const pct = (value) => {
-    const n = Number(value) || 0
-    return Number.isInteger(n) ? String(n) : n.toFixed(1)
-}
+const months = (value) => formatDecimal(Number(value) || 0, 1, 1)
+const pct = (value) => formatDecimal(Number(value) || 0, 1)
 
 const pills = computed(() => {
     if (kind.value === 'runway') return props.progress.accountTags ?? []

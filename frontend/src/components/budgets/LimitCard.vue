@@ -69,7 +69,7 @@
                         {{ p.daysLeft }} {{ p.daysLeft === 1 ? 'day' : 'days' }} left ·
                         <span class="tabular-nums">keep under ~{{ formatMoney(Math.floor(p.perDay)) }}/day</span>
                     </span>
-                    <span v-if="p.elapsedDays < p.totalDays && p.spent > 0" class="flex items-center gap-1"
+                    <span v-if="p.elapsedDays < p.totalDays && p.spent > 0" class="flex items-center gap-1 tabular-nums"
                         :class="{ 'text-error': p.projected > p.amount && p.status !== 'over' }">
                         <TrendingUp :size="14" class="shrink-0" />
                         At current pace ~{{ formatMoney(Math.round(p.projected)) }} by {{ formatDate(p.end) }}
@@ -81,7 +81,7 @@
                     of {{ p.totalDays }}
                 </div>
             </template>
-            <div v-else class="text-sm text-base-content/60 italic">
+            <div v-else class="text-sm text-base-content/60 italic tabular-nums">
                 Paused — {{ formatMoney(Number(latest?.amount ?? 0)) }} {{ frequencyLabel.toLowerCase() }}
             </div>
 
@@ -156,9 +156,9 @@ const statusLabel = computed(
 const statusBadge = computed(
     () =>
         ({
-            on_track: 'badge-success badge-outline',
-            near: 'badge-warning badge-outline',
-            over: 'badge-error',
+            on_track: 'badge-success badge-soft',
+            near: 'badge-warning badge-soft',
+            over: 'badge-error badge-soft',
             paused: 'badge-ghost',
         })[status.value],
 )

@@ -1,6 +1,6 @@
 <template>
     <dialog id="metric_tracker_drawer" ref="dialogRef" class="modal modal-end" aria-labelledby="metric_tracker_drawer_title"
-        @close="trackersStore.closeDrawer()">
+        @close="trackersStore.closeDrawer()" @cancel.prevent="requestClose" @click.capture="onClickCapture">
         <DrawerBox title-id="metric_tracker_drawer_title" :icon="History">
             <template #title>{{ tracker?.title ?? 'Tracker' }}</template>
             <template #status>
@@ -129,6 +129,27 @@ watch(
         form.value = fromTracker(tracker.value)
     },
 )
+
+const requestClose = async () => {
+    if (dirty.value) {
+        const ok = await askConfirm({
+            title: 'Discard changes?',
+            message: "Your edits haven't been saved.",
+            actionLabel: 'Discard',
+            danger: true,
+        })
+        if (!ok) return
+    }
+    dialogRef.value?.close()
+}
+
+const onClickCapture = (event) => {
+    if (!dirty.value) return
+    if (!event.target.closest?.('[aria-label="Close"], .modal-backdrop button')) return
+    event.preventDefault()
+    event.stopPropagation()
+    requestClose()
+}
 
 const save = async () => {
     if (!canSave.value) return

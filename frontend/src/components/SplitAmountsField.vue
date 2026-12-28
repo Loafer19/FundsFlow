@@ -15,8 +15,8 @@
                         <span class="badge badge-info badge-soft min-w-0 flex-1 justify-start gap-1 px-1.5">
                             <span>{{ tag.emoji }}</span><span class="truncate">{{ tag.title }}</span>
                         </span>
-                        <MoneyInput v-model="parts[tag.id]" class="input-sm w-32" :label="`Amount for ${tag.title}`"
-                            placeholder="0" />
+                        <MoneyInput v-model="parts[tag.id]" class="w-32 shrink-0" input-class="input-sm"
+                            :label="`Amount for ${tag.title}`" placeholder="0" />
                     </div>
 
                     <div class="flex items-center justify-between gap-2 text-xs">

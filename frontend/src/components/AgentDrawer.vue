@@ -28,7 +28,7 @@
                         <button ref="closeButton" type="button" class="btn btn-ghost btn-sm btn-square tooltip tooltip-left agent-press"
                             data-tip="Close (Esc)" aria-label="Close assistant" aria-keyshortcuts="Escape"
                             @click="agent.close()">
-                            <X :size="20" />
+                            <X :size="18" />
                         </button>
                     </div>
                 </header>

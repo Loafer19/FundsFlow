@@ -25,7 +25,7 @@
         </label>
 
         <!-- Empty amount: explain how the fee works before anything is typed. -->
-        <p v-if="sent <= 0" class="flex items-start gap-1.5 text-[11.5px] leading-snug text-base-content/60">
+        <p v-if="sent <= 0" class="flex items-start gap-1.5 text-xs leading-snug text-base-content/60">
             <Info :size="13" class="mt-px shrink-0 opacity-80" aria-hidden="true" />
             <span>Fee is added on top of Amount (From pays Amount + Fee).</span>
         </p>
@@ -34,29 +34,31 @@
         <div v-else class="rounded-xl bg-base-200/70 px-2.5 pt-2 pb-[7px]" aria-label="Transfer summary" role="group">
             <div class="flex items-center gap-2">
                 <div
-                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-[12.5px]">
+                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs">
                     <span class="min-w-0 truncate">{{ name(from, 'From') }}</span>
                     <span class="shrink-0 font-bold tabular-nums whitespace-nowrap">&minus;{{ formatMoney(totalOut) }}</span>
                 </div>
                 <span class="shrink-0 opacity-55" aria-hidden="true">&rarr;</span>
                 <div
-                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-[12.5px]">
+                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs">
                     <span class="min-w-0 truncate">{{ name(to, 'To') }}</span>
                     <span class="shrink-0 font-bold tabular-nums whitespace-nowrap">+{{ formatMoney(receivedValue) }}</span>
                 </div>
             </div>
-            <p class="mt-1.5 text-[11.5px] leading-snug text-base-content/60 tabular-nums">{{ note }}</p>
+            <p class="mt-1.5 text-xs leading-snug text-base-content/60 tabular-nums">{{ note }}</p>
         </div>
 
         <!-- One-click helpers: never applied automatically, so an exchange is never rewritten. -->
         <div v-if="canInclude || canUseDiff" class="flex flex-wrap gap-1.5">
-            <button v-if="canInclude" type="button" class="btn btn-xs rounded-full font-semibold tabular-nums"
-                :title="'From pays ' + formatMoney(sent) + ' in total; ' + name(to, 'To') + ' receives ' + formatMoney(round2(sent - feeValue))"
+            <button v-if="canInclude" type="button"
+                class="btn btn-xs rounded-full font-semibold tabular-nums tooltip tooltip-right before:max-w-56 before:text-left"
+                :data-tip="'From pays ' + formatMoney(sent) + ' in total; ' + name(to, 'To') + ' receives ' + formatMoney(round2(sent - feeValue))"
                 @click="includeFee">
                 Include in {{ formatMoney(sent) }}
             </button>
-            <button v-if="canUseDiff" type="button" class="btn btn-xs rounded-full font-semibold tabular-nums"
-                :title="'Count the ' + formatMoney(diff) + ' difference as the fee'" @click="useDiffAsFee">
+            <button v-if="canUseDiff" type="button"
+                class="btn btn-xs rounded-full font-semibold tabular-nums tooltip tooltip-right before:max-w-56 before:text-left"
+                :data-tip="'Count the ' + formatMoney(diff) + ' difference as the fee'" @click="useDiffAsFee">
                 Use diff as fee ({{ formatMoney(diff) }})
             </button>
         </div>

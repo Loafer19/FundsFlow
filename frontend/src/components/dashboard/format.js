@@ -1,6 +1,4 @@
-// YYYY-MM-DD → DD.MM.YYYY (the app's date style for card periods).
-export const dmy = (date) =>
-    String(date ?? '')
-        .split('-')
-        .reverse()
-        .join('.')
+import { formatDate } from '../../services/formatters.js'
+
+// Format a card/tracker ISO date using the user's preferred date format.
+export const dmy = (date) => (date ? formatDate(date) : '')

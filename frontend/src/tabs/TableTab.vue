@@ -75,17 +75,17 @@
                             <span class="flex shrink-0 flex-col items-end gap-0.5">
                                 <span v-if="isTransfer(transaction)"
                                     class="flex max-w-44 flex-wrap items-center justify-end gap-1">
-                                    <span class="badge badge-outline font-semibold gap-1" :class="TRANSFER_AMOUNT_CLASS">
+                                    <span class="badge badge-outline font-semibold gap-1 tabular-nums" :class="TRANSFER_AMOUNT_CLASS">
                                         <ArrowLeftRight :size="12" aria-hidden="true" />{{ formatMoney(transaction.amount) }}
                                     </span>
                                     <TransferExtras :transaction="transaction" class="justify-end" />
                                 </span>
-                                <span v-else class="badge badge-outline font-semibold"
+                                <span v-else class="badge badge-outline font-semibold tabular-nums"
                                     :class="transaction.amount > 0 ? 'badge-success' : 'badge-error'">
                                     {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                 </span>
                                 <span v-if="!isTransfer(transaction) && isSplit(transaction)"
-                                    class="inline-flex items-center gap-0.5 text-[11px] text-base-content/60">
+                                    class="inline-flex items-center gap-0.5 text-xs text-base-content/60">
                                     <Split :size="11" aria-hidden="true" />Split
                                 </span>
                             </span>
@@ -197,9 +197,9 @@
                                     <!-- Quiet until the row is hovered or focused; always shown while a delete runs. -->
                                     <div class="flex gap-1 transition-opacity"
                                         :class="transactionsStore.isLoading == transaction.id ? '' : 'row-actions-quiet'">
-                                    <button v-if="transactionsStore.isLoading == transaction.id"
+                                    <button v-if="transactionsStore.isLoading == transaction.id" type="button"
                                         class="btn btn-outline btn-error btn-square btn-sm" disabled>
-                                        <span class="loading loading-spinner text-error"></span>
+                                        <span class="loading loading-spinner loading-sm text-error"></span>
                                     </button>
                                     <button v-else type="button" class="btn btn-outline btn-secondary btn-square btn-sm"
                                         aria-label="Edit" @click="editTransaction(transaction)"

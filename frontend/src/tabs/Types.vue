@@ -283,7 +283,7 @@
                         <span v-else></span>
                         <div class="tooltip tooltip-left" :data-tip="saveTip">
                             <button type="submit" class="btn btn-primary" :disabled="!canSave">
-                                <span v-if="typesStore.isLoading === true" class="loading loading-spinner"></span>
+                                <span v-if="typesStore.isLoading === true" class="loading loading-spinner loading-sm"></span>
                                 <Save v-else :size="20" />
                                 Save
                             </button>

@@ -25,7 +25,7 @@
 
             <template v-for="section in sections" :key="section.key">
                 <div v-if="section.label && section.tags.length"
-                    class="text-[11px] font-medium uppercase tracking-wide text-base-content/50 mt-1">
+                    class="text-xs font-medium uppercase tracking-wide text-base-content/50 mt-1">
                     {{ section.label }}
                 </div>
                 <div v-if="section.tags.length" class="tags-tree flex flex-col justify-start gap-1 min-w-0"
@@ -166,12 +166,7 @@ const selectedTags = computed(() =>
 
 // Account chips: the neutral bordered mini-card used for accounts in transaction lists.
 // Selected gets a stronger border and a filled surface, so it reads as "on" without turning blue.
-const accountChipClass = (selected) => [
-    'badge h-auto rounded-md border text-base-content',
-    selected
-        ? 'border-base-content/70 bg-base-300 font-semibold shadow-xs'
-        : 'border-base-content/20 bg-base-100 font-medium shadow-xs hover:bg-base-200',
-]
+const accountChipClass = (selected) => ['account-chip', selected ? 'account-chip--selected' : 'hover:bg-base-200']
 
 // A subtree follows its root tag's role, so children stay with their parent.
 const rootIsAccount = (tag, byId) => {

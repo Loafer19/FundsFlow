@@ -82,15 +82,14 @@
         </span>
     </label>
 
-    <label v-if="role === 'account'" class="mb-4 block">
+    <div v-if="role === 'account'" class="mb-4 block">
         <span class="mb-1.5 block text-xs font-semibold">Initial balance</span>
-        <input v-model="initialBalance" type="number" step="0.01" inputmode="decimal" placeholder="0"
-            aria-label="Initial balance" class="input w-full tabular-nums" />
+        <MoneyInput v-model="initialBalance" allow-negative class="w-full" label="Initial balance" placeholder="0" />
         <span class="mt-1.5 block text-xs text-base-content/60">
             Money on it before your first transaction here (can be negative, e.g. a credit card). Counts in All time
             balances.
         </span>
-    </label>
+    </div>
 </template>
 
 <script setup>
@@ -102,6 +101,7 @@ import { useTransactionsStore } from '../../services/transactions.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
 import { balanceDelta } from '../../services/transfers.js'
 import LazyEmojiPicker from '../LazyEmojiPicker.js'
+import MoneyInput from '../MoneyInput.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 import TagPicker from '../TagPicker.vue'
 
@@ -160,9 +160,12 @@ const role = computed({
     },
 })
 const initialBalance = computed({
-    get: () => form.value.initial_balance ?? '',
+    get: () => {
+        const raw = form.value.initial_balance
+        return raw === '' || raw == null || Number.isNaN(Number(raw)) ? null : Number(raw)
+    },
     set: (value) => {
-        form.value.initial_balance = value === '' || value == null || Number.isNaN(Number(value)) ? null : Number(value)
+        form.value.initial_balance = value == null || Number.isNaN(Number(value)) ? null : Number(value)
     },
 })
 

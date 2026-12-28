@@ -2,10 +2,13 @@
     <div class="flex items-start justify-between gap-3" :class="dense ? 'mb-1' : 'mb-4'">
         <div class="flex items-center gap-3 min-w-0 flex-1">
             <slot name="leading" />
-            <h2 :id="titleId" class="card-title min-w-0" :class="titleClass">
-                <component :is="icon" v-if="icon" :size="24" class="shrink-0" />
-                <slot>{{ title }}</slot>
-            </h2>
+            <div class="min-w-0 flex-1">
+                <h2 :id="titleId" class="card-title min-w-0" :class="titleClass">
+                    <component :is="icon" v-if="icon" :size="24" class="shrink-0" />
+                    <slot>{{ title }}</slot>
+                </h2>
+                <slot name="subtitle" />
+            </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
             <slot name="actions" />

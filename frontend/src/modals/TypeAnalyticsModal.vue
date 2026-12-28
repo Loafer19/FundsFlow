@@ -178,7 +178,7 @@
                                         <component :is="fieldIcon(group)" :size="16" class="text-base-content/60 shrink-0" />
                                         Top values · {{ group.label }}
                                     </h3>
-                                    <p v-if="!group.rows.length" class="text-sm text-base-content/50">No values in this period.</p>
+                                    <p v-if="!group.rows.length" class="text-sm text-base-content/60">No values in this period.</p>
                                     <ul v-else class="flex flex-col gap-2.5 text-sm">
                                         <li v-for="(row, index) in group.rows" :key="String(row.value) + row.label">
                                             <div class="flex items-center justify-between gap-2 mb-1">
@@ -371,12 +371,12 @@ import RatingsCard from '../components/analytics/RatingsCard.vue'
 import TypeDonutChart from '../components/charts/TypeDonutChart.vue'
 import TypeSeriesChart from '../components/charts/TypeSeriesChart.vue'
 import TypeStackedBar from '../components/charts/TypeStackedBar.vue'
-import { apiErrorMessage } from '../services/formatters.js'
+import { apiErrorMessage, formatDate, formatPercentage } from '../services/formatters.js'
 import { showModal } from '../services/modal.js'
 import { useTransactionTypesStore } from '../services/transactionTypes.js'
 import { monthRangeLabel, monthShort, PERIOD_PRESETS } from '../services/typeChartFormat.js'
 
-const INCOME = '#2e9a4c'
+const INCOME = 'var(--color-success)'
 const PALETTE = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#06b6d4', '#ef4444', '#64748b']
 const OTHER = '#94a3b8'
 
@@ -407,11 +407,7 @@ const openedFrom = computed(() =>
 const periodDates = computed(() => {
     const period = payload.value?.period
     if (!period) return ''
-    const dmy = (iso) => {
-        const [year, month, day] = String(iso).slice(0, 10).split('-')
-        return `${day}.${month}.${year}`
-    }
-    return `${dmy(period.from)} – ${dmy(period.to)}`
+    return `${formatDate(period.from)} – ${formatDate(period.to)}`
 })
 
 const previousName = computed(() => {
@@ -442,21 +438,14 @@ const signedMoney = (amount) => {
 
 const formatPct = (value, digits = 0) => {
     if (value == null || Number.isNaN(Number(value))) return '—'
-    const n = Number(value)
-    const rounded = digits === 0 ? Math.round(n) : Math.round(n * 10 ** digits) / 10 ** digits
-    const text =
-        digits === 0 || Number.isInteger(rounded)
-            ? String(Math.round(rounded))
-            : rounded.toFixed(digits).replace('.', ',')
-    return `${text}%`
+    return formatPercentage(Number(value), { digits, trimZero: true })
 }
 
 const pctLabel = (value) => {
-    if (value == null) return '—'
+    if (value == null || Number.isNaN(Number(value))) return '—'
     const n = Math.round(Number(value) * 10) / 10
-    const text = Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',')
     const sign = n > 0 ? '+' : ''
-    return `${sign}${text}%`
+    return `${sign}${formatPercentage(n, { digits: 1, trimZero: true })}`
 }
 
 const spendDeltaPct = computed(() => {

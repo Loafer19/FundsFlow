@@ -40,7 +40,7 @@
                     <AuthError :message="error" />
 
                     <button type="submit" class="btn btn-primary w-full mt-4" :disabled="authStore.isLoading">
-                        <span v-if="authStore.isLoading" class="loading loading-spinner"></span>
+                        <span v-if="authStore.isLoading" class="loading loading-spinner loading-sm"></span>
                         <UserPlus v-else-if="mode === 'register'" :size="20" />
                         <LogIn v-else :size="20" />
                         {{ mode === 'register' ? 'Create account' : 'Log in' }}
@@ -112,7 +112,7 @@
                         <button type="button" class="btn btn-ghost" @click="setMode('login')">Back</button>
                         <button type="submit" class="btn btn-primary"
                             :disabled="authStore.isLoading || normalizeTelegramCode(telegramCode).length !== TELEGRAM_CODE_LENGTH">
-                            <span v-if="authStore.isLoading" class="loading loading-spinner"></span>
+                            <span v-if="authStore.isLoading" class="loading loading-spinner loading-sm"></span>
                             <LogIn v-else :size="20" />
                             Log in
                         </button>
@@ -135,7 +135,7 @@
 
                         <button type="submit" class="btn btn-primary w-full mt-4"
                             :disabled="authStore.isLoading || !credentials.email.trim()">
-                            <span v-if="authStore.isLoading" class="loading loading-spinner"></span>
+                            <span v-if="authStore.isLoading" class="loading loading-spinner loading-sm"></span>
                             <Mail v-else :size="20" />
                             Send reset link
                         </button>
@@ -179,7 +179,7 @@
 
                     <button type="submit" class="btn btn-primary w-full mt-4"
                         :disabled="authStore.isLoading || reset.password.length < 8">
-                        <span v-if="authStore.isLoading" class="loading loading-spinner"></span>
+                        <span v-if="authStore.isLoading" class="loading loading-spinner loading-sm"></span>
                         <KeyRound v-else :size="20" />
                         Update password
                     </button>
