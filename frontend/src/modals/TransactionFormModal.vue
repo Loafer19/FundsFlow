@@ -42,7 +42,7 @@
                     <TransferFeeField v-model:fee="transaction.fee" v-model:received="transaction.received_amount"
                         v-model:fee-tag-id="transaction.fee_tag_id" :sent="Math.abs(Number(transaction.amount) || 0)"
                         :from="tagById(transaction.from_tag_id)" :to="tagById(transaction.to_tag_id)"
-                        :keep-fee-tag="keptFeeTag" />
+                        :keep-fee-tag="keptFeeTag" @update:amount="transaction.amount = $event" />
                 </CollapseRow>
 
                 <button v-if="express" type="button"
