@@ -14,8 +14,7 @@ import { formatMoney } from '../services/formatters.js'
 import { feeTag, transferDebited, transferFee, transferReceived } from '../services/splits.js'
 import { transferSides } from '../services/transfers.js'
 
-const chipClass =
-    'badge badge-sm h-5 rounded-md border border-base-content/20 bg-base-200/70 px-1.5 font-medium text-base-content/80'
+const chipClass = 'account-chip account-chip--muted'
 
 const props = defineProps({
     transaction: { type: Object, required: true },

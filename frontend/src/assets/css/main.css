@@ -51,6 +51,19 @@ select:focus {
     overflow-x: auto;
 }
 
+/* Shared mini-card chip for account tags (table, filter bar, tag picker, transfer extras). */
+.account-chip {
+    @apply badge h-auto min-h-5 rounded-md border border-base-content/20 bg-base-100 px-1.5 gap-1 font-medium text-base-content shadow-xs;
+}
+
+.account-chip--selected {
+    @apply border-base-content/70 bg-base-300 font-semibold;
+}
+
+.account-chip--muted {
+    @apply badge-sm h-5 min-h-5 bg-base-200/70 text-base-content/80 shadow-none;
+}
+
 /* Plugins */
 :root {
     --dp-menu-padding: 0.4rem !important;

@@ -156,9 +156,9 @@ const statusLabel = computed(
 const statusBadge = computed(
     () =>
         ({
-            on_track: 'badge-success badge-outline',
-            near: 'badge-warning badge-outline',
-            over: 'badge-error',
+            on_track: 'badge-success badge-soft',
+            near: 'badge-warning badge-soft',
+            over: 'badge-error badge-soft',
             paused: 'badge-ghost',
         })[status.value],
 )

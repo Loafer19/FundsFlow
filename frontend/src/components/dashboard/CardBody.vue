@@ -85,7 +85,7 @@
 <script setup>
 import { computed } from 'vue'
 import { compareValues } from '../../services/comparison.js'
-import { formatMoney } from '../../services/formatters.js'
+import { formatDecimal, formatMoney, formatPercentage } from '../../services/formatters.js'
 import { useTransactionTypesStore } from '../../services/transactionTypes.js'
 import CardSeriesChart from '../charts/CardSeriesChart.vue'
 import TypeDonutChart from '../charts/TypeDonutChart.vue'
@@ -100,14 +100,14 @@ const props = defineProps({
 const typesStore = useTransactionTypesStore()
 
 const EXPENSE = 'var(--color-error)'
-const INCOME = '#2e9a4c'
+const INCOME = 'var(--color-success)'
+const INCOME_CHART = '#10b981'
 const PALETTE = ['#3b82f6', '#f59e0b', '#8b5cf6', '#10b981', '#06b6d4', '#ec4899']
 const OTHER = '#94a3b8'
 const AGG_WORDS = { sum: 'total', avg: 'average', count: 'count', min: 'min', max: 'max' }
 
 const aggWord = (agg) => AGG_WORDS[agg] ?? agg
-const number = (value) =>
-    Number.isInteger(value) ? String(value) : (Math.round(value * 100) / 100).toFixed(2).replace('.', ',')
+const number = (value) => formatDecimal(value, 2)
 
 // Money for amounts and ₴ fields, plain numbers with the field unit otherwise, integers for counts.
 const formatValue = (value, unit = props.data.unit) => {
@@ -119,7 +119,7 @@ const formatValue = (value, unit = props.data.unit) => {
 }
 const axisFormat = (value) => formatValue(value)
 
-const pct = (value) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
+const pct = (value) => `${value >= 0 ? '+' : ''}${formatPercentage(value)}`
 
 // Spending going down is good; numbers of other things (liters, prices) are neutral.
 const pill = (current, previous, neutral = props.data.metric !== 'amount') =>
@@ -143,7 +143,7 @@ const chartHeight = computed(() => (props.size === 'L' ? 'h-56' : props.size ===
 // One unsplit series takes the colour of what it shows: expenses red, income green, else the type colour.
 const baseColor = computed(() => {
     if (props.data.metric === 'amount' && props.data.flow === 'expense') return '#ef4444'
-    if (props.data.metric === 'amount' && props.data.flow === 'income') return INCOME
+    if (props.data.metric === 'amount' && props.data.flow === 'income') return INCOME_CHART
     return props.data.type?.color || '#3b82f6'
 })
 

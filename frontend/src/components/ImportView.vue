@@ -103,7 +103,7 @@
 
         <LoadingBlock v-else-if="loading" label="Loading import preview…" />
 
-        <div v-else-if="loadError" class="alert alert-error flex flex-wrap items-center justify-between gap-2">
+        <div v-else-if="loadError" class="alert alert-soft alert-error flex flex-wrap items-center justify-between gap-2">
             <span>{{ loadError }}</span>
             <button type="button" class="btn btn-sm" @click="reload">Retry</button>
         </div>
@@ -153,7 +153,7 @@
                                     <Pencil v-if="editable" :size="12" class="opacity-60" />
                                 </button>
                             </template>
-                            <input v-else-if="cat.action === 'create'" class="input input-sm input-bordered w-40"
+                            <input v-else-if="cat.action === 'create'" class="input input-sm w-40"
                                 :value="cat.title || cat.name" :disabled="busy || !editable" placeholder="New tag name"
                                 @change="onCategoryRename(cat, $event.target.value)" />
                         </div>
@@ -177,7 +177,7 @@
                 </ul>
             </div>
 
-            <div v-if="batch.status === 'committed'" class="alert alert-success mb-4">
+            <div v-if="batch.status === 'committed'" class="alert alert-soft alert-success mb-4">
                 <span>Imported. You can undo the whole batch.</span>
                 <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="onUndo">Undo import</button>
             </div>
@@ -186,7 +186,7 @@
                 <span class="loading loading-spinner loading-sm"></span>
                 Importing… {{ batch.progress }}%
             </div>
-            <div v-else-if="batch.status === 'failed'" class="alert alert-error mb-4">{{ batch.error_message }}</div>
+            <div v-else-if="batch.status === 'failed'" class="alert alert-soft alert-error mb-4">{{ batch.error_message }}</div>
 
             <div v-if="batch.isMutable !== false && ['previewing', 'failed'].includes(batch.status)"
                 class="card card-border border-base-300 bg-base-100 mb-4">
@@ -205,7 +205,7 @@
                     <div class="divide-y divide-base-300">
                         <div class="flex flex-wrap items-center gap-2 py-2">
                             <span class="font-medium min-w-28">Tag merchants</span>
-                            <input v-model="ruleMerchant" class="input input-sm input-bordered w-40"
+                            <input v-model="ruleMerchant" class="input input-sm w-40"
                                 placeholder="Glovo" aria-label="Merchant contains" />
                             <button type="button"
                                 class="badge badge-soft px-1 gap-1 max-w-full"
@@ -227,9 +227,9 @@
                         </div>
                         <div v-if="typesStore.active.length" class="flex flex-wrap items-center gap-2 py-2">
                             <span class="font-medium min-w-28">Set type</span>
-                            <input v-model="typeMatch" class="input input-sm input-bordered w-40"
+                            <input v-model="typeMatch" class="input input-sm w-40"
                                 placeholder="OKKO, or all rows" aria-label="Rows whose note contains" />
-                            <select v-model="typeRuleId" class="select select-sm select-bordered w-auto min-w-36"
+                            <select v-model="typeRuleId" class="select select-sm w-auto min-w-36"
                                 aria-label="Type for these rows">
                                 <option :value="undefined" disabled>Choose type</option>
                                 <option v-for="type in typesStore.active" :key="type.id" :value="type.id">
@@ -248,7 +248,7 @@
                             <DateField v-model="ruleBefore" sm clearable placeholder="Pick a date"
                                 aria-label="Skip rows before" input-class="w-auto min-w-40" />
                             <span class="text-xs text-base-content/50">name contains</span>
-                            <input v-model="ruleSkipName" class="input input-sm input-bordered w-40"
+                            <input v-model="ruleSkipName" class="input input-sm w-40"
                                 placeholder="Olya" aria-label="Skip name contains" />
                             <button type="button" class="btn btn-sm btn-soft"
                                 :disabled="busy || !canSkip" @click="applySkip">

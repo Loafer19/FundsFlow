@@ -27,11 +27,11 @@
                         class="input w-full mb-4" maxlength="255" />
                 </fieldset>
 
-                <div class="mb-4">
-                    <div class="mb-1.5 text-xs font-semibold">Frequency</div>
+                <fieldset class="fieldset py-0 mb-4">
+                    <legend class="fieldset-legend pb-1">Frequency</legend>
                     <SegmentedControl v-model="form.frequency" block size="sm" label="Recurring frequency"
                         :options="frequencyOptions" />
-                </div>
+                </fieldset>
 
                 <fieldset class="fieldset py-0">
                     <legend class="fieldset-legend pb-1">Starts</legend>
@@ -41,9 +41,11 @@
                     </p>
                 </fieldset>
 
-                <div class="mb-1.5 text-xs font-semibold">Ends</div>
-                <SegmentedControl v-model="endMode" block size="sm" label="End condition"
-                    :class="endMode === 'none' ? 'mb-4' : 'mb-2'" :options="endModeOptions" />
+                <fieldset class="fieldset py-0">
+                    <legend class="fieldset-legend pb-1">Ends</legend>
+                    <SegmentedControl v-model="endMode" block size="sm" label="End condition"
+                        :class="endMode === 'none' ? 'mb-4' : 'mb-2'" :options="endModeOptions" />
+                </fieldset>
 
                 <template v-if="endMode === 'count'">
                     <input type="number" min="1" v-model="occurrences" placeholder="Number of times"

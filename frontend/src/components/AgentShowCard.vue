@@ -337,11 +337,16 @@ const compareTags = computed(() => (data.value.tags ?? []).slice(0, 8))
 
 const statusLabel = (status) => ({ over: 'Over', at_risk: 'At risk', on_track: 'On track' })[status] ?? status
 const statusClass = (status) =>
-    ({ over: 'badge-error', at_risk: 'badge-warning', on_track: 'badge-success' })[status] ?? 'badge-ghost'
-const goalStatusClass = (status) =>
-    ({ completed: 'badge-success', on_track: 'badge-success', behind: 'badge-warning', in_progress: 'badge-info' })[
+    ({ over: 'badge-error badge-soft', at_risk: 'badge-warning badge-soft', on_track: 'badge-success badge-soft' })[
         status
     ] ?? 'badge-ghost'
+const goalStatusClass = (status) =>
+    ({
+        completed: 'badge-success badge-soft',
+        on_track: 'badge-success badge-soft',
+        behind: 'badge-warning badge-soft',
+        in_progress: 'badge-info badge-soft',
+    })[status] ?? 'badge-ghost'
 
 const compareMetrics = computed(() => {
     const cur = data.value.current ?? {}

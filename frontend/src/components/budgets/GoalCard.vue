@@ -157,12 +157,12 @@ const name = computed(
 const statusBadge = computed(
     () =>
         ({
-            completed: 'badge-success',
-            on_track: 'badge-success badge-outline',
-            behind: 'badge-warning badge-outline',
+            completed: 'badge-success badge-soft',
+            on_track: 'badge-success badge-soft',
+            behind: 'badge-warning badge-soft',
             paused: 'badge-ghost',
-            in_progress: 'badge-primary badge-outline',
-            broken: 'badge-warning badge-outline',
+            in_progress: 'badge-primary badge-soft',
+            broken: 'badge-warning badge-soft',
             no_data: 'badge-ghost',
         })[props.progress.status] ?? 'badge-ghost',
 )

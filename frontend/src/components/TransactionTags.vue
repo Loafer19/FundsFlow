@@ -125,8 +125,7 @@ const props = defineProps({
 
 defineEmits(['open'])
 
-const accountClass =
-    'badge h-auto min-h-5 rounded-md border border-base-content/20 bg-base-100 px-1.5 gap-1 font-medium text-base-content shadow-xs'
+const accountClass = 'account-chip'
 const accountHoverClass =
     'cursor-pointer transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content/40'
 const categoryClass = 'badge badge-soft badge-info px-1 gap-1'
