@@ -1,13 +1,13 @@
 <template>
-    <button v-if="isLoading" class="btn btn-outline btn-error btn-square btn-sm" disabled>
-        <span class="loading loading-spinner text-error"></span>
+    <button v-if="isLoading" type="button" class="btn btn-outline btn-error btn-square btn-sm" disabled>
+        <span class="loading loading-spinner loading-sm text-error"></span>
     </button>
     <div v-else class="tooltip tooltip-left">
         <div class="tooltip-content w-30 flex flex-col">
             <span v-show="!isHolding">{{ holdLabel }}</span>
             <progress v-show="isHolding" class="progress progress-error my-1" value="100"></progress>
         </div>
-        <button class="btn btn-outline btn-error btn-square btn-sm" :aria-label="ariaLabel"
+        <button type="button" class="btn btn-outline btn-error btn-square btn-sm" :aria-label="ariaLabel"
             @touchstart="startHold" @touchend="stopHold" @touchcancel="stopHold" @mousedown="startHold"
             @mouseup="stopHold" @mouseleave="stopHold" @keydown.enter.prevent="startHold"
             @keydown.space.prevent="startHold" @keyup.enter="stopHold" @keyup.space="stopHold"

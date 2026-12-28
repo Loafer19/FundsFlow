@@ -25,7 +25,7 @@
 
             <template v-for="section in sections" :key="section.key">
                 <div v-if="section.label && section.tags.length"
-                    class="text-[11px] font-medium uppercase tracking-wide text-base-content/50 mt-1">
+                    class="text-xs font-medium uppercase tracking-wide text-base-content/50 mt-1">
                     {{ section.label }}
                 </div>
                 <div v-if="section.tags.length" class="tags-tree flex flex-col justify-start gap-1 min-w-0"

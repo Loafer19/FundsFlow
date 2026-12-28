@@ -85,7 +85,7 @@
                                     {{ transaction.amount > 0 ? '+' : '' }}{{ formatMoney(transaction.amount) }}
                                 </span>
                                 <span v-if="!isTransfer(transaction) && isSplit(transaction)"
-                                    class="inline-flex items-center gap-0.5 text-[11px] text-base-content/60">
+                                    class="inline-flex items-center gap-0.5 text-xs text-base-content/60">
                                     <Split :size="11" aria-hidden="true" />Split
                                 </span>
                             </span>
@@ -197,9 +197,9 @@
                                     <!-- Quiet until the row is hovered or focused; always shown while a delete runs. -->
                                     <div class="flex gap-1 transition-opacity"
                                         :class="transactionsStore.isLoading == transaction.id ? '' : 'row-actions-quiet'">
-                                    <button v-if="transactionsStore.isLoading == transaction.id"
+                                    <button v-if="transactionsStore.isLoading == transaction.id" type="button"
                                         class="btn btn-outline btn-error btn-square btn-sm" disabled>
-                                        <span class="loading loading-spinner text-error"></span>
+                                        <span class="loading loading-spinner loading-sm text-error"></span>
                                     </button>
                                     <button v-else type="button" class="btn btn-outline btn-secondary btn-square btn-sm"
                                         aria-label="Edit" @click="editTransaction(transaction)"

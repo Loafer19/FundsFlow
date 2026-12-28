@@ -209,8 +209,7 @@
                                 placeholder="Glovo" aria-label="Merchant contains" />
                             <button type="button"
                                 class="badge badge-soft px-1 gap-1 max-w-full"
-                                :class="ruleTag ? 'badge-info' : 'badge-neutral'"
-                                :style="editable ? 'cursor: pointer' : ''"
+                                :class="[ruleTag ? 'badge-info' : 'badge-neutral', editable && 'cursor-pointer']"
                                 :disabled="!editable" aria-label="Choose merchant tag"
                                 @click="editable && openRulePicker($event)">
                                 <template v-if="ruleTag">

@@ -2,32 +2,26 @@
     <dialog id="tag_detail_modal" ref="dialog" class="modal" aria-labelledby="tag_detail_modal_title" @close="isOpen = false">
         <div class="modal-box max-w-2xl w-full overflow-x-hidden p-4 sm:p-6">
             <template v-if="tag && isOpen">
-                <div class="flex items-start justify-between gap-2 mb-4 min-w-0">
-                    <div class="flex items-center gap-3 min-w-0">
+                <ModalHeader title-id="tag_detail_modal_title" title-class="text-lg">
+                    <template #leading>
                         <span class="badge badge-soft text-2xl py-5 px-2 shrink-0"
                             :class="isExpenses ? 'badge-error' : 'badge-success'">
                             {{ tag.emoji }}
                         </span>
-                        <div class="min-w-0">
-                            <h2 id="tag_detail_modal_title" class="card-title text-lg min-w-0">
-                                <span class="truncate">{{ tag.title }}</span>
-                            </h2>
-                            <p class="text-xs text-base-content/60 truncate">
-                                {{ isExpenses ? 'Expenses' : 'Income' }} · {{ periodLabel }}
-                                <template v-if="parentTag">
-                                    · in
-                                    <button type="button" class="link link-hover" @click="openTag(parentTag.id)">
-                                        {{ parentTag.emoji }} {{ parentTag.title }}
-                                    </button>
-                                </template>
-                            </p>
-                        </div>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0" aria-label="Close"
-                        @click="close">
-                        <X :size="18" />
-                    </button>
-                </div>
+                    </template>
+                    <span class="truncate">{{ tag.title }}</span>
+                    <template #subtitle>
+                        <p class="text-xs text-base-content/60 truncate">
+                            {{ isExpenses ? 'Expenses' : 'Income' }} · {{ periodLabel }}
+                            <template v-if="parentTag">
+                                · in
+                                <button type="button" class="link link-hover" @click="openTag(parentTag.id)">
+                                    {{ parentTag.emoji }} {{ parentTag.title }}
+                                </button>
+                            </template>
+                        </p>
+                    </template>
+                </ModalHeader>
 
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                     <StatCard class="col-span-2 sm:col-span-1" label="Total" :current="current.total" :previous="previous.total"
@@ -115,7 +109,7 @@
 </template>
 
 <script setup>
-import { ChevronRight, X } from '@lucide/vue'
+import { ChevronRight } from '@lucide/vue'
 import { computed, inject, ref } from 'vue'
 import { tagChange } from '../services/comparison.js'
 import { toLocalDateStr } from '../services/formatters.js'
@@ -124,6 +118,7 @@ import { useTagsStore } from '../services/tags.js'
 import { useTransactionsStore } from '../services/transactions.js'
 import { withoutTransfers } from '../services/transfers.js'
 import BarChart from './charts/BarChart.vue'
+import ModalHeader from './ModalHeader.vue'
 import StatCard from './StatCard.vue'
 import TypeSegments from './TypeSegments.vue'
 

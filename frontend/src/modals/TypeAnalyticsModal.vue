@@ -178,7 +178,7 @@
                                         <component :is="fieldIcon(group)" :size="16" class="text-base-content/60 shrink-0" />
                                         Top values · {{ group.label }}
                                     </h3>
-                                    <p v-if="!group.rows.length" class="text-sm text-base-content/50">No values in this period.</p>
+                                    <p v-if="!group.rows.length" class="text-sm text-base-content/60">No values in this period.</p>
                                     <ul v-else class="flex flex-col gap-2.5 text-sm">
                                         <li v-for="(row, index) in group.rows" :key="String(row.value) + row.label">
                                             <div class="flex items-center justify-between gap-2 mb-1">

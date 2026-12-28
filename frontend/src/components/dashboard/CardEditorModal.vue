@@ -170,7 +170,7 @@
 
                     <div class="modal-action mt-1">
                         <button type="submit" class="btn btn-primary tg-primary" :disabled="store.isSaving || Boolean(error) || !preview">
-                            <span v-if="store.isSaving" class="loading loading-spinner"></span>
+                            <span v-if="store.isSaving" class="loading loading-spinner loading-sm"></span>
                             <Save v-else :size="18" />
                             {{ editing ? 'Save' : 'Add card' }}
                         </button>
@@ -219,7 +219,7 @@
                     </div>
                     <div class="modal-action mt-1">
                         <button type="submit" class="btn btn-primary tg-primary" :disabled="!canCreateTracker">
-                            <span v-if="trackersStore.isSaving" class="loading loading-spinner"></span>
+                            <span v-if="trackersStore.isSaving" class="loading loading-spinner loading-sm"></span>
                             <Save v-else :size="18" />
                             Create tracker
                         </button>

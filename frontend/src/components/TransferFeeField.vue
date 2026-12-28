@@ -25,7 +25,7 @@
         </label>
 
         <!-- Empty amount: explain how the fee works before anything is typed. -->
-        <p v-if="sent <= 0" class="flex items-start gap-1.5 text-[11.5px] leading-snug text-base-content/60">
+        <p v-if="sent <= 0" class="flex items-start gap-1.5 text-xs leading-snug text-base-content/60">
             <Info :size="13" class="mt-px shrink-0 opacity-80" aria-hidden="true" />
             <span>Fee is added on top of Amount (From pays Amount + Fee).</span>
         </p>
@@ -34,18 +34,18 @@
         <div v-else class="rounded-xl bg-base-200/70 px-2.5 pt-2 pb-[7px]" aria-label="Transfer summary" role="group">
             <div class="flex items-center gap-2">
                 <div
-                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-[12.5px]">
+                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs">
                     <span class="min-w-0 truncate">{{ name(from, 'From') }}</span>
                     <span class="shrink-0 font-bold tabular-nums whitespace-nowrap">&minus;{{ formatMoney(totalOut) }}</span>
                 </div>
                 <span class="shrink-0 opacity-55" aria-hidden="true">&rarr;</span>
                 <div
-                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-[12.5px]">
+                    class="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs">
                     <span class="min-w-0 truncate">{{ name(to, 'To') }}</span>
                     <span class="shrink-0 font-bold tabular-nums whitespace-nowrap">+{{ formatMoney(receivedValue) }}</span>
                 </div>
             </div>
-            <p class="mt-1.5 text-[11.5px] leading-snug text-base-content/60 tabular-nums">{{ note }}</p>
+            <p class="mt-1.5 text-xs leading-snug text-base-content/60 tabular-nums">{{ note }}</p>
         </div>
 
         <!-- One-click helpers: never applied automatically, so an exchange is never rewritten. -->

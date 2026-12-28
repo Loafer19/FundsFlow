@@ -70,11 +70,11 @@
 
                     <div v-else class="flex flex-col gap-2" data-cal-day-list>
                         <div v-for="item in selectedItems" :key="item.key" role="button" tabindex="0"
-                            class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 pl-3 text-left cursor-pointer hover:border-primary hover:bg-base-200 relative overflow-hidden transition-colors duration-200"
+                            class="card card-border border-base-300 bg-base-100 flex-row items-center gap-2 p-2 pl-3 text-left cursor-pointer hover:border-primary hover:bg-base-200 relative transition-colors duration-200"
                             :aria-label="itemAriaLabel(item)" @click="openItem(item)"
                             @keydown.enter.prevent="openItem(item)" @keydown.space.prevent="openItem(item)">
                             <span v-if="itemTypeColor(item)"
-                                class="absolute inset-y-0 left-0 w-1 rounded-r-full"
+                                class="absolute inset-y-1 left-0 w-1 rounded-r-full"
                                 :style="{ backgroundColor: itemTypeColor(item) }" aria-hidden="true" />
                             <!-- Narrow side panel: identity + amount on top; note, files and transfer fee / FX on a
                                  second line only when there is something to show, so names are not crushed. -->

@@ -252,7 +252,7 @@
                             </span>
                         </div>
                         <code
-                            class="block text-[11px] font-mono break-all bg-base-100 rounded-box px-2 py-1.5 text-base-content/60">{{
+                            class="block text-xs font-mono break-all bg-base-100 rounded-box px-2 py-1.5 text-base-content/60">{{
                                 mcpPlainToken ? mcpConnectionUrl : mcpUrl }}</code>
                         <template v-if="mcpPlainToken">
                             <div class="text-xs text-warning">
@@ -311,7 +311,7 @@
                             placeholder="e.g. Salary arrives on the 5th" aria-label="New memory" />
                         <button type="submit" class="btn btn-sm btn-primary" :disabled="!memoryDraft.trim() || memoryBusy">Add</button>
                     </form>
-                    <p v-if="!memories.length" class="text-sm text-base-content/50 mb-6">Nothing remembered yet.</p>
+                    <p v-if="!memories.length" class="text-sm text-base-content/60 mb-6">Nothing remembered yet.</p>
                     <ul v-else class="flex flex-col divide-y divide-base-200 mb-6">
                         <li v-for="memory in memories" :key="memory.id" class="flex items-center gap-2 py-1.5 text-sm">
                             <span class="min-w-0 flex-1 break-words">{{ memory.body }}</span>

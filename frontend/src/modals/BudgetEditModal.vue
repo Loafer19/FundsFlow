@@ -1,7 +1,14 @@
 <template>
-    <dialog id="budgets_edit_modal" class="modal modal-end" aria-labelledby="budgets_edit_modal_title">
+    <dialog id="budgets_edit_modal" ref="dialogRef" class="modal modal-end" aria-labelledby="budgets_edit_modal_title"
+        @cancel.prevent="requestClose" @click.capture="onClickCapture">
         <DrawerBox title-id="budgets_edit_modal_title" :icon="form.type === 'goal' ? Target : Gauge">
             <template #title>{{ form.type === 'goal' ? goalTitle('Edit', form.goal_type) : 'Edit Spending Limit' }}</template>
+            <template #status>
+                <span v-if="dirty" class="ml-1 inline-flex items-center gap-1.5 text-xs font-normal text-warning" role="status">
+                    <span class="size-2 rounded-full bg-warning" aria-hidden="true"></span>
+                    Unsaved
+                </span>
+            </template>
 
             <form id="budgets_edit_modal_form" ref="formRef" @submit.prevent="handleSubmit">
                 <BudgetFormFields v-model="form" type-locked />
@@ -9,7 +16,7 @@
 
             <template #footer>
                 <span class="mr-auto"></span>
-                <button type="button" class="btn btn-outline border-base-300" @click="$event.currentTarget.closest('dialog').close()">
+                <button type="button" class="btn btn-outline border-base-300" @click="requestClose">
                     Cancel
                 </button>
                 <button type="submit" form="budgets_edit_modal_form" class="btn btn-primary tg-primary"
@@ -28,18 +35,45 @@
 
 <script setup>
 import { Gauge, Save, Target } from '@lucide/vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import BudgetFormFields from '../components/budgets/BudgetFormFields.vue'
 import DrawerBox from '../components/DrawerBox.vue'
 import { budgetPayload, goalTitle, isBudgetFormValid } from '../services/budgetPayload.js'
 import { useBudgetsStore } from '../services/budgets.js'
+import { askConfirm } from '../services/confirmDialog.js'
 import { nowDateStr } from '../services/formatters.js'
 import { chainStart } from '../services/limits.js'
 import { useTelegramPrimary } from '../services/telegramChrome.js'
 
 const budgetsStore = useBudgetsStore()
 
+const dialogRef = ref(null)
 const form = ref({ type: 'limit', limit_by: 'tags', scope_type_id: '', scope_field: '', tag_ids: [] })
+
+const signature = (f) => JSON.stringify(budgetPayload(f))
+const snapshot = ref('')
+const dirty = computed(() => Boolean(snapshot.value) && signature(form.value) !== snapshot.value)
+
+const requestClose = async () => {
+    if (dirty.value) {
+        const ok = await askConfirm({
+            title: 'Discard changes?',
+            message: "Your edits haven't been saved.",
+            actionLabel: 'Discard',
+            danger: true,
+        })
+        if (!ok) return
+    }
+    dialogRef.value?.close()
+}
+
+const onClickCapture = (event) => {
+    if (!dirty.value) return
+    if (!event.target.closest?.('[aria-label="Close"], .modal-backdrop button')) return
+    event.preventDefault()
+    event.stopPropagation()
+    requestClose()
+}
 
 const formRef = ref(null)
 
@@ -107,6 +141,7 @@ watch(
             start_amount: budget.start_amount ?? '',
             monobank_jar: budget.monobank_jar ?? null,
         }
+        snapshot.value = signature(form.value)
     },
 )
 
@@ -115,8 +150,9 @@ const handleSubmit = async () => {
 
     if (!ok) return
 
+    snapshot.value = ''
     budgetsStore.budgetForEdit = null
-    budgets_edit_modal.close()
+    dialogRef.value?.close()
 }
 </script>
 

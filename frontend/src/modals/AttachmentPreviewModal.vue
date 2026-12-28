@@ -1,16 +1,12 @@
 <template>
     <dialog id="attachment_preview_modal" class="modal" aria-labelledby="attachment_preview_modal_title">
         <div class="modal-box max-w-3xl w-full overflow-x-hidden">
-            <div class="flex items-start justify-between gap-2 mb-3">
-                <div class="min-w-0">
-                    <h2 id="attachment_preview_modal_title" class="card-title text-base truncate">
-                        {{ current?.name || 'Attachment' }}
-                    </h2>
-                    <p v-if="attachments.length > 1" class="text-xs text-base-content/50">
-                        {{ index + 1 }} / {{ attachments.length }}
-                    </p>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
+            <ModalHeader title-id="attachment_preview_modal_title" title-class="text-base truncate">
+                {{ current?.name || 'Attachment' }}
+                <template v-if="attachments.length > 1" #subtitle>
+                    <p class="text-xs text-base-content/50">{{ index + 1 }} / {{ attachments.length }}</p>
+                </template>
+                <template #actions>
                     <button type="button" class="btn btn-ghost btn-sm btn-square tooltip tooltip-left" data-tip="Send to Telegram"
                         aria-label="Send to Telegram" :disabled="loading || sending || !current" @click="sendToTelegram">
                         <span v-if="sending" class="loading loading-spinner loading-xs"></span>
@@ -20,12 +16,8 @@
                         data-tip="Download" aria-label="Download" :disabled="loading || !blobUrl" @click="download">
                         <Download :size="18" />
                     </button>
-                    <button type="button" class="btn btn-ghost btn-sm btn-square tooltip tooltip-left" data-tip="Close"
-                        aria-label="Close" @click="close">
-                        <X :size="18" />
-                    </button>
-                </div>
-            </div>
+                </template>
+            </ModalHeader>
 
             <div class="min-h-48 w-full max-w-full flex items-center justify-center rounded-lg bg-base-200/50 overflow-hidden">
                 <span v-if="loading" class="loading loading-spinner loading-md"></span>
@@ -55,8 +47,9 @@
 </template>
 
 <script setup>
-import { Download, Send, X } from '@lucide/vue'
+import { Download, Send } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ModalHeader from '../components/ModalHeader.vue'
 import { showModal } from '../services/modal.js'
 import { sendAttachmentToTelegram } from '../services/telegramSend.js'
 import { isTelegramWebApp } from '../services/telegramWebApp.js'

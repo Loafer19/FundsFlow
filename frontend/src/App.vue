@@ -51,7 +51,7 @@
                 </button>
             </template>
 
-            <button v-else-if="!isBootstrapping" @click="showModal('auth_modal')" class="btn btn-secondary">
+            <button v-else-if="!isBootstrapping" type="button" @click="showModal('auth_modal')" class="btn btn-secondary">
                 <LogIn :size="24" />
                 Login
             </button>
